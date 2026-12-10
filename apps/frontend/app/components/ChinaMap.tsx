@@ -270,6 +270,8 @@ export function AnhuiMap({
   const [showAllCityStages, setShowAllCityStages] = useState(false);
   const showAllCityStagesRef = useRef(false);
   showAllCityStagesRef.current = showAllCityStages;
+  const selectedCityRef = useRef(selectedCity);
+  selectedCityRef.current = selectedCity;
   const [cityPixels, setCityPixels] = useState<CityPixel[]>([]);
   const showSingleCityStage =
     Boolean(selectedCity) && !showAllCityStages;
@@ -300,11 +302,18 @@ export function AnhuiMap({
     chartInstanceRef.current = chart;
 
     const clickHandler = (params: { name: string }) => {
+      const name = normalizeCityName(params.name);
       // Prefer single-city card over the all-city overlay when a district is clicked.
       if (showAllCityStagesRef.current) {
         setShowAllCityStages(false);
+        // Leaving all-city mode by clicking the already-selected city should keep
+        // the selection (and show its card), not toggle it off.
+        const selected = normalizeCityName(selectedCityRef.current || "");
+        if (selected && selected === name) {
+          return;
+        }
       }
-      onCityClickRef.current?.(normalizeCityName(params.name));
+      onCityClickRef.current?.(name);
     };
     chart.on("click", clickHandler);
 
