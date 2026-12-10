@@ -37,6 +37,22 @@ const ANHUI_MAP_REMOTE =
   "https://geo.datav.aliyun.com/areas_v3/bound/340000_full.json";
 
 let mapRegistered = false;
+/** City names from the registered Anhui GeoJSON, so every city block gets a label count. */
+let mapCityNames: string[] = [];
+
+function collectCityNames(geoJson: unknown): string[] {
+  const features = (geoJson as { features?: Array<{ properties?: { name?: unknown } }> })
+    ?.features;
+  if (!Array.isArray(features)) return [];
+  const names: string[] = [];
+  for (const feature of features) {
+    const raw = feature?.properties?.name;
+    if (typeof raw !== "string") continue;
+    const name = normalizeCityName(raw);
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
+}
 
 function normalizeCityName(name: string): string {
   const n = name.trim();
@@ -53,6 +69,62 @@ const DEFAULT_THEME = [
   "#cf1322",
   "#a8071a",
 ];
+
+type LabelParams = { name: string; value?: number | string | null };
+
+function cityCountLabel(params: LabelParams, selectedCity = ""): string {
+  const raw = typeof params.value === "number" ? params.value : Number(params.value);
+  const count = Number.isFinite(raw) ? raw : 0;
+  const isSelected =
+    Boolean(selectedCity) && normalizeCityName(params.name) === selectedCity;
+  const nameTag = isSelected ? "selectedName" : "name";
+  const countTag = isSelected ? "selectedCount" : "count";
+  return `{${nameTag}|${params.name}}\n{${countTag}|${count}}`;
+}
+
+const CITY_NAME_STYLE = {
+  fontSize: 12,
+  fontWeight: 700,
+  lineHeight: 15,
+  textBorderWidth: 2.5,
+} as const;
+
+const CITY_COUNT_STYLE = {
+  fontSize: 12,
+  fontWeight: 800,
+  lineHeight: 15,
+  padding: [0, 5, 0, 5] as [number, number, number, number],
+  borderRadius: 7,
+  borderWidth: 1,
+} as const;
+
+const CITY_LABEL_RICH = {
+  name: {
+    ...CITY_NAME_STYLE,
+    color: "#0f172a",
+    textBorderColor: "#ffffff",
+  },
+  count: {
+    ...CITY_COUNT_STYLE,
+    color: "#7f1d1d",
+    backgroundColor: "rgba(255,255,255,0.92)",
+    borderColor: "rgba(127,29,29,0.3)",
+  },
+  // Selected city: white name with a dark outline (same as the previous
+  // selected-label style) and an amber-outlined count pill.
+  selectedName: {
+    ...CITY_NAME_STYLE,
+    color: "#ffffff",
+    textBorderColor: "#7f1d1d",
+    textBorderWidth: 2,
+  },
+  selectedCount: {
+    ...CITY_COUNT_STYLE,
+    color: "#7f1d1d",
+    backgroundColor: "#ffffff",
+    borderColor: "#f59e0b",
+  },
+};
 
 export function AnhuiMap({
   data,
@@ -96,9 +168,16 @@ export function AnhuiMap({
       const max = Math.max(...data.map((d) => d.value), 1);
       const selected = normalizeCityName(selectedCity || "");
 
+      // Seed every city in the map with 0, then overlay the filtered counts.
       const valueByCity = new Map<string, number>();
+      for (const name of mapCityNames) {
+        valueByCity.set(name, 0);
+      }
       for (const item of data) {
-        valueByCity.set(normalizeCityName(item.name), item.value);
+        const name = normalizeCityName(item.name);
+        if (!name) continue;
+        const value = Number(item.value);
+        valueByCity.set(name, Number.isFinite(value) ? value : 0);
       }
 
       chart.setOption({
@@ -131,22 +210,13 @@ export function AnhuiMap({
             layoutSize: "92%",
             label: {
               show: true,
-              fontSize: 13,
-              fontWeight: 700,
-              color: "#0f172a",
-              textBorderColor: "#ffffff",
-              textBorderWidth: 2.5,
-              textShadowColor: "rgba(255,255,255,0.85)",
-              textShadowBlur: 3,
+              // Two compact lines: city name, then the archive customer count.
+              formatter: (params: LabelParams) => cityCountLabel(params, selected),
+              rich: CITY_LABEL_RICH,
             },
             emphasis: {
               label: {
                 show: true,
-                fontSize: 14,
-                fontWeight: 700,
-                color: "#0f172a",
-                textBorderColor: "#ffffff",
-                textBorderWidth: 2.5,
               },
               itemStyle: {
                 areaColor: emphasisFill,
@@ -161,16 +231,6 @@ export function AnhuiMap({
                       areaColor: selectedFill,
                       borderColor: "#f59e0b",
                       borderWidth: 2,
-                    }
-                  : undefined,
-              label:
-                selected && selected === name
-                  ? {
-                      color: "#ffffff",
-                      fontWeight: 700,
-                      fontSize: 14,
-                      textBorderColor: "#7f1d1d",
-                      textBorderWidth: 2,
                     }
                   : undefined,
             })),
@@ -203,6 +263,7 @@ export function AnhuiMap({
           "anhui",
           geoJson as Parameters<typeof echarts.registerMap>[1],
         );
+        mapCityNames = collectCityNames(geoJson);
         mapRegistered = true;
         renderOption();
       })
