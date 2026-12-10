@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { X } from "lucide-react";
 
 import { CUSTOMER_STAGE_OPTIONS, resolveArchiveField } from "@/lib/hospital-archive";
@@ -428,28 +435,104 @@ export function CityStageCardsOverlay({
   );
 }
 
+const POPUP_EDGE_PX = 8;
+const POPUP_GAP_PX = 40;
+
+type PopupPos = { left: number; top: number; side: "L" | "R" };
+
+function clampNum(v: number, lo: number, hi: number): number {
+  if (hi < lo) return lo;
+  return Math.min(Math.max(v, lo), hi);
+}
+
+/** Place the popup beside the city; prefer the right side, fall back to the left. */
+function computePopupPosition(
+  city: { x: number; y: number } | null,
+  cardW: number,
+  cardH: number,
+  panelW: number,
+  panelH: number,
+): PopupPos {
+  const maxLeft = panelW - cardW - POPUP_EDGE_PX;
+  const maxTop = panelH - cardH - POPUP_EDGE_PX;
+  if (!city) {
+    return {
+      side: "R",
+      left: clampNum(maxLeft, POPUP_EDGE_PX, maxLeft),
+      top: clampNum((panelH - cardH) / 2, POPUP_EDGE_PX, maxTop),
+    };
+  }
+  const rightLeft = city.x + POPUP_GAP_PX;
+  const leftLeft = city.x - POPUP_GAP_PX - cardW;
+  const rightFits = rightLeft <= maxLeft;
+  const leftFits = leftLeft >= POPUP_EDGE_PX;
+
+  let side: "L" | "R";
+  let left: number;
+  if (rightFits) {
+    side = "R";
+    left = rightLeft;
+  } else if (leftFits) {
+    side = "L";
+    left = leftLeft;
+  } else {
+    // Neither side fully fits: use the side with more room and clamp.
+    const roomRight = panelW - POPUP_EDGE_PX - rightLeft;
+    const roomLeft = leftLeft + cardW - POPUP_EDGE_PX;
+    side = roomRight >= roomLeft ? "R" : "L";
+    left = side === "R" ? rightLeft : leftLeft;
+  }
+  return {
+    left: clampNum(left, POPUP_EDGE_PX, maxLeft),
+    top: clampNum(city.y - cardH / 2, POPUP_EDGE_PX, maxTop),
+    side,
+  };
+}
+
 export function SingleCityStageCardOverlay({
   cityName,
   hospitals,
   cityPixels,
+  onClose,
 }: {
   cityName: string;
   hospitals: Hospital[];
   cityPixels: CityPixel[];
+  onClose: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [leader, setLeader] = useState<Leader | null>(null);
+  const [pos, setPos] = useState<PopupPos | null>(null);
+  const [dragging, setDragging] = useState(false);
+  // Mirrors `pos` synchronously so pointer-move handlers and layout effects
+  // never read a stale position from a pending render.
+  const posRef = useRef<PopupPos | null>(null);
+  const placedCityRef = useRef<string | null>(null);
+  const placedWithPointRef = useRef(false);
+  const userMovedRef = useRef(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origLeft: number;
+    origTop: number;
+    moved: boolean;
+  } | null>(null);
 
   const city = useMemo(
     () => buildOneCityCard(hospitals, cityName),
     [hospitals, cityName],
   );
-  const pixelMap = useMemo(() => {
-    const m = new Map<string, { x: number; y: number }>();
-    for (const p of cityPixels) m.set(p.name, { x: p.x, y: p.y });
-    return m;
-  }, [cityPixels]);
+  const cityPoint = useMemo(() => {
+    const target = normalizeCityName(cityName);
+    const p = cityPixels.find((c) => normalizeCityName(c.name) === target);
+    return p ? { x: p.x, y: p.y } : null;
+  }, [cityPixels, cityName]);
+  const cityPointRef = useRef(cityPoint);
+  cityPointRef.current = cityPoint;
+  const pixelsReadyRef = useRef(cityPixels.length > 0);
+  pixelsReadyRef.current = cityPixels.length > 0;
 
   const barTotal = city.stages.reduce((sum, s) => sum + s.names.length, 0);
 
@@ -459,20 +542,65 @@ export function SingleCityStageCardOverlay({
     if (!root || !card) return;
 
     const measure = () => {
+      if (dragRef.current) return;
       const rootBox = root.getBoundingClientRect();
       const r = card.getBoundingClientRect();
+      const panelW = rootBox.width;
+      const panelH = rootBox.height;
+      const pt = cityPointRef.current;
+      const cityKey = city.name;
+
+      let next: PopupPos | null = posRef.current;
+      const needsPlacement =
+        placedCityRef.current !== cityKey ||
+        !next ||
+        (!placedWithPointRef.current && Boolean(pt) && !userMovedRef.current);
+      if (placedCityRef.current !== cityKey) {
+        userMovedRef.current = false;
+      }
+      if (needsPlacement) {
+        // Wait for the city pixel so the popup opens next to the city.
+        if (!pt && !pixelsReadyRef.current) return;
+        next = computePopupPosition(pt, r.width, r.height, panelW, panelH);
+        placedCityRef.current = cityKey;
+        placedWithPointRef.current = Boolean(pt);
+      }
+      if (!next) return;
+      next = {
+        ...next,
+        left: clampNum(next.left, POPUP_EDGE_PX, panelW - r.width - POPUP_EDGE_PX),
+        top: clampNum(next.top, POPUP_EDGE_PX, panelH - r.height - POPUP_EDGE_PX),
+      };
+      if (
+        !posRef.current ||
+        posRef.current.left !== next.left ||
+        posRef.current.top !== next.top ||
+        posRef.current.side !== next.side
+      ) {
+        posRef.current = next;
+        setPos(next);
+      }
+
+      if (!pt) {
+        setLeader(null);
+        return;
+      }
+      // Leader leaves the card edge that faces the city.
+      const cardCx = next.left + r.width / 2;
+      const side: "L" | "R" = cardCx < pt.x ? "L" : "R";
+      const pixels = new Map([[city.name, pt]]);
       const leaders = buildLeaders(
         [
           {
             name: city.name,
-            side: "R",
-            x: r.left - rootBox.left,
-            y: r.top - rootBox.top,
+            side,
+            x: next.left,
+            y: next.top,
             w: r.width,
             h: r.height,
           },
         ],
-        pixelMap,
+        pixels,
       );
       setLeader(leaders[0] || null);
     };
@@ -482,7 +610,95 @@ export function SingleCityStageCardOverlay({
     ro.observe(root);
     ro.observe(card);
     return () => ro.disconnect();
-  }, [pixelMap, city.name, city.total, hospitals]);
+  }, [cityPoint, city.name, pos, cityPixels.length]);
+
+  const updateLeaderForDrag = (next: PopupPos) => {
+    const root = rootRef.current;
+    const card = cardRef.current;
+    const pt = cityPointRef.current;
+    if (!root || !card || !pt) {
+      setLeader(null);
+      return;
+    }
+    const side: "L" | "R" = next.left + card.offsetWidth / 2 < pt.x ? "L" : "R";
+    const leaders = buildLeaders(
+      [
+        {
+          name: city.name,
+          side,
+          x: next.left,
+          y: next.top,
+          w: card.offsetWidth,
+          h: card.offsetHeight,
+        },
+      ],
+      new Map([[city.name, pt]]),
+    );
+    setLeader(leaders[0] || null);
+  };
+
+  const onHeaderPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button")) return;
+    const current = posRef.current;
+    if (!current) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      origLeft: current.left,
+      origTop: current.top,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+
+  const onHeaderPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const root = rootRef.current;
+    const card = cardRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !root || !card) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) < 2) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      userMovedRef.current = true;
+      setDragging(true);
+    }
+    const panelW = root.clientWidth;
+    const panelH = root.clientHeight;
+    const next: PopupPos = {
+      left: clampNum(
+        drag.origLeft + dx,
+        POPUP_EDGE_PX,
+        panelW - card.offsetWidth - POPUP_EDGE_PX,
+      ),
+      top: clampNum(
+        drag.origTop + dy,
+        POPUP_EDGE_PX,
+        panelH - card.offsetHeight - POPUP_EDGE_PX,
+      ),
+      side: posRef.current?.side ?? "R",
+    };
+    posRef.current = next;
+    setPos(next);
+    updateLeaderForDrag(next);
+  };
+
+  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // already released
+    }
+  };
 
   return (
     <div
@@ -494,7 +710,7 @@ export function SingleCityStageCardOverlay({
         className="pointer-events-none absolute inset-0 h-full w-full"
         aria-hidden
       >
-        {leader ? (
+        {leader && pos ? (
           <g>
             <path
               d={leader.d}
@@ -519,16 +735,45 @@ export function SingleCityStageCardOverlay({
       <div
         ref={cardRef}
         data-city-card={city.name}
-        className="pointer-events-auto absolute bottom-3 right-3 top-3 flex w-[min(42%,380px)] flex-col overflow-hidden rounded-lg border bg-background/95 shadow-md ring-1 ring-black/5 backdrop-blur-sm"
+        data-single-city-popup="true"
+        role="dialog"
+        aria-label={`${city.name} · 客户阶段分布`}
+        className="pointer-events-auto absolute flex max-h-[min(70%,480px)] w-[min(320px,calc(100%-16px))] flex-col overflow-hidden rounded-lg border bg-background/95 shadow-lg ring-1 ring-black/5 backdrop-blur-sm"
+        style={{
+          left: pos?.left ?? 0,
+          top: pos?.top ?? 0,
+          visibility: pos ? "visible" : "hidden",
+        }}
       >
-        <div className="shrink-0 border-b px-3 py-2.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-foreground">
+        <div
+          className={cn(
+            "shrink-0 cursor-grab touch-none select-none border-b px-3 py-2.5",
+            dragging && "cursor-grabbing",
+          )}
+          onPointerDown={onHeaderPointerDown}
+          onPointerMove={onHeaderPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          title="拖动标题栏可移动卡片"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">
               {city.name} · 客户阶段分布
             </h3>
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              <b className="text-foreground">{city.total}</b> 家
-            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="text-xs tabular-nums text-muted-foreground">
+                <b className="text-foreground">{city.total}</b> 家
+              </span>
+              <button
+                type="button"
+                aria-label="关闭卡片"
+                title="关闭卡片"
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={onClose}
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
           </div>
           <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
             {barTotal > 0
