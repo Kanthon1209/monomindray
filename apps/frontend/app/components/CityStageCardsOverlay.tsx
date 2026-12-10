@@ -107,7 +107,28 @@ function buildCityCards(hospitals: Hospital[]): CityCardModel[] {
   });
 }
 
+function buildOneCityCard(hospitals: Hospital[], cityName: string): CityCardModel {
+  const name = normalizeCityName(cityName);
+  const items = hospitals.filter((h) => normalizeCityName(h.city) === name);
+  const buckets = new Map<string, string[]>();
+  for (const meta of STAGE_META) buckets.set(meta.key, []);
+  for (const h of items) {
+    const key = stageKeyOf(h);
+    const names = buckets.get(key) || buckets.get("__unset__")!;
+    const display = customerDisplayName(h).trim();
+    if (display) names.push(display);
+  }
+  const stages = STAGE_META.map((meta) => ({
+    key: meta.key,
+    label: meta.label,
+    color: meta.color,
+    names: buckets.get(meta.key) || [],
+  }));
+  return { name: name || cityName, total: items.length, stages };
+}
+
 function MiniCard({ city }: { city: CityCardModel }) {
+
   const barTotal = city.stages.reduce((sum, s) => sum + s.names.length, 0);
   const nonempty = city.stages.filter((s) => s.names.length > 0);
 
@@ -402,6 +423,166 @@ export function CityStageCardsOverlay({
         {rightCards.map((city) => (
           <MiniCard key={city.name} city={city} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+export function SingleCityStageCardOverlay({
+  cityName,
+  hospitals,
+  cityPixels,
+}: {
+  cityName: string;
+  hospitals: Hospital[];
+  cityPixels: CityPixel[];
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [leader, setLeader] = useState<Leader | null>(null);
+
+  const city = useMemo(
+    () => buildOneCityCard(hospitals, cityName),
+    [hospitals, cityName],
+  );
+  const pixelMap = useMemo(() => {
+    const m = new Map<string, { x: number; y: number }>();
+    for (const p of cityPixels) m.set(p.name, { x: p.x, y: p.y });
+    return m;
+  }, [cityPixels]);
+
+  const barTotal = city.stages.reduce((sum, s) => sum + s.names.length, 0);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const card = cardRef.current;
+    if (!root || !card) return;
+
+    const measure = () => {
+      const rootBox = root.getBoundingClientRect();
+      const r = card.getBoundingClientRect();
+      const leaders = buildLeaders(
+        [
+          {
+            name: city.name,
+            side: "R",
+            x: r.left - rootBox.left,
+            y: r.top - rootBox.top,
+            w: r.width,
+            h: r.height,
+          },
+        ],
+        pixelMap,
+      );
+      setLeader(leaders[0] || null);
+    };
+
+    measure();
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(root);
+    ro.observe(card);
+    return () => ro.disconnect();
+  }, [pixelMap, city.name, city.total, hospitals]);
+
+  return (
+    <div
+      ref={rootRef}
+      className="pointer-events-none absolute inset-0 z-20"
+      aria-label={`${city.name}客户阶段分布`}
+    >
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden
+      >
+        {leader ? (
+          <g>
+            <path
+              d={leader.d}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d={leader.d}
+              fill="none"
+              stroke="#475569"
+              strokeWidth={1.4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        ) : null}
+      </svg>
+
+      <div
+        ref={cardRef}
+        data-city-card={city.name}
+        className="pointer-events-auto absolute bottom-3 right-3 top-3 flex w-[min(42%,380px)] flex-col overflow-hidden rounded-lg border bg-background/95 shadow-md ring-1 ring-black/5 backdrop-blur-sm"
+      >
+        <div className="shrink-0 border-b px-3 py-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground">
+              {city.name} · 客户阶段分布
+            </h3>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              <b className="text-foreground">{city.total}</b> 家
+            </span>
+          </div>
+          <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            {barTotal > 0
+              ? city.stages
+                  .filter((s) => s.names.length > 0)
+                  .map((s) => (
+                    <div
+                      key={s.key}
+                      className="h-full"
+                      style={{
+                        width: `${(s.names.length / barTotal) * 100}%`,
+                        backgroundColor: s.color,
+                      }}
+                    />
+                  ))
+              : null}
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
+          {city.total === 0 ? (
+            <div className="py-6 text-center text-xs text-muted-foreground">
+              暂无客户
+            </div>
+          ) : (
+            city.stages
+              .filter((s) => s.names.length > 0)
+              .map((s) => (
+                <div key={s.key} className="mb-3 last:mb-0">
+                  <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <span
+                      className="inline-block size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: s.color }}
+                    />
+                    <span>{s.label}</span>
+                    <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
+                      {s.names.length} 家
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pl-3.5">
+                    {s.names.map((n) => (
+                      <div
+                        key={`${s.key}-${n}`}
+                        className="truncate text-[11px] leading-5 text-muted-foreground"
+                        title={n}
+                      >
+                        {n}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+          )}
+        </div>
       </div>
     </div>
   );
