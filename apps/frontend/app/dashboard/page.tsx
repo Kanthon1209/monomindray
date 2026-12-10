@@ -67,6 +67,8 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   /** Desktop only: hide the right hospital list column so the map fills the row. */
   const [hospitalListCollapsed, setHospitalListCollapsed] = useState(false);
+  /** Request HospitalPanel to open detail for this hospital (from city stage card). */
+  const [openHospitalId, setOpenHospitalId] = useState<string | null>(null);
 
   const handleFilterChange = useCallback(
     (key: keyof FilterOptions, value: string) => {
@@ -86,6 +88,16 @@ export default function DashboardPage() {
 
   const handleDeviceBrandsChange = useCallback((brands: string[]) => {
     setSelectedDeviceBrands(brands);
+  }, []);
+
+  const handleStageCardCustomerClick = useCallback((hospitalId: string) => {
+    setOpenHospitalId(hospitalId);
+    // Ensure the list column is visible so the detail sheet is reachable.
+    setHospitalListCollapsed(false);
+  }, []);
+
+  const handleOpenHospitalConsumed = useCallback(() => {
+    setOpenHospitalId(null);
   }, []);
 
   useEffect(() => {
@@ -369,6 +381,7 @@ export default function DashboardPage() {
               accentColor={mapAccent}
               analysisReport={analysisReport}
               stageCardHospitals={mapFilteredHospitals}
+              onStageCardCustomerClick={handleStageCardCustomerClick}
             />
             {selectedCity || selectedPackage ? (
               <div className="absolute left-4 top-4 z-20 flex flex-col gap-1.5">
@@ -437,6 +450,8 @@ export default function DashboardPage() {
             onCollapse={
               isDesktop ? () => setHospitalListCollapsed(true) : undefined
             }
+            openHospitalId={openHospitalId}
+            onOpenHospitalConsumed={handleOpenHospitalConsumed}
           />
         </div>
       </div>
