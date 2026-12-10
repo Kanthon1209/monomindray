@@ -44,6 +44,10 @@ interface HospitalPanelProps {
   totalHospitalCount?: number;
   /** Desktop only: collapse the hospital list column so the map fills the row. */
   onCollapse?: () => void;
+  /** When set, open the hospital detail sheet for this id (e.g. from city stage card). */
+  openHospitalId?: string | null;
+  /** Called after openHospitalId has been consumed so the parent can clear it. */
+  onOpenHospitalConsumed?: () => void;
 }
 
 export function HospitalPanel({
@@ -60,6 +64,8 @@ export function HospitalPanel({
   onDeviceBrandsChange,
   totalHospitalCount,
   onCollapse,
+  openHospitalId = null,
+  onOpenHospitalConsumed,
 }: HospitalPanelProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -130,6 +136,13 @@ export function HospitalPanel({
       setDetailOpen(false);
     }
   }, [filtered, selectedId]);
+
+  useEffect(() => {
+    if (!openHospitalId) return;
+    setSelectedId(openHospitalId);
+    setDetailOpen(true);
+    onOpenHospitalConsumed?.();
+  }, [openHospitalId, onOpenHospitalConsumed]);
 
   const summary = useMemo(() => {
     let withModel = 0;
