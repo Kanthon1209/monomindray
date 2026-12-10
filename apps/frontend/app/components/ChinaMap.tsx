@@ -71,6 +71,9 @@ interface AnhuiMapProps {
   stageCardHospitals?: Hospital[];
   /** Open hospital detail when a customer name is clicked in the single-city stage card. */
   onStageCardCustomerClick?: (hospitalId: string) => void;
+  /** Selected customer stage key for the single-city card bar filter. */
+  selectedStageKey?: string | null;
+  onSelectedStageChange?: (stageKey: string | null) => void;
 }
 
 const ANHUI_MAP_LOCAL = "/anhui.json";
@@ -254,6 +257,8 @@ export function AnhuiMap({
   analysisReport,
   stageCardHospitals,
   onStageCardCustomerClick,
+  selectedStageKey = null,
+  onSelectedStageChange,
 }: AnhuiMapProps) {
   const palette =
     themeColors && themeColors.length >= 2 ? themeColors : DEFAULT_THEME;
@@ -703,8 +708,13 @@ export function AnhuiMap({
               cityName={selectedCity}
               hospitals={stageCardHospitals ?? []}
               cityPixels={cityPixels}
-              onClose={() => setSingleCityPopupOpen(false)}
+              onClose={() => {
+                setSingleCityPopupOpen(false);
+                onSelectedStageChange?.(null);
+              }}
               onCustomerClick={onStageCardCustomerClick}
+              selectedStageKey={selectedStageKey}
+              onSelectedStageChange={onSelectedStageChange}
             />
           ) : null}
           {feedback ? (
