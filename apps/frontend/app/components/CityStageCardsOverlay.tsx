@@ -519,6 +519,10 @@ export function SingleCityStageCardOverlay({
     origTop: number;
     moved: boolean;
   } | null>(null);
+  // Last measured panel size / city pixel, to detect resizes and map re-layouts
+  // (e.g. the hospital list column is collapsed or expanded).
+  const lastPanelSizeRef = useRef<{ w: number; h: number } | null>(null);
+  const lastCityPointRef = useRef<{ x: number; y: number } | null>(null);
 
   const city = useMemo(
     () => buildOneCityCard(hospitals, cityName),
@@ -558,9 +562,31 @@ export function SingleCityStageCardOverlay({
       if (placedCityRef.current !== cityKey) {
         userMovedRef.current = false;
       }
-      if (needsPlacement) {
+      const prevPanel = lastPanelSizeRef.current;
+      const panelResized = Boolean(
+        prevPanel &&
+          (Math.abs(prevPanel.w - panelW) > 1 ||
+            Math.abs(prevPanel.h - panelH) > 1),
+      );
+      const prevPt = lastCityPointRef.current;
+      const cityMoved = Boolean(
+        pt &&
+          prevPt &&
+          (Math.abs(prevPt.x - pt.x) > 1 || Math.abs(prevPt.y - pt.y) > 1),
+      );
+      // Unless the user dragged the popup, keep it beside its city when the
+      // panel is resized or the map is re-laid out at a new size.
+      const followCity =
+        !userMovedRef.current && Boolean(pt) && (panelResized || cityMoved);
+      if (needsPlacement || followCity) {
         // Wait for the city pixel so the popup opens next to the city.
         if (!pt && !pixelsReadyRef.current) return;
+      }
+      // Record sizes only once this pass is not bailing out, so a pending
+      // resize is not forgotten.
+      lastPanelSizeRef.current = { w: panelW, h: panelH };
+      if (pt) lastCityPointRef.current = { x: pt.x, y: pt.y };
+      if (needsPlacement || followCity) {
         next = computePopupPosition(pt, r.width, r.height, panelW, panelH);
         placedCityRef.current = cityKey;
         placedWithPointRef.current = Boolean(pt);

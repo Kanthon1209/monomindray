@@ -533,7 +533,12 @@ export function AnhuiMap({
     const el = chartRef.current;
     const ro = el
       ? new ResizeObserver(() => {
-          requestAnimationFrame(() => refreshCityPixels());
+          requestAnimationFrame(() => {
+            // Resize the chart first so convertToPixel uses the new size
+            // (e.g. when the hospital list column is collapsed or expanded).
+            chartInstanceRef.current?.resize();
+            refreshCityPixels();
+          });
         })
       : null;
     if (el && ro) ro.observe(el);
