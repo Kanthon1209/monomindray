@@ -273,8 +273,21 @@ export function AnhuiMap({
   const selectedCityRef = useRef(selectedCity);
   selectedCityRef.current = selectedCity;
   const [cityPixels, setCityPixels] = useState<CityPixel[]>([]);
+  // The single-city popup can be closed on its own while the city stays selected.
+  const [singleCityPopupOpen, setSingleCityPopupOpen] = useState(true);
+  const singleCityPopupOpenRef = useRef(true);
+  singleCityPopupOpenRef.current = singleCityPopupOpen;
+  const prevSelectedCityRef = useRef(selectedCity);
+  useEffect(() => {
+    const prev = normalizeCityName(prevSelectedCityRef.current || "");
+    const next = normalizeCityName(selectedCity || "");
+    prevSelectedCityRef.current = selectedCity;
+    if (prev === next) return;
+    // Selecting a (different) city opens its popup; clearing selection closes it.
+    setSingleCityPopupOpen(Boolean(next));
+  }, [selectedCity]);
   const showSingleCityStage =
-    Boolean(selectedCity) && !showAllCityStages;
+    Boolean(selectedCity) && !showAllCityStages && singleCityPopupOpen;
 
   const showFeedback = useCallback((message: string) => {
     setFeedback(message);
@@ -304,14 +317,23 @@ export function AnhuiMap({
     const clickHandler = (params: { name: string }) => {
       const name = normalizeCityName(params.name);
       // Prefer single-city card over the all-city overlay when a district is clicked.
+      const selected = normalizeCityName(selectedCityRef.current || "");
       if (showAllCityStagesRef.current) {
         setShowAllCityStages(false);
         // Leaving all-city mode by clicking the already-selected city should keep
         // the selection (and show its card), not toggle it off.
-        const selected = normalizeCityName(selectedCityRef.current || "");
         if (selected && selected === name) {
+          setSingleCityPopupOpen(true);
           return;
         }
+        onCityClickRef.current?.(name);
+        return;
+      }
+      // Same city already selected but its popup was closed via the card's
+      // close button: reopen the popup instead of clearing the selection.
+      if (selected && selected === name && !singleCityPopupOpenRef.current) {
+        setSingleCityPopupOpen(true);
+        return;
       }
       onCityClickRef.current?.(name);
     };
@@ -673,6 +695,7 @@ export function AnhuiMap({
               cityName={selectedCity}
               hospitals={stageCardHospitals}
               cityPixels={cityPixels}
+              onClose={() => setSingleCityPopupOpen(false)}
             />
           ) : null}
           {feedback ? (
