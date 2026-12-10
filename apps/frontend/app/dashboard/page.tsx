@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, PanelRightOpen } from "lucide-react";
 import { FilterBar } from "../components/FilterBar";
 import { AnhuiMap, type AnalysisReportInput } from "../components/ChinaMap";
 import { HospitalPanel } from "../components/HospitalPanel";
@@ -11,6 +11,7 @@ import {
 } from "@/lib/business";
 import { resolveArchiveField } from "@/lib/hospital-archive";
 import { useIsDesktop } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import type { FilterOptions, Hospital, ProvinceData } from "@/lib/types";
 import {
   extractAssayPackages,
@@ -64,6 +65,8 @@ export default function DashboardPage() {
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Desktop only: hide the right hospital list column so the map fills the row. */
+  const [hospitalListCollapsed, setHospitalListCollapsed] = useState(false);
 
   const handleFilterChange = useCallback(
     (key: keyof FilterOptions, value: string) => {
@@ -337,7 +340,14 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
-      <div className="relative flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,6fr)_minmax(380px,4fr)]">
+      <div
+        className={cn(
+          "relative flex min-h-0 flex-1 flex-col md:grid",
+          hospitalListCollapsed
+            ? "md:grid-cols-[minmax(0,1fr)]"
+            : "md:grid-cols-[minmax(0,6fr)_minmax(380px,4fr)]",
+        )}
+      >
         {loading || isDesktop === null ? (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -345,7 +355,12 @@ export default function DashboardPage() {
         ) : null}
 
         {isDesktop ? (
-          <div className="relative hidden min-h-0 overflow-hidden border-r bg-background md:block">
+          <div
+            className={cn(
+              "relative hidden min-h-0 overflow-hidden bg-background md:block",
+              !hospitalListCollapsed && "border-r",
+            )}
+          >
             <AnhuiMap
               data={mapData}
               onCityClick={handleCityClick}
@@ -383,10 +398,29 @@ export default function DashboardPage() {
                 ) : null}
               </div>
             ) : null}
+            {hospitalListCollapsed ? (
+              <button
+                type="button"
+                onClick={() => setHospitalListCollapsed(false)}
+                title="展开医院列表"
+                aria-label="展开医院列表"
+                className="absolute right-0 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-md border border-r-0 bg-background/95 px-1 py-2 text-xs font-medium shadow-md hover:bg-accent"
+              >
+                <PanelRightOpen className="h-4 w-4" />
+                <span className="[writing-mode:vertical-rl] tracking-widest">
+                  展开
+                </span>
+              </button>
+            ) : null}
           </div>
         ) : null}
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-hidden",
+            hospitalListCollapsed && "md:hidden",
+          )}
+        >
           <HospitalPanel
             hospitals={listHospitals}
             selectedProvince={selectedCity}
@@ -400,6 +434,9 @@ export default function DashboardPage() {
             selectedDeviceBrands={selectedDeviceBrands}
             onDeviceBrandsChange={handleDeviceBrandsChange}
             totalHospitalCount={totalHospitalCount}
+            onCollapse={
+              isDesktop ? () => setHospitalListCollapsed(true) : undefined
+            }
           />
         </div>
       </div>

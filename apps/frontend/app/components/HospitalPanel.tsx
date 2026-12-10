@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
-import { Search, ClipboardList, Columns2, ChevronRight, ChevronDown } from "lucide-react";
+import { Search, ClipboardList, Columns2, ChevronRight, ChevronDown, PanelRightClose } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +42,8 @@ interface HospitalPanelProps {
   selectedDeviceBrands?: string[];
   onDeviceBrandsChange?: (brands: string[]) => void;
   totalHospitalCount?: number;
+  /** Desktop only: collapse the hospital list column so the map fills the row. */
+  onCollapse?: () => void;
 }
 
 export function HospitalPanel({
@@ -57,6 +59,7 @@ export function HospitalPanel({
   selectedDeviceBrands = [],
   onDeviceBrandsChange,
   totalHospitalCount,
+  onCollapse,
 }: HospitalPanelProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -207,12 +210,28 @@ export function HospitalPanel({
               <Badge variant="outline">{selectedProvince}</Badge>
             ) : null}
           </div>
-          <Button size="sm" variant="default" className="shrink-0" asChild>
-            <Link href="/dashboard/surveys/campaigns">
-              <ClipboardList className="h-4 w-4" />
-              <span className="hidden sm:inline">去采集</span>
-            </Link>
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button size="sm" variant="default" className="shrink-0" asChild>
+              <Link href="/dashboard/surveys/campaigns">
+                <ClipboardList className="h-4 w-4" />
+                <span className="hidden sm:inline">去采集</span>
+              </Link>
+            </Button>
+            {onCollapse ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="hidden shrink-0 md:inline-flex"
+                onClick={onCollapse}
+                title="收起医院列表"
+                aria-label="收起医院列表"
+              >
+                <PanelRightClose className="h-4 w-4" />
+                收起
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         <div className="hidden flex-wrap gap-2 md:flex">
