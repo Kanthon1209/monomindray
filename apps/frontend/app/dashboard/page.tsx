@@ -31,6 +31,26 @@ function normalizeCityName(name: string): string {
   return n.endsWith("市") ? n : `${n}市`;
 }
 
+/** Cities drawn on the Anhui map, including those with no archive customers. */
+const ANHUI_CITY_NAMES = [
+  "安庆市",
+  "蚌埠市",
+  "亳州市",
+  "池州市",
+  "滁州市",
+  "阜阳市",
+  "合肥市",
+  "淮北市",
+  "淮南市",
+  "黄山市",
+  "六安市",
+  "马鞍山市",
+  "宿州市",
+  "铜陵市",
+  "芜湖市",
+  "宣城市",
+];
+
 export default function DashboardPage() {
   const isDesktop = useIsDesktop();
   const [filters, setFilters] = useState<FilterOptions>(defaultFilters);
@@ -240,12 +260,18 @@ export default function DashboardPage() {
     const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
     const generatedAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}（Asia/Shanghai）`;
 
+    const counts = new Map(mapData.map((d) => [d.name, d.value]));
+    const cityNames = new Set([...ANHUI_CITY_NAMES, ...counts.keys()]);
+    const cityCounts = Array.from(cityNames)
+      .sort((a, b) => a.localeCompare(b, "zh-CN"))
+      .map((name) => ({ name, value: counts.get(name) || 0 }));
+
     return {
       generatedAt,
       filters: filterRows,
-      cityCounts: mapData.map((d) => ({ name: d.name, value: d.value })),
+      cityCounts,
       hospitals: panelHospitalsForReport.map((h) => ({
-        name: h.name,
+        name: resolveArchiveField(h, "customerName") || h.name,
         city: normalizeCityName(h.city) || h.city || "",
         customerLevel: resolveArchiveField(h, "customerLevel").trim(),
       })),
