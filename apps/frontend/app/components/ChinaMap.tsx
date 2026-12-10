@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/context-menu";
 import {
   CityStageCardsOverlay,
+  SingleCityStageCardOverlay,
   type CityPixel,
 } from "./CityStageCardsOverlay";
 import type { Hospital, ProvinceData } from "@/lib/types";
@@ -64,7 +65,8 @@ interface AnhuiMapProps {
   /**
    * Hospitals already filtered the same way as the map choropleth
    * (region / package / model / level / device company). Used by
-   * 「展示全部市区阶段」 so card totals match map city counts.
+   * city stage cards (all-city overlay and single-city click card)
+   * so totals match map city counts.
    */
   stageCardHospitals?: Hospital[];
 }
@@ -266,7 +268,13 @@ export function AnhuiMap({
   const [feedback, setFeedback] = useState<string | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const [showAllCityStages, setShowAllCityStages] = useState(false);
+  const showAllCityStagesRef = useRef(false);
+  showAllCityStagesRef.current = showAllCityStages;
+  const selectedCityRef = useRef(selectedCity);
+  selectedCityRef.current = selectedCity;
   const [cityPixels, setCityPixels] = useState<CityPixel[]>([]);
+  const showSingleCityStage =
+    Boolean(selectedCity) && !showAllCityStages;
 
   const showFeedback = useCallback((message: string) => {
     setFeedback(message);
@@ -294,7 +302,18 @@ export function AnhuiMap({
     chartInstanceRef.current = chart;
 
     const clickHandler = (params: { name: string }) => {
-      onCityClickRef.current?.(normalizeCityName(params.name));
+      const name = normalizeCityName(params.name);
+      // Prefer single-city card over the all-city overlay when a district is clicked.
+      if (showAllCityStagesRef.current) {
+        setShowAllCityStages(false);
+        // Leaving all-city mode by clicking the already-selected city should keep
+        // the selection (and show its card), not toggle it off.
+        const selected = normalizeCityName(selectedCityRef.current || "");
+        if (selected && selected === name) {
+          return;
+        }
+      }
+      onCityClickRef.current?.(name);
     };
     chart.on("click", clickHandler);
 
@@ -479,7 +498,7 @@ export function AnhuiMap({
   }, []);
 
   useEffect(() => {
-    if (!showAllCityStages) {
+    if (!showAllCityStages && !showSingleCityStage) {
       setCityPixels([]);
       return;
     }
@@ -500,7 +519,7 @@ export function AnhuiMap({
       window.cancelAnimationFrame(id);
       ro?.disconnect();
     };
-  }, [showAllCityStages, data, selectedCity, refreshCityPixels]);
+  }, [showAllCityStages, showSingleCityStage, data, selectedCity, refreshCityPixels]);
 
   const requireChart = useCallback((): EChartsType => {
     const chart = chartInstanceRef.current;
@@ -647,6 +666,13 @@ export function AnhuiMap({
               hospitals={stageCardHospitals}
               cityPixels={cityPixels}
               onClose={() => setShowAllCityStages(false)}
+            />
+          ) : null}
+          {showSingleCityStage && selectedCity ? (
+            <SingleCityStageCardOverlay
+              cityName={selectedCity}
+              hospitals={stageCardHospitals}
+              cityPixels={cityPixels}
             />
           ) : null}
           {feedback ? (
