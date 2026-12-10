@@ -11,9 +11,9 @@ import {
   TitleComponent,
 } from "echarts/components";
 import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
-import type { ProvinceData } from "@/lib/types";
 import {
   ContextMenu,
+  ContextMenuCheckboxItem,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
@@ -23,6 +23,11 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  CityStageCardsOverlay,
+  type CityPixel,
+} from "./CityStageCardsOverlay";
+import type { Hospital, ProvinceData } from "@/lib/types";
 import {
   copyPngDataUrlToClipboard,
   dataUrlToBlob,
@@ -56,6 +61,12 @@ interface AnhuiMapProps {
   accentColor?: string;
   /** Snapshot for「导出分析报告」; uses the same filtered dashboard data. */
   analysisReport?: AnalysisReportInput | null;
+  /**
+   * Hospitals already filtered the same way as the map choropleth
+   * (region / package / model / level / device company). Used by
+   * 「展示全部市区阶段」 so card totals match map city counts.
+   */
+  stageCardHospitals?: Hospital[];
 }
 
 const ANHUI_MAP_LOCAL = "/anhui.json";
@@ -65,18 +76,40 @@ const ANHUI_MAP_REMOTE =
 let mapRegistered = false;
 /** City names from the registered Anhui GeoJSON, so every city block gets a label count. */
 let mapCityNames: string[] = [];
+/** [lng, lat] centroids for leader-line targets. */
+let mapCityCentroids: Record<string, [number, number]> = {};
 
 function collectCityNames(geoJson: unknown): string[] {
-  const features = (geoJson as { features?: Array<{ properties?: { name?: unknown } }> })
-    ?.features;
+  const features = (geoJson as {
+    features?: Array<{
+      properties?: {
+        name?: unknown;
+        centroid?: unknown;
+        center?: unknown;
+      };
+    }>;
+  })?.features;
   if (!Array.isArray(features)) return [];
   const names: string[] = [];
+  const centroids: Record<string, [number, number]> = {};
   for (const feature of features) {
     const raw = feature?.properties?.name;
     if (typeof raw !== "string") continue;
     const name = normalizeCityName(raw);
-    if (name && !names.includes(name)) names.push(name);
+    if (!name) continue;
+    if (!names.includes(name)) names.push(name);
+    const c =
+      feature?.properties?.centroid ?? feature?.properties?.center;
+    if (
+      Array.isArray(c) &&
+      c.length >= 2 &&
+      typeof c[0] === "number" &&
+      typeof c[1] === "number"
+    ) {
+      centroids[name] = [c[0], c[1]];
+    }
   }
+  mapCityCentroids = centroids;
   return names;
 }
 
@@ -215,6 +248,7 @@ export function AnhuiMap({
   themeColors,
   accentColor,
   analysisReport,
+  stageCardHospitals = [],
 }: AnhuiMapProps) {
   const palette =
     themeColors && themeColors.length >= 2 ? themeColors : DEFAULT_THEME;
@@ -231,6 +265,8 @@ export function AnhuiMap({
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const [showAllCityStages, setShowAllCityStages] = useState(false);
+  const [cityPixels, setCityPixels] = useState<CityPixel[]>([]);
 
   const showFeedback = useCallback((message: string) => {
     setFeedback(message);
@@ -298,8 +334,10 @@ export function AnhuiMap({
           },
         },
         visualMap: {
-          left: "right",
-          top: "bottom",
+          left: showAllCityStages ? "center" : "right",
+          bottom: showAllCityStages ? 8 : undefined,
+          top: showAllCityStages ? undefined : "bottom",
+          orient: showAllCityStages ? "horizontal" : "vertical",
           min: 0,
           max,
           inRange: {
@@ -308,6 +346,8 @@ export function AnhuiMap({
           text: ["多", "少"],
           calculable: true,
           textStyle: { fontSize: 12, fontWeight: 600, color: "#0f172a" },
+          itemWidth: showAllCityStages ? 10 : undefined,
+          itemHeight: showAllCityStages ? 80 : undefined,
         },
         series: [
           {
@@ -315,8 +355,8 @@ export function AnhuiMap({
             type: "map",
             map: "anhui",
             roam: false,
-            layoutCenter: ["50%", "52%"],
-            layoutSize: "92%",
+            layoutCenter: showAllCityStages ? ["50%", "50%"] : ["50%", "52%"],
+            layoutSize: showAllCityStages ? "58%" : "92%",
             label: {
               show: true,
               // Two compact lines: city name, then the archive customer count.
@@ -379,7 +419,7 @@ export function AnhuiMap({
       .catch((err) => {
         console.error("加载安徽地图失败:", err);
       });
-  }, [data, selectedCity, palette, selectedFill, emphasisFill]);
+  }, [data, selectedCity, palette, selectedFill, emphasisFill, showAllCityStages]);
 
   useEffect(() => {
     const el = chartRef.current;
@@ -404,6 +444,63 @@ export function AnhuiMap({
       resizeObserver.disconnect();
     };
   }, []);
+
+  const refreshCityPixels = useCallback(() => {
+    const chart = chartInstanceRef.current;
+    if (!chart || !mapRegistered) {
+      setCityPixels([]);
+      return;
+    }
+    const next: CityPixel[] = [];
+    for (const name of mapCityNames) {
+      const lnglat = mapCityCentroids[name];
+      let pt: unknown;
+      try {
+        if (lnglat) {
+          pt = chart.convertToPixel({ seriesIndex: 0 }, lnglat);
+        } else {
+          pt = chart.convertToPixel({ seriesIndex: 0 }, name);
+        }
+      } catch {
+        pt = null;
+      }
+      if (
+        Array.isArray(pt) &&
+        pt.length >= 2 &&
+        typeof pt[0] === "number" &&
+        typeof pt[1] === "number" &&
+        Number.isFinite(pt[0]) &&
+        Number.isFinite(pt[1])
+      ) {
+        next.push({ name, x: pt[0], y: pt[1] });
+      }
+    }
+    setCityPixels(next);
+  }, []);
+
+  useEffect(() => {
+    if (!showAllCityStages) {
+      setCityPixels([]);
+      return;
+    }
+    // Wait a frame so layoutSize/visualMap changes apply before measuring.
+    const id = window.requestAnimationFrame(() => {
+      chartInstanceRef.current?.resize();
+      refreshCityPixels();
+      window.setTimeout(() => refreshCityPixels(), 80);
+    });
+    const el = chartRef.current;
+    const ro = el
+      ? new ResizeObserver(() => {
+          requestAnimationFrame(() => refreshCityPixels());
+        })
+      : null;
+    if (el && ro) ro.observe(el);
+    return () => {
+      window.cancelAnimationFrame(id);
+      ro?.disconnect();
+    };
+  }, [showAllCityStages, data, selectedCity, refreshCityPixels]);
 
   const requireChart = useCallback((): EChartsType => {
     const chart = chartInstanceRef.current;
@@ -545,6 +642,13 @@ export function AnhuiMap({
           }}
         >
           <div ref={chartRef} className="h-full w-full" />
+          {showAllCityStages ? (
+            <CityStageCardsOverlay
+              hospitals={stageCardHospitals}
+              cityPixels={cityPixels}
+              onClose={() => setShowAllCityStages(false)}
+            />
+          ) : null}
           {feedback ? (
             <div
               role="status"
@@ -582,6 +686,13 @@ export function AnhuiMap({
         <ContextMenuItem onSelect={handleExportAnalysisReport}>
           导出分析报告
         </ContextMenuItem>
+
+        <ContextMenuCheckboxItem
+          checked={showAllCityStages}
+          onCheckedChange={(checked) => setShowAllCityStages(Boolean(checked))}
+        >
+          展示全部市区阶段
+        </ContextMenuCheckboxItem>
 
         <ContextMenuSeparator />
 

@@ -353,6 +353,7 @@ export default function DashboardPage() {
               themeColors={mapThemeColors}
               accentColor={mapAccent}
               analysisReport={analysisReport}
+              stageCardHospitals={mapFilteredHospitals}
             />
             {selectedCity || selectedPackage ? (
               <div className="absolute left-4 top-4 z-20 flex flex-col gap-1.5">
