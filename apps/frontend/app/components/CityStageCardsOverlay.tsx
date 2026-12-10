@@ -967,8 +967,11 @@ export function SingleCityStageCardOverlay({
                           <span
                             aria-hidden
                             className={cn(
-                              "block h-1.5 w-full origin-bottom rounded-sm transition-[transform,opacity,filter] duration-200 ease-out",
-                              isHovered && "-translate-y-0.5 scale-y-[1.6] brightness-110",
+                              // Hover thickens around the bar's vertical
+                              // center (origin-center) with no upward lift, so
+                              // clicking a segment never makes it jump up.
+                              "block h-1.5 w-full origin-center rounded-sm transition-[transform,opacity,filter] duration-200 ease-out",
+                              isHovered && "scale-y-[1.6] brightness-110",
                             )}
                             style={{
                               backgroundColor: s.color,
