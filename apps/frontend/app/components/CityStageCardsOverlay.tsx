@@ -52,11 +52,17 @@ const ATTACH_OFF_PX = 18;
 
 export type CityPixel = { name: string; x: number; y: number };
 
+type StageCustomer = {
+  id: string;
+  name: string;
+};
+
 type StageGroup = {
   key: string;
   label: string;
   color: string;
-  names: string[];
+  /** Customers in this stage; id is used when opening hospital detail. */
+  customers: StageCustomer[];
 };
 
 type CityCardModel = {
@@ -96,19 +102,19 @@ function buildCityCards(hospitals: Hospital[]): CityCardModel[] {
   const allCities = [...LEFT_CITY_ORDER, ...RIGHT_CITY_ORDER];
   return allCities.map((name) => {
     const items = byCity.get(name) || [];
-    const buckets = new Map<string, string[]>();
+    const buckets = new Map<string, StageCustomer[]>();
     for (const meta of STAGE_META) buckets.set(meta.key, []);
     for (const h of items) {
       const key = stageKeyOf(h);
-      const names = buckets.get(key) || buckets.get("__unset__")!;
+      const bucket = buckets.get(key) || buckets.get("__unset__")!;
       const display = customerDisplayName(h).trim();
-      if (display) names.push(display);
+      if (display) bucket.push({ id: h.id, name: display });
     }
     const stages = STAGE_META.map((meta) => ({
       key: meta.key,
       label: meta.label,
       color: meta.color,
-      names: buckets.get(meta.key) || [],
+      customers: buckets.get(meta.key) || [],
     }));
     return { name, total: items.length, stages };
   });
@@ -117,33 +123,33 @@ function buildCityCards(hospitals: Hospital[]): CityCardModel[] {
 function buildOneCityCard(hospitals: Hospital[], cityName: string): CityCardModel {
   const name = normalizeCityName(cityName);
   const items = hospitals.filter((h) => normalizeCityName(h.city) === name);
-  const buckets = new Map<string, string[]>();
+  const buckets = new Map<string, StageCustomer[]>();
   for (const meta of STAGE_META) buckets.set(meta.key, []);
   for (const h of items) {
     const key = stageKeyOf(h);
-    const names = buckets.get(key) || buckets.get("__unset__")!;
+    const bucket = buckets.get(key) || buckets.get("__unset__")!;
     const display = customerDisplayName(h).trim();
-    if (display) names.push(display);
+    if (display) bucket.push({ id: h.id, name: display });
   }
   const stages = STAGE_META.map((meta) => ({
     key: meta.key,
     label: meta.label,
     color: meta.color,
-    names: buckets.get(meta.key) || [],
+    customers: buckets.get(meta.key) || [],
   }));
   return { name: name || cityName, total: items.length, stages };
 }
 
 function MiniCard({ city }: { city: CityCardModel }) {
 
-  const barTotal = city.stages.reduce((sum, s) => sum + s.names.length, 0);
-  const nonempty = city.stages.filter((s) => s.names.length > 0);
+  const barTotal = city.stages.reduce((sum, s) => sum + s.customers.length, 0);
+  const nonempty = city.stages.filter((s) => s.customers.length > 0);
 
   // Split stages into two columns by balancing line counts.
   const lineCount = (s: StageGroup) => {
-    if (s.names.length === 0) return 1;
-    const shown = Math.min(s.names.length, NAME_CAP);
-    return 1 + shown + (s.names.length > shown ? 1 : 0);
+    if (s.customers.length === 0) return 1;
+    const shown = Math.min(s.customers.length, NAME_CAP);
+    return 1 + shown + (s.customers.length > shown ? 1 : 0);
   };
   let split = Math.ceil(nonempty.length / 2) || 1;
   if (nonempty.length > 0) {
@@ -162,8 +168,8 @@ function MiniCard({ city }: { city: CityCardModel }) {
   }
 
   const renderGroup = (s: StageGroup) => {
-    const count = s.names.length;
-    const shown = s.names.slice(0, NAME_CAP);
+    const count = s.customers.length;
+    const shown = s.customers.slice(0, NAME_CAP);
     const rest = count - shown.length;
     return (
       <div key={s.key} className="mb-1.5 last:mb-0">
@@ -177,13 +183,13 @@ function MiniCard({ city }: { city: CityCardModel }) {
             {count} 家
           </span>
         </div>
-        {shown.map((n) => (
+        {shown.map((c) => (
           <div
-            key={`${s.key}-${n}`}
+            key={`${s.key}-${c.id}`}
             className="truncate pl-3 text-[10px] leading-4 text-muted-foreground"
-            title={n}
+            title={c.name}
           >
-            {n}
+            {c.name}
           </div>
         ))}
         {rest > 0 ? (
@@ -209,13 +215,13 @@ function MiniCard({ city }: { city: CityCardModel }) {
       <div className="mt-1 flex h-1 w-full overflow-hidden rounded-full bg-muted">
         {barTotal > 0
           ? city.stages
-              .filter((s) => s.names.length > 0)
+              .filter((s) => s.customers.length > 0)
               .map((s) => (
                 <div
                   key={s.key}
                   className="h-full"
                   style={{
-                    width: `${(s.names.length / barTotal) * 100}%`,
+                    width: `${(s.customers.length / barTotal) * 100}%`,
                     backgroundColor: s.color,
                   }}
                 />
@@ -494,11 +500,14 @@ export function SingleCityStageCardOverlay({
   hospitals,
   cityPixels,
   onClose,
+  onCustomerClick,
 }: {
   cityName: string;
   hospitals: Hospital[];
   cityPixels: CityPixel[];
   onClose: () => void;
+  /** Open hospital detail for a customer listed in this card. */
+  onCustomerClick?: (hospitalId: string) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -538,7 +547,7 @@ export function SingleCityStageCardOverlay({
   const pixelsReadyRef = useRef(cityPixels.length > 0);
   pixelsReadyRef.current = cityPixels.length > 0;
 
-  const barTotal = city.stages.reduce((sum, s) => sum + s.names.length, 0);
+  const barTotal = city.stages.reduce((sum, s) => sum + s.customers.length, 0);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -804,13 +813,13 @@ export function SingleCityStageCardOverlay({
           <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
             {barTotal > 0
               ? city.stages
-                  .filter((s) => s.names.length > 0)
+                  .filter((s) => s.customers.length > 0)
                   .map((s) => (
                     <div
                       key={s.key}
                       className="h-full"
                       style={{
-                        width: `${(s.names.length / barTotal) * 100}%`,
+                        width: `${(s.customers.length / barTotal) * 100}%`,
                         backgroundColor: s.color,
                       }}
                     />
@@ -826,7 +835,7 @@ export function SingleCityStageCardOverlay({
             </div>
           ) : (
             city.stages
-              .filter((s) => s.names.length > 0)
+              .filter((s) => s.customers.length > 0)
               .map((s) => (
                 <div key={s.key} className="mb-3 last:mb-0">
                   <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-foreground">
@@ -836,18 +845,27 @@ export function SingleCityStageCardOverlay({
                     />
                     <span>{s.label}</span>
                     <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
-                      {s.names.length} 家
+                      {s.customers.length} 家
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pl-3.5">
-                    {s.names.map((n) => (
-                      <div
-                        key={`${s.key}-${n}`}
-                        className="truncate text-[11px] leading-5 text-muted-foreground"
-                        title={n}
+                    {s.customers.map((c) => (
+                      <button
+                        key={`${s.key}-${c.id}`}
+                        type="button"
+                        className={cn(
+                          "truncate text-left text-[11px] leading-5 text-muted-foreground",
+                          onCustomerClick &&
+                            "cursor-pointer hover:underline hover:text-foreground",
+                        )}
+                        title={c.name}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onCustomerClick?.(c.id);
+                        }}
                       >
-                        {n}
-                      </div>
+                        {c.name}
+                      </button>
                     ))}
                   </div>
                 </div>

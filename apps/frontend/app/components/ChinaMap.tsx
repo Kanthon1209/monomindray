@@ -69,6 +69,8 @@ interface AnhuiMapProps {
    * so totals match map city counts.
    */
   stageCardHospitals?: Hospital[];
+  /** Open hospital detail when a customer name is clicked in the single-city stage card. */
+  onStageCardCustomerClick?: (hospitalId: string) => void;
 }
 
 const ANHUI_MAP_LOCAL = "/anhui.json";
@@ -250,7 +252,8 @@ export function AnhuiMap({
   themeColors,
   accentColor,
   analysisReport,
-  stageCardHospitals = [],
+  stageCardHospitals,
+  onStageCardCustomerClick,
 }: AnhuiMapProps) {
   const palette =
     themeColors && themeColors.length >= 2 ? themeColors : DEFAULT_THEME;
@@ -690,7 +693,7 @@ export function AnhuiMap({
           <div ref={chartRef} className="h-full w-full" />
           {showAllCityStages ? (
             <CityStageCardsOverlay
-              hospitals={stageCardHospitals}
+              hospitals={stageCardHospitals ?? []}
               cityPixels={cityPixels}
               onClose={() => setShowAllCityStages(false)}
             />
@@ -698,9 +701,10 @@ export function AnhuiMap({
           {showSingleCityStage && selectedCity ? (
             <SingleCityStageCardOverlay
               cityName={selectedCity}
-              hospitals={stageCardHospitals}
+              hospitals={stageCardHospitals ?? []}
               cityPixels={cityPixels}
               onClose={() => setSingleCityPopupOpen(false)}
+              onCustomerClick={onStageCardCustomerClick}
             />
           ) : null}
           {feedback ? (
