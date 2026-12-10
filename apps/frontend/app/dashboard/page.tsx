@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { FilterBar } from "../components/FilterBar";
-import { AnhuiMap } from "../components/ChinaMap";
+import { AnhuiMap, type AnalysisReportInput } from "../components/ChinaMap";
 import { HospitalPanel } from "../components/HospitalPanel";
 import {
   fetchAssayTree,
@@ -191,6 +191,76 @@ export default function DashboardPage() {
     return hospitals.filter((h) => normalizeCityName(h.city) === selected);
   }, [hospitals, selectedCity]);
 
+  /** Same filters as the right-panel list (except local search): city + model + level + device brands. */
+  const panelHospitalsForReport = useMemo(() => {
+    const brandFilterActive = selectedDeviceBrands.length > 0;
+    const brandSet = brandFilterActive ? new Set(selectedDeviceBrands) : null;
+    return listHospitals.filter((h) => {
+      const model = resolveArchiveField(h, "model");
+      const level = resolveArchiveField(h, "customerLevel");
+      if (filters.model !== "all" && model !== filters.model) return false;
+      if (filters.customerLevel !== "all" && level !== filters.customerLevel) return false;
+      if (brandSet) {
+        const hospitalBrands = h.deviceBrands || [];
+        if (!hospitalBrands.some((b) => brandSet.has(b))) return false;
+      }
+      return true;
+    });
+  }, [listHospitals, selectedDeviceBrands, filters.model, filters.customerLevel]);
+
+  const analysisReport = useMemo<AnalysisReportInput>(() => {
+    const regionLabel =
+      ({ all: "全省", wanbei: "皖北", wanzhong: "皖中", wannan: "皖南" } as Record<string, string>)[
+        filters.region
+      ] || filters.region;
+    const filterRows: AnalysisReportInput["filters"] = [
+      { label: "大区", value: regionLabel },
+      {
+        label: "客户等级",
+        value: filters.customerLevel === "all" ? "全部" : filters.customerLevel,
+      },
+      { label: "机型", value: filters.model === "all" ? "全部" : filters.model },
+      { label: "选中城市", value: selectedCity || "全部" },
+      {
+        label: "套餐",
+        value: selectedPackage
+          ? `${selectedPackage.lineName} · ${selectedPackage.name}`
+          : "全部",
+      },
+      {
+        label: "设备公司",
+        value:
+          selectedDeviceBrands.length > 0
+            ? selectedDeviceBrands.join("、")
+            : "全部",
+      },
+    ];
+
+    const now = new Date();
+    const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
+    const generatedAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}（Asia/Shanghai）`;
+
+    return {
+      generatedAt,
+      filters: filterRows,
+      cityCounts: mapData.map((d) => ({ name: d.name, value: d.value })),
+      hospitals: panelHospitalsForReport.map((h) => ({
+        name: h.name,
+        city: normalizeCityName(h.city) || h.city || "",
+        customerLevel: resolveArchiveField(h, "customerLevel").trim(),
+      })),
+    };
+  }, [
+    filters.region,
+    filters.customerLevel,
+    filters.model,
+    selectedCity,
+    selectedPackage,
+    selectedDeviceBrands,
+    mapData,
+    panelHospitalsForReport,
+  ]);
+
   const modelOptions = useMemo(() => {
     const set = new Set<string>();
     for (const h of hospitals) {
@@ -256,6 +326,7 @@ export default function DashboardPage() {
               selectedCity={selectedCity}
               themeColors={mapThemeColors}
               accentColor={mapAccent}
+              analysisReport={analysisReport}
             />
             {selectedCity || selectedPackage ? (
               <div className="absolute left-4 top-4 z-20 flex flex-col gap-1.5">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as echarts from "echarts/core";
 import type { EChartsType } from "echarts/core";
 import { MapChart } from "echarts/charts";
@@ -10,8 +10,29 @@ import {
   GeoComponent,
   TitleComponent,
 } from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
+import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import type { ProvinceData } from "@/lib/types";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  copyPngDataUrlToClipboard,
+  dataUrlToBlob,
+  downloadAnalysisReportPdf,
+  downloadBlob,
+  downloadMapPdfFromDataUrl,
+  downloadText,
+  stampFilename,
+  type AnalysisReportInput,
+} from "@/lib/map-export";
 
 echarts.use([
   MapChart,
@@ -20,7 +41,10 @@ echarts.use([
   GeoComponent,
   TitleComponent,
   CanvasRenderer,
+  SVGRenderer,
 ]);
+
+export type { AnalysisReportInput };
 
 interface AnhuiMapProps {
   data: ProvinceData[];
@@ -30,6 +54,8 @@ interface AnhuiMapProps {
   themeColors?: string[];
   /** Emphasis / selected city fill; derived from theme if omitted. */
   accentColor?: string;
+  /** Snapshot for「导出分析报告」; uses the same filtered dashboard data. */
+  analysisReport?: AnalysisReportInput | null;
 }
 
 const ANHUI_MAP_LOCAL = "/anhui.json";
@@ -126,21 +152,104 @@ const CITY_LABEL_RICH = {
   },
 };
 
+function mapImageDataUrl(
+  chart: EChartsType,
+  type: "png" | "jpeg",
+): string {
+  return chart.getDataURL({
+    type,
+    pixelRatio: Math.min(2, window.devicePixelRatio || 1),
+    backgroundColor: "#ffffff",
+  });
+}
+
+async function exportChartAsSvg(chart: EChartsType): Promise<void> {
+  const width = Math.max(1, Math.floor(chart.getWidth()));
+  const height = Math.max(1, Math.floor(chart.getHeight()));
+  const option = chart.getOption();
+
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = `position:fixed;left:-99999px;top:0;width:${width}px;height:${height}px;pointer-events:none;opacity:0;`;
+  document.body.appendChild(host);
+
+  const svgChart = echarts.init(host, undefined, {
+    renderer: "svg",
+    width,
+    height,
+  });
+
+  try {
+    svgChart.setOption(option as Parameters<EChartsType["setOption"]>[0]);
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+
+    const svgRoot = host.querySelector("svg");
+    if (!svgRoot) {
+      throw new Error("未能生成 SVG");
+    }
+    const clone = svgRoot.cloneNode(true) as SVGElement;
+    if (!clone.getAttribute("xmlns")) {
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    }
+    if (!clone.getAttribute("xmlns:xlink")) {
+      clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+    }
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}`;
+    downloadText(
+      xml,
+      stampFilename("安徽地图", "svg"),
+      "image/svg+xml;charset=utf-8",
+    );
+  } finally {
+    svgChart.dispose();
+    host.remove();
+  }
+}
+
 export function AnhuiMap({
   data,
   onCityClick,
   selectedCity,
   themeColors,
   accentColor,
+  analysisReport,
 }: AnhuiMapProps) {
   const palette =
     themeColors && themeColors.length >= 2 ? themeColors : DEFAULT_THEME;
   const selectedFill = accentColor || palette[palette.length - 1];
   const emphasisFill = palette[Math.min(3, palette.length - 1)];
   const chartRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const chartInstanceRef = useRef<EChartsType | null>(null);
   const onCityClickRef = useRef(onCityClick);
   onCityClickRef.current = onCityClick;
+  const analysisReportRef = useRef(analysisReport);
+  analysisReportRef.current = analysisReport;
+  const activeRef = useRef(false);
+
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  const showFeedback = useCallback((message: string) => {
+    setFeedback(message);
+    if (feedbackTimerRef.current) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setFeedback(null);
+      feedbackTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -296,7 +405,193 @@ export function AnhuiMap({
     };
   }, []);
 
-  return <div ref={chartRef} className="h-full w-full" />;
+  const requireChart = useCallback((): EChartsType => {
+    const chart = chartInstanceRef.current;
+    if (!chart) throw new Error("地图尚未就绪");
+    return chart;
+  }, []);
+
+  const handleDownloadPng = useCallback(() => {
+    try {
+      const dataUrl = mapImageDataUrl(requireChart(), "png");
+      downloadBlob(dataUrlToBlob(dataUrl), stampFilename("安徽地图", "png"));
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : "PNG 导出失败");
+    }
+  }, [requireChart, showFeedback]);
+
+  const handleDownloadJpg = useCallback(() => {
+    try {
+      const dataUrl = mapImageDataUrl(requireChart(), "jpeg");
+      downloadBlob(dataUrlToBlob(dataUrl), stampFilename("安徽地图", "jpg"));
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : "JPG 导出失败");
+    }
+  }, [requireChart, showFeedback]);
+
+  const handleDownloadSvg = useCallback(() => {
+    void (async () => {
+      try {
+        await exportChartAsSvg(requireChart());
+      } catch (err) {
+        showFeedback(err instanceof Error ? err.message : "SVG 导出失败");
+      }
+    })();
+  }, [requireChart, showFeedback]);
+
+  const handleDownloadPdf = useCallback(() => {
+    void (async () => {
+      try {
+        const dataUrl = mapImageDataUrl(requireChart(), "png");
+        await downloadMapPdfFromDataUrl(dataUrl, stampFilename("安徽地图", "pdf"));
+      } catch (err) {
+        showFeedback(err instanceof Error ? err.message : "PDF 导出失败");
+      }
+    })();
+  }, [requireChart, showFeedback]);
+
+  const handleCopyClipboard = useCallback(() => {
+    void (async () => {
+      try {
+        const dataUrl = mapImageDataUrl(requireChart(), "png");
+        await copyPngDataUrlToClipboard(dataUrl);
+        showFeedback("已复制地图到剪切板");
+      } catch (err) {
+        showFeedback(err instanceof Error ? err.message : "复制到剪切板失败");
+      }
+    })();
+  }, [requireChart, showFeedback]);
+
+  const handleExportAnalysisReport = useCallback(() => {
+    void (async () => {
+      try {
+        const report = analysisReportRef.current;
+        if (!report) throw new Error("暂无分析数据可导出");
+        await downloadAnalysisReportPdf(report, stampFilename("分析报告", "pdf"));
+      } catch (err) {
+        showFeedback(err instanceof Error ? err.message : "分析报告导出失败");
+      }
+    })();
+  }, [showFeedback]);
+
+  // Shortcuts only while the map panel is hovered or focused (avoid stealing browser globals).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!activeRef.current) return;
+      const mod = event.metaKey || event.ctrlKey;
+      if (!mod) return;
+
+      const key = event.key.toLowerCase();
+      const shift = event.shiftKey;
+
+      if (shift && key === "s") {
+        event.preventDefault();
+        handleDownloadSvg();
+        return;
+      }
+      if (shift && key === "p") {
+        event.preventDefault();
+        handleDownloadPng();
+        return;
+      }
+      if (shift && key === "d") {
+        event.preventDefault();
+        handleDownloadPdf();
+        return;
+      }
+      if (shift && key === "j") {
+        event.preventDefault();
+        handleDownloadJpg();
+        return;
+      }
+      if (!shift && key === "c") {
+        const selection = window.getSelection();
+        if (selection && selection.toString().length > 0) return;
+        event.preventDefault();
+        handleCopyClipboard();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    handleCopyClipboard,
+    handleDownloadJpg,
+    handleDownloadPdf,
+    handleDownloadPng,
+    handleDownloadSvg,
+  ]);
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          ref={panelRef}
+          className="relative h-full w-full outline-none"
+          tabIndex={0}
+          onPointerEnter={() => {
+            activeRef.current = true;
+          }}
+          onPointerLeave={() => {
+            activeRef.current = false;
+          }}
+          onFocus={() => {
+            activeRef.current = true;
+          }}
+          onBlur={(event) => {
+            if (!panelRef.current?.contains(event.relatedTarget as Node | null)) {
+              activeRef.current = false;
+            }
+          }}
+        >
+          <div ref={chartRef} className="h-full w-full" />
+          {feedback ? (
+            <div
+              role="status"
+              className="pointer-events-none absolute bottom-4 left-1/2 z-30 max-w-[90%] -translate-x-1/2 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm"
+            >
+              {feedback}
+            </div>
+          ) : null}
+        </div>
+      </ContextMenuTrigger>
+
+      <ContextMenuContent>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger>导出地图</ContextMenuSubTrigger>
+          <ContextMenuSubContent>
+            <ContextMenuItem onSelect={handleDownloadSvg}>
+              下载 SVG
+              <ContextMenuShortcut>⇧⌘S</ContextMenuShortcut>
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={handleDownloadPng}>
+              下载 PNG
+              <ContextMenuShortcut>⇧⌘P</ContextMenuShortcut>
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={handleDownloadPdf}>
+              下载 PDF
+              <ContextMenuShortcut>⇧⌘D</ContextMenuShortcut>
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={handleDownloadJpg}>
+              下载 JPG
+              <ContextMenuShortcut>⇧⌘J</ContextMenuShortcut>
+            </ContextMenuItem>
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+
+        <ContextMenuItem onSelect={handleExportAnalysisReport}>
+          导出分析报告
+        </ContextMenuItem>
+
+        <ContextMenuSeparator />
+
+        <ContextMenuItem onSelect={handleCopyClipboard}>
+          复制到剪切板
+          <ContextMenuShortcut>⌘C</ContextMenuShortcut>
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
 }
 
 /** @deprecated use AnhuiMap */
