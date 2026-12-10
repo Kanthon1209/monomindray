@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
   Loader2,
@@ -77,6 +78,9 @@ import {
 import {
   CUSTOMER_STAGE_OPTIONS,
 } from "@/lib/hospital-archive";
+import { CustomerStagePanel } from "./customer-stage-panel";
+
+type CustomersTab = "stages" | "manage";
 
 const levels = filterOptions.hospitalLevel
   .filter((x) => x.value !== "all")
@@ -166,8 +170,19 @@ function deviceLabel(d: Device) {
   return `${parts.join(" / ")}${where}`;
 }
 
-export default function CustomersPage() {
+function CustomersPage() {
   const confirmDlg = useConfirmDialog();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tab: CustomersTab =
+    searchParams.get("tab") === "manage" ? "manage" : "stages";
+  const setTab = (next: CustomersTab) => {
+    router.replace(
+      next === "manage" ? "/dashboard/customers?tab=manage" : "/dashboard/customers",
+      { scroll: false },
+    );
+  };
+  const [stageNonce, setStageNonce] = useState(0);
   const [pca, setPca] = useState<ChinaPcaData | null>(null);
 
   useEffect(() => {
@@ -390,6 +405,7 @@ export default function CustomersPage() {
       await load();
       if (editingId) closeDialog(false);
     }
+    setStageNonce((n) => n + 1);
   };
 
   const onDelete = async (id: string, e?: React.MouseEvent) => {
@@ -407,6 +423,7 @@ export default function CustomersPage() {
     }
     if (editingId === id) closeDialog(false);
     await load();
+    setStageNonce((n) => n + 1);
   };
 
   const openAddDevice = () => {
@@ -513,37 +530,80 @@ export default function CustomersPage() {
               <div>
                 <CardTitle>客户管理</CardTitle>
                 <CardDescription>
-                  维护医院与机构客户，以及装机设备。全国共 {total}{" "}
-                  家（数据看板默认仅安徽省，数量会少于此处属正常）。
+                  {tab === "stages"
+                    ? "查看客户所处阶段分布：覆盖不满足、覆盖满足、客户满意、客户认可。点击阶段可查看对应客户。"
+                    : `维护医院与机构客户，以及装机设备。全国共 ${total} 家（数据看板默认仅安徽省，数量会少于此处属正常）。`}
                 </CardDescription>
               </div>
             </div>
             <PageToolbar>
-              <Input
-                placeholder="搜索客户/城市"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                className="w-full sm:w-[180px]"
-              />
+              {tab === "manage" ? (
+                <Input
+                  placeholder="搜索客户/城市"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  className="w-full sm:w-[180px]"
+                />
+              ) : null}
+              {tab === "manage" ? (
+                <Button className="min-h-10 w-full sm:w-auto" onClick={openCreate}>
+                  <Plus className="h-4 w-4" />
+                  新增客户
+                </Button>
+              ) : null}
+              <div
+                className="flex rounded-lg border p-0.5"
+                role="tablist"
+                aria-label="客户管理视图"
+              >
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "stages"}
+                  size="sm"
+                  variant={tab === "stages" ? "secondary" : "ghost"}
+                  className="h-8 flex-1 sm:flex-none"
+                  onClick={() => setTab("stages")}
+                >
+                  客户阶段
+                </Button>
+                <Button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "manage"}
+                  size="sm"
+                  variant={tab === "manage" ? "secondary" : "ghost"}
+                  className="h-8 flex-1 sm:flex-none"
+                  onClick={() => setTab("manage")}
+                >
+                  客户信息
+                </Button>
+              </div>
               <Button
                 variant="outline"
                 size="icon"
                 className="h-10 w-10 shrink-0"
-                onClick={load}
-                disabled={loading}
+                onClick={() => {
+                  if (tab === "stages") setStageNonce((n) => n + 1);
+                  else void load();
+                }}
+                disabled={tab === "manage" && loading}
               >
                 <RefreshCw
                   className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
                 />
               </Button>
-              <Button className="min-h-10 w-full sm:w-auto" onClick={openCreate}>
-                <Plus className="h-4 w-4" />
-                新增客户
-              </Button>
             </PageToolbar>
           </div>
         </CardHeader>
         <CardContent className="space-y-4 px-0">
+          {tab === "stages" ? (
+            <CustomerStagePanel
+              refreshNonce={stageNonce}
+              onEditCustomer={(h) => void openEdit(h)}
+            />
+          ) : (
+            <>
           {error && !dialogOpen ? (
             <p className="text-sm text-destructive">{error}</p>
           ) : null}
@@ -661,10 +721,12 @@ export default function CustomersPage() {
               ))
             )}
           </MobileCardList>
+            </>
+          )}
         </CardContent>
       </Card>
 
-                {total > 0 ? (
+      {tab === "manage" && total > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
               <span>
                 第 {page} / {Math.max(1, Math.ceil(total / pageSize))} 页 · 本页{" "}
@@ -1166,5 +1228,13 @@ export default function CustomersPage() {
       </Dialog>
       {confirmDlg.dialog}
     </div>
+  );
+}
+
+export default function CustomersPageEntry() {
+  return (
+    <Suspense fallback={null}>
+      <CustomersPage />
+    </Suspense>
   );
 }
