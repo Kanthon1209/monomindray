@@ -8,6 +8,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import { CUSTOMER_STAGE_OPTIONS, resolveArchiveField } from "@/lib/hospital-archive";
@@ -528,6 +529,8 @@ export function SingleCityStageCardOverlay({
   const [pos, setPos] = useState<PopupPos | null>(null);
   const [dragging, setDragging] = useState(false);
   const [hoveredStageKey, setHoveredStageKey] = useState<string | null>(null);
+  const segmentElsRef = useRef(new Map<string, HTMLButtonElement>());
+  const tooltipRef = useRef<HTMLDivElement>(null);
   // Mirrors `pos` synchronously so pointer-move handlers and layout effects
   // never read a stale position from a pending render.
   const posRef = useRef<PopupPos | null>(null);
@@ -565,6 +568,73 @@ export function SingleCityStageCardOverlay({
   const selectedStage = selectedStageKey
     ? city.stages.find((s) => s.key === selectedStageKey) || null
     : null;
+  const hoveredStage = hoveredStageKey
+    ? city.stages.find((s) => s.key === hoveredStageKey && s.customers.length > 0) ||
+      null
+    : null;
+
+  // The stage tooltip is portaled to <body> so it is never clipped by the
+  // card's `overflow-hidden` (or by the map panel ancestors) and never
+  // distorted by the segment's hover transform. It is placed above the whole
+  // card, centered on the hovered segment, and clamped to the viewport.
+  // Position is written directly to the tooltip node so it can follow the
+  // card while it is dragged without re-rendering.
+  useLayoutEffect(() => {
+    if (!hoveredStageKey) return;
+    const update = () => {
+      const tip = tooltipRef.current;
+      const card = cardRef.current;
+      const seg = segmentElsRef.current.get(hoveredStageKey);
+      if (!tip || !card || !seg) return;
+      const cardRect = card.getBoundingClientRect();
+      const segRect = seg.getBoundingClientRect();
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const edge = 8;
+      const gap = 8;
+      const cx = segRect.left + segRect.width / 2;
+      const left = clampNum(cx - tipW / 2, edge, Math.max(edge, vw - tipW - edge));
+      let top = cardRect.top - gap - tipH;
+      let placement: "above" | "below" = "above";
+      if (top < edge) {
+        top = cardRect.bottom + gap;
+        placement = "below";
+      }
+      top = clampNum(top, edge, Math.max(edge, vh - tipH - edge));
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+      tip.style.visibility = "visible";
+      tip.dataset.placement = placement;
+    };
+    update();
+    const onScroll = () => update();
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onScroll);
+    // Follow the card while it is dragged / re-laid out, and any ancestor
+    // animation, by tracking the card's on-screen rect each frame.
+    let raf = 0;
+    let last = "";
+    const tick = () => {
+      const card = cardRef.current;
+      if (card) {
+        const r = card.getBoundingClientRect();
+        const key = `${r.left},${r.top},${r.width},${r.height}`;
+        if (key !== last) {
+          last = key;
+          update();
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [hoveredStageKey, pos]);
 
   useEffect(() => {
     // Changing city clears any stage selection from the previous city.
@@ -863,31 +933,28 @@ export function SingleCityStageCardOverlay({
                         <button
                           key={s.key}
                           type="button"
+                          ref={(el) => {
+                            if (el) segmentElsRef.current.set(s.key, el);
+                            else segmentElsRef.current.delete(s.key);
+                          }}
                           aria-label={`${s.label} ${s.customers.length} 家`}
                           aria-pressed={isSelected}
                           className={cn(
-                            "relative h-1.5 origin-bottom cursor-pointer rounded-sm border border-transparent transition-all duration-200 ease-out",
-                            isHovered && !isSelected && "z-10",
-                            isSelected && "z-10",
+                            // The button is a slightly taller invisible hit
+                            // area; the visible color is the inner <span>, so
+                            // the hover motion never affects anything else.
+                            "relative flex h-3.5 cursor-pointer items-end border-0 bg-transparent p-0 outline-none",
+                            isHovered && "z-10",
                           )}
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: s.color,
-                            opacity: faded ? 0.35 : 1,
-                            transform: isHovered
-                              ? "translateY(-2px) scaleY(1.9)"
-                              : isSelected
-                                ? "scaleY(1.35)"
-                                : undefined,
-                            filter: isHovered
-                              ? "brightness(1.15)"
-                              : undefined,
-                            boxShadow: isSelected
-                              ? "0 0 0 1.5px #c4161c"
-                              : undefined,
-                          }}
+                          style={{ width: `${pct}%` }}
                           onMouseEnter={() => setHoveredStageKey(s.key)}
                           onMouseLeave={() =>
+                            setHoveredStageKey((cur) =>
+                              cur === s.key ? null : cur,
+                            )
+                          }
+                          onFocus={() => setHoveredStageKey(s.key)}
+                          onBlur={() =>
                             setHoveredStageKey((cur) =>
                               cur === s.key ? null : cur,
                             )
@@ -897,24 +964,17 @@ export function SingleCityStageCardOverlay({
                             toggleStage(s.key);
                           }}
                         >
-                          {isHovered ? (
-                            <span
-                              className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-medium text-white shadow-md"
-                              role="tooltip"
-                            >
-                              <span
-                                className="inline-block size-1.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: s.color }}
-                              />
-                              <span>{s.label}</span>
-                              <span className="tabular-nums opacity-90">
-                                {s.customers.length} 家
-                              </span>
-                              <span className="tabular-nums opacity-80">
-                                · {Math.round(pct)}%
-                              </span>
-                            </span>
-                          ) : null}
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "block h-1.5 w-full origin-bottom rounded-sm transition-[transform,opacity,filter] duration-200 ease-out",
+                              isHovered && "-translate-y-0.5 scale-y-[1.6] brightness-110",
+                            )}
+                            style={{
+                              backgroundColor: s.color,
+                              opacity: faded ? 0.35 : 1,
+                            }}
+                          />
                         </button>
                       );
                     })
@@ -994,6 +1054,37 @@ export function SingleCityStageCardOverlay({
           )}
         </div>
       </div>
+
+      {hoveredStage && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={tooltipRef}
+              role="tooltip"
+              data-stage-bar-tooltip="true"
+              className="pointer-events-none fixed left-0 top-0 z-[80] flex items-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-medium text-white shadow-md"
+              style={{ visibility: "hidden" }}
+            >
+              <span
+                className="inline-block size-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: hoveredStage.color }}
+              />
+              <span>{hoveredStage.label}</span>
+              <span className="tabular-nums opacity-90">
+                {hoveredStage.customers.length} 家
+              </span>
+              <span className="tabular-nums opacity-80">
+                ·{" "}
+                {Math.round(
+                  barTotal > 0
+                    ? (hoveredStage.customers.length / barTotal) * 100
+                    : 0,
+                )}
+                %
+              </span>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
