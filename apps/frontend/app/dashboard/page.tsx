@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, PanelRightOpen } from "lucide-react";
 import { FilterBar } from "../components/FilterBar";
 import { AnhuiMap, type AnalysisReportInput } from "../components/ChinaMap";
+import {
+  customerStageLabel,
+  resolveCustomerStageKey,
+} from "../components/CityStageCardsOverlay";
 import { HospitalPanel } from "../components/HospitalPanel";
 import {
   fetchAssayTree,
@@ -69,17 +73,26 @@ export default function DashboardPage() {
   const [hospitalListCollapsed, setHospitalListCollapsed] = useState(false);
   /** Request HospitalPanel to open detail for this hospital (from city stage card). */
   const [openHospitalId, setOpenHospitalId] = useState<string | null>(null);
+  /** Stage key selected on the single-city color bar (`__unset__` = 未填写). */
+  const [selectedStageKey, setSelectedStageKey] = useState<string | null>(null);
 
   const handleFilterChange = useCallback(
     (key: keyof FilterOptions, value: string) => {
       setFilters((prev) => ({ ...prev, [key]: value }));
-      if (key === "region") setSelectedCity(undefined);
+      if (key === "region") {
+        setSelectedCity(undefined);
+        setSelectedStageKey(null);
+      }
     },
     [],
   );
 
   const handleCityClick = useCallback((cityName: string) => {
-    setSelectedCity((prev) => (prev === cityName ? undefined : cityName));
+    setSelectedCity((prev) => {
+      const next = prev === cityName ? undefined : cityName;
+      setSelectedStageKey(null);
+      return next;
+    });
   }, []);
 
   const handlePackageChange = useCallback((code: string) => {
@@ -225,6 +238,17 @@ export default function DashboardPage() {
     const selected = normalizeCityName(selectedCity);
     return hospitals.filter((h) => normalizeCityName(h.city) === selected);
   }, [hospitals, selectedCity]);
+
+  const stageFilteredListHospitals = useMemo(() => {
+    if (!selectedStageKey) return listHospitals;
+    return listHospitals.filter(
+      (h) => resolveCustomerStageKey(h) === selectedStageKey,
+    );
+  }, [listHospitals, selectedStageKey]);
+
+  const selectedStageLabel = selectedStageKey
+    ? customerStageLabel(selectedStageKey)
+    : null;
 
   /** Same filters as the right-panel list (except local search): city + model + level + device brands. */
   const panelHospitalsForReport = useMemo(() => {
@@ -382,6 +406,8 @@ export default function DashboardPage() {
               analysisReport={analysisReport}
               stageCardHospitals={mapFilteredHospitals}
               onStageCardCustomerClick={handleStageCardCustomerClick}
+              selectedStageKey={selectedStageKey}
+              onSelectedStageChange={setSelectedStageKey}
             />
             {selectedCity || selectedPackage ? (
               <div className="absolute left-4 top-4 z-20 flex flex-col gap-1.5">
@@ -390,7 +416,10 @@ export default function DashboardPage() {
                     已选择: {selectedCity}
                     <button
                       type="button"
-                      onClick={() => setSelectedCity(undefined)}
+                      onClick={() => {
+                        setSelectedCity(undefined);
+                        setSelectedStageKey(null);
+                      }}
                       className="ml-2 text-muted-foreground hover:text-foreground"
                     >
                       ✕
@@ -435,7 +464,7 @@ export default function DashboardPage() {
           )}
         >
           <HospitalPanel
-            hospitals={listHospitals}
+            hospitals={stageFilteredListHospitals}
             selectedProvince={selectedCity}
             modelFilter={filters.model}
             levelFilter={filters.customerLevel}
@@ -452,6 +481,10 @@ export default function DashboardPage() {
             }
             openHospitalId={openHospitalId}
             onOpenHospitalConsumed={handleOpenHospitalConsumed}
+            selectedStageLabel={selectedStageLabel}
+            onClearStageFilter={
+              selectedStageKey ? () => setSelectedStageKey(null) : undefined
+            }
           />
         </div>
       </div>

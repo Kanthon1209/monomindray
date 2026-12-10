@@ -48,6 +48,9 @@ interface HospitalPanelProps {
   openHospitalId?: string | null;
   /** Called after openHospitalId has been consumed so the parent can clear it. */
   onOpenHospitalConsumed?: () => void;
+  /** Label for the stage filter chip shown next to the city badge (e.g. 客户认可). */
+  selectedStageLabel?: string | null;
+  onClearStageFilter?: () => void;
 }
 
 export function HospitalPanel({
@@ -66,6 +69,8 @@ export function HospitalPanel({
   onCollapse,
   openHospitalId = null,
   onOpenHospitalConsumed,
+  selectedStageLabel = null,
+  onClearStageFilter,
 }: HospitalPanelProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -221,6 +226,24 @@ export function HospitalPanel({
             <Badge variant="secondary">{summary.total}</Badge>
             {selectedProvince ? (
               <Badge variant="outline">{selectedProvince}</Badge>
+            ) : null}
+            {selectedStageLabel ? (
+              <Badge
+                variant="outline"
+                className="gap-1 border-[#c4161c]/40 font-normal text-[#c4161c]"
+              >
+                阶段：{selectedStageLabel}
+                {onClearStageFilter ? (
+                  <button
+                    type="button"
+                    aria-label="清除阶段筛选"
+                    className="ml-0.5 inline-flex size-3.5 items-center justify-center rounded-sm hover:bg-[#c4161c]/10"
+                    onClick={onClearStageFilter}
+                  >
+                    <span className="text-[10px] leading-none">×</span>
+                  </button>
+                ) : null}
+              </Badge>
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
