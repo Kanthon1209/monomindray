@@ -77,12 +77,20 @@ function normalizeCityName(name: string): string {
   return n.endsWith("市") ? n : `${n}市`;
 }
 
-function stageKeyOf(h: Hospital): string {
+export function resolveCustomerStageKey(h: Hospital): string {
   const stage = (h.attributes?.customer_stage || "").trim();
   if (!stage) return "__unset__";
   if ((CUSTOMER_STAGE_OPTIONS as readonly string[]).includes(stage)) return stage;
   // Unknown values still show under 未填写-ish bucket to keep card compact.
   return "__unset__";
+}
+
+function stageKeyOf(h: Hospital): string {
+  return resolveCustomerStageKey(h);
+}
+
+export function customerStageLabel(key: string): string {
+  return STAGE_META.find((m) => m.key === key)?.label || key;
 }
 
 function customerDisplayName(h: Hospital): string {
@@ -501,6 +509,8 @@ export function SingleCityStageCardOverlay({
   cityPixels,
   onClose,
   onCustomerClick,
+  selectedStageKey = null,
+  onSelectedStageChange,
 }: {
   cityName: string;
   hospitals: Hospital[];
@@ -508,12 +518,16 @@ export function SingleCityStageCardOverlay({
   onClose: () => void;
   /** Open hospital detail for a customer listed in this card. */
   onCustomerClick?: (hospitalId: string) => void;
+  /** Currently selected stage key for bar filter (`__unset__` = 未填写). */
+  selectedStageKey?: string | null;
+  onSelectedStageChange?: (stageKey: string | null) => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [leader, setLeader] = useState<Leader | null>(null);
   const [pos, setPos] = useState<PopupPos | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [hoveredStageKey, setHoveredStageKey] = useState<string | null>(null);
   // Mirrors `pos` synchronously so pointer-move handlers and layout effects
   // never read a stale position from a pending render.
   const posRef = useRef<PopupPos | null>(null);
@@ -548,6 +562,27 @@ export function SingleCityStageCardOverlay({
   pixelsReadyRef.current = cityPixels.length > 0;
 
   const barTotal = city.stages.reduce((sum, s) => sum + s.customers.length, 0);
+  const selectedStage = selectedStageKey
+    ? city.stages.find((s) => s.key === selectedStageKey) || null
+    : null;
+
+  useEffect(() => {
+    // Changing city clears any stage selection from the previous city.
+    onSelectedStageChange?.(null);
+    setHoveredStageKey(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when city identity changes
+  }, [cityName]);
+
+  const handleClose = () => {
+    onSelectedStageChange?.(null);
+    setHoveredStageKey(null);
+    onClose();
+  };
+
+  const toggleStage = (key: string) => {
+    if (!onSelectedStageChange) return;
+    onSelectedStageChange(selectedStageKey === key ? null : key);
+  };
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -804,27 +839,104 @@ export function SingleCityStageCardOverlay({
                 aria-label="关闭卡片"
                 title="关闭卡片"
                 className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={onClose}
+                onClick={handleClose}
               >
                 <X className="size-3.5" />
               </button>
             </div>
           </div>
-          <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            {barTotal > 0
-              ? city.stages
-                  .filter((s) => s.customers.length > 0)
-                  .map((s) => (
-                    <div
-                      key={s.key}
-                      className="h-full"
-                      style={{
-                        width: `${(s.customers.length / barTotal) * 100}%`,
-                        backgroundColor: s.color,
-                      }}
-                    />
-                  ))
-              : null}
+          <div
+            className="relative mt-3 mb-0.5"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex h-1.5 w-full items-end overflow-visible rounded-full bg-muted">
+              {barTotal > 0
+                ? city.stages
+                    .filter((s) => s.customers.length > 0)
+                    .map((s) => {
+                      const pct = (s.customers.length / barTotal) * 100;
+                      const isSelected = selectedStageKey === s.key;
+                      const isHovered = hoveredStageKey === s.key;
+                      const faded =
+                        Boolean(selectedStageKey) && !isSelected;
+                      return (
+                        <button
+                          key={s.key}
+                          type="button"
+                          aria-label={`${s.label} ${s.customers.length} 家`}
+                          aria-pressed={isSelected}
+                          className={cn(
+                            "relative h-1.5 origin-bottom cursor-pointer rounded-sm border border-transparent transition-all duration-200 ease-out",
+                            isHovered && !isSelected && "z-10",
+                            isSelected && "z-10",
+                          )}
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: s.color,
+                            opacity: faded ? 0.35 : 1,
+                            transform: isHovered
+                              ? "translateY(-2px) scaleY(1.9)"
+                              : isSelected
+                                ? "scaleY(1.35)"
+                                : undefined,
+                            filter: isHovered
+                              ? "brightness(1.15)"
+                              : undefined,
+                            boxShadow: isSelected
+                              ? "0 0 0 1.5px #c4161c"
+                              : undefined,
+                          }}
+                          onMouseEnter={() => setHoveredStageKey(s.key)}
+                          onMouseLeave={() =>
+                            setHoveredStageKey((cur) =>
+                              cur === s.key ? null : cur,
+                            )
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleStage(s.key);
+                          }}
+                        >
+                          {isHovered ? (
+                            <span
+                              className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-medium text-white shadow-md"
+                              role="tooltip"
+                            >
+                              <span
+                                className="inline-block size-1.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: s.color }}
+                              />
+                              <span>{s.label}</span>
+                              <span className="tabular-nums opacity-90">
+                                {s.customers.length} 家
+                              </span>
+                              <span className="tabular-nums opacity-80">
+                                · {Math.round(pct)}%
+                              </span>
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })
+                : null}
+            </div>
+            {selectedStage ? (
+              <div className="mt-2 flex items-center">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#c4161c]/30 bg-[#c4161c]/10 px-2 py-0.5 text-[10px] font-medium text-[#c4161c]"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectedStageChange?.(null);
+                  }}
+                  title="清除阶段筛选"
+                >
+                  已选：{selectedStage.label} · {selectedStage.customers.length}{" "}
+                  家
+                  <X className="size-3" />
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -836,40 +948,49 @@ export function SingleCityStageCardOverlay({
           ) : (
             city.stages
               .filter((s) => s.customers.length > 0)
-              .map((s) => (
-                <div key={s.key} className="mb-3 last:mb-0">
-                  <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <span
-                      className="inline-block size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: s.color }}
-                    />
-                    <span>{s.label}</span>
-                    <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
-                      {s.customers.length} 家
-                    </span>
+              .map((s) => {
+                const stageSelected = selectedStageKey === s.key;
+                return (
+                  <div key={s.key} className="mb-3 last:mb-0">
+                    <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-foreground">
+                      <span
+                        className="inline-block size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: s.color }}
+                      />
+                      <span>{s.label}</span>
+                      <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
+                        {s.customers.length} 家
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pl-3.5">
+                      {s.customers.map((c) => (
+                        <button
+                          key={`${s.key}-${c.id}`}
+                          type="button"
+                          className={cn(
+                            "truncate rounded-sm px-0.5 text-left text-[11px] leading-5 transition-colors",
+                            stageSelected
+                              ? "bg-[#c4161c]/10 font-medium text-[#c4161c]"
+                              : "text-muted-foreground",
+                            onCustomerClick &&
+                              "cursor-pointer hover:underline",
+                            onCustomerClick &&
+                              !stageSelected &&
+                              "hover:text-foreground",
+                          )}
+                          title={c.name}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCustomerClick?.(c.id);
+                          }}
+                        >
+                          {c.name}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pl-3.5">
-                    {s.customers.map((c) => (
-                      <button
-                        key={`${s.key}-${c.id}`}
-                        type="button"
-                        className={cn(
-                          "truncate text-left text-[11px] leading-5 text-muted-foreground",
-                          onCustomerClick &&
-                            "cursor-pointer hover:underline hover:text-foreground",
-                        )}
-                        title={c.name}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onCustomerClick?.(c.id);
-                        }}
-                      >
-                        {c.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))
+                );
+              })
           )}
         </div>
       </div>
