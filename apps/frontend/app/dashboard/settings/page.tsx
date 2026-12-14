@@ -4,13 +4,19 @@ import { useEffect, useState } from "react";
 import { Loader2, UserRound } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
+import {
+  useShowUnsetStageCustomers,
+  writeShowUnsetStageCustomers,
+} from "@/lib/display-prefs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
   const { user, updateProfile } = useAuth();
+  const showUnsetStageCustomers = useShowUnsetStageCustomers();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [avatar, setAvatar] = useState("");
@@ -95,6 +101,41 @@ export default function SettingsPage() {
               )}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6 w-full border-none shadow-none">
+        <CardHeader>
+          <CardTitle>看板显示</CardTitle>
+          <CardDescription>地图上客户阶段卡片的显示内容。</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">显示未填写满意度的客户</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                关闭时，阶段卡片不列出尚未填写满意度的客户。
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showUnsetStageCustomers}
+              aria-label="显示未填写满意度的客户"
+              onClick={() => writeShowUnsetStageCustomers(!showUnsetStageCustomers)}
+              className={cn(
+                "relative h-6 w-11 shrink-0 rounded-full transition-colors",
+                showUnsetStageCustomers ? "bg-primary" : "bg-muted",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-0.5 size-5 rounded-full bg-background shadow-sm transition-[left]",
+                  showUnsetStageCustomers ? "left-5" : "left-0.5",
+                )}
+              />
+            </button>
+          </div>
         </CardContent>
       </Card>
       </div>
