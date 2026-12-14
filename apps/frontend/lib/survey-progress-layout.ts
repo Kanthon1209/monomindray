@@ -378,7 +378,7 @@ export function* progressCanvases(
   }
 }
 
-const COMPACT_ROW = 32;
+const COMPACT_ROW = 52;
 
 /** Two collectors per row, with the same totals and status counts as the full report. */
 export function* compactProgressCanvases(report: ProgressExportReport) {
@@ -526,25 +526,30 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
       const col = index < leftCount ? 0 : 1;
       const row = index < leftCount ? index : index - leftCount;
       const x = PAD + col * (colW + gap);
-      const y = rowsTop + row * COMPACT_ROW + COMPACT_ROW / 2;
-      if (row % 2 === 0) {
-        rect(x - 8, y - COMPACT_ROW / 2, colW + 8, COMPACT_ROW, "#fdf2f2");
-      }
-      text(person.name, x, y, 13, INK, true, "left", 64);
-      let factX = x + 70;
+      const y = rowsTop + row * COMPACT_ROW;
+      if (row % 2 === 0) rect(x - 8, y, colW + 8, COMPACT_ROW, "#fdf2f2");
+      text(person.name, x, y + 16, 14, INK, true, "left", 96);
+      text(
+        `${person.submitted}/${person.assigned}`,
+        x + 104,
+        y + 16,
+        12,
+        MUTED,
+        false,
+        "left",
+        58,
+      );
+      bar(person.rate, x + 166, y + 16, colW - 230);
+      text(`${(person.rate * 100).toFixed(0)}%`, x + colW - 8, y + 16, 13, RED, true, "right", 44);
+      let factX = x;
       facts(person).forEach(([label, value]) => {
-        text(label, factX, y, 11, MUTED);
-        font(11, false);
-        const labelW = ctx.measureText(label).width;
-        text(value, factX + labelW + 2, y, 11, label === "已提交" ? RED : INK, true);
+        text(label, factX, y + 36, 11, MUTED);
         font(11, true);
-        factX += labelW + ctx.measureText(String(value)).width + 12;
+        const labelW = ctx.measureText(label).width;
+        text(value, factX + labelW + 3, y + 36, 11, label === "已提交" ? RED : INK, true);
+        font(11, true);
+        factX += labelW + ctx.measureText(String(value)).width + 16;
       });
-      const pct = `${(person.rate * 100).toFixed(0)}%`;
-      const barW = 64;
-      const barX = x + colW - 40 - barW;
-      text(pct, x + colW - 4, y, 12, RED, true, "right", 36);
-      bar(person.rate, barX, y, barW);
     });
     if (!slice.length) {
       text("暂无采集员", PAD, rowsTop + 20, 14, MUTED);
