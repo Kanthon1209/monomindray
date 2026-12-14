@@ -2,13 +2,14 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Plus, RefreshCw, Send, Trash2, X } from "lucide-react";
+import { ChevronDown, Download, FileImage, FileSpreadsheet, FileText, Loader2, Plus, RefreshCw, Send, Trash2, X } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import {
   closeSurveyCampaign,
   createSurveyCampaign,
   deleteSurveyCampaign,
+  listCollectorProgressExport,
   listSurveyCampaigns,
   listSurveyTemplates,
   searchHospitalsForSurvey,
@@ -16,6 +17,18 @@ import {
   type SurveyCampaign,
   type SurveyTemplate,
 } from "@/lib/business";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  exportCollectorProgress,
+  type ProgressExportKind,
+} from "@/lib/survey-progress-export";
 import { API_BASE, getAuthToken, mapUser, type User } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -130,6 +143,7 @@ function SurveyCampaignsPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") === "progress" ? "progress" : "overview";
   const [progressNonce, setProgressNonce] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const setTab = (next: "overview" | "progress") => {
     const url =
@@ -392,6 +406,29 @@ function SurveyCampaignsPage() {
     });
   }, [items, collectorFilter, statusFilter]);
 
+
+  const onExport = async (kind: ProgressExportKind) => {
+    if (exporting) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await listCollectorProgressExport();
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      if (res.items.length === 0) {
+        setError("暂无采集任务可导出");
+        return;
+      }
+      await exportCollectorProgress(kind, res.items, res.details);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "导出失败");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (!user || user.role !== "admin") return null;
 
   return (
@@ -431,6 +468,68 @@ function SurveyCampaignsPage() {
                   )}
                 </Button>
               ) : null}
+              {tab === "progress" ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-9 shrink-0"
+                      disabled={exporting}
+                    >
+                      {exporting ? (
+                        <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Download className="mr-1 h-4 w-4" />
+                      )}
+                      导出
+                      <ChevronDown className="ml-1 h-4 w-4 opacity-60" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">
+                      导出格式
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={exporting}
+                      onSelect={() => void onExport("pdf")}
+                    >
+                      <FileText className="text-primary" />
+                      <div className="flex flex-col">
+                        <span>导出 PDF</span>
+                        <span className="text-xs text-muted-foreground">
+                          适合打印、转发查看
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={exporting}
+                      onSelect={() => void onExport("excel")}
+                    >
+                      <FileSpreadsheet className="text-emerald-700" />
+                      <div className="flex flex-col">
+                        <span>导出 Excel</span>
+                        <span className="text-xs text-muted-foreground">
+                          可筛选、统计的表格（.xlsx）
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={exporting}
+                      onSelect={() => void onExport("image")}
+                    >
+                      <FileImage className="text-blue-600" />
+                      <div className="flex flex-col">
+                        <span>导出图片</span>
+                        <span className="text-xs text-muted-foreground">
+                          一张长图，方便发到群里（.png）
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
               <div className="flex rounded-lg border p-0.5">
                 <Button
                   type="button"
@@ -466,11 +565,11 @@ function SurveyCampaignsPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4 px-0">
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
           {tab === "progress" ? (
             <CampaignProgressPanel refreshNonce={progressNonce} />
           ) : (
             <>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
           {showForm ? (
             <form
