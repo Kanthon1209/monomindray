@@ -531,6 +531,18 @@ function SurveyCampaignsPage() {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       disabled={exporting}
+                      onSelect={() => void onExport("pdf-compact")}
+                    >
+                      <FileText className="text-primary" />
+                      <div className="flex flex-col">
+                        <span>PDF 精简版</span>
+                        <span className="text-xs text-muted-foreground">
+                          每人一行，看提交进度
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={exporting}
                       onSelect={() => void onExport("excel")}
                     >
                       <FileSpreadsheet className="text-emerald-700" />

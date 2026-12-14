@@ -3,11 +3,19 @@ import type {
   CollectorProgressItem,
 } from "@/lib/business";
 import { formatShanghaiDateTime } from "@/lib/datetime";
-import { progressCanvases } from "./survey-progress-layout";
+import {
+  compactProgressCanvases,
+  progressCanvases,
+} from "./survey-progress-layout";
 
 const FILE_STEM = "问卷发放-任务提交进展";
 
-export type ProgressExportKind = "pdf" | "excel" | "image" | "clipboard";
+export type ProgressExportKind =
+  | "pdf"
+  | "pdf-compact"
+  | "excel"
+  | "image"
+  | "clipboard";
 
 type SummaryRow = {
   name: string;
@@ -75,8 +83,12 @@ function shortHash(seed: string) {
   return (h >>> 0).toString(16).padStart(8, "0").slice(0, 7);
 }
 
-function exportFileName(report: ProgressExportReport, ext: string) {
-  return `${FILE_STEM}-${report.fileTag}.${ext}`;
+function exportFileName(
+  report: ProgressExportReport,
+  ext: string,
+  stem = FILE_STEM,
+) {
+  return `${stem}-${report.fileTag}.${ext}`;
 }
 
 export function buildProgressExportReport(
@@ -428,6 +440,25 @@ export async function downloadProgressPdf(report: ProgressExportReport) {
   pdf.save(exportFileName(report, "pdf"));
 }
 
+export async function downloadCompactProgressPdf(report: ProgressExportReport) {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const size = pdf.internal.pageSize;
+  let page = 0;
+  for (const canvas of compactProgressCanvases(report)) {
+    if (page++) pdf.addPage();
+    pdf.addImage(
+      canvas.toDataURL("image/jpeg", 0.96),
+      "JPEG",
+      0,
+      0,
+      size.getWidth(),
+      size.getHeight(),
+    );
+  }
+  pdf.save(exportFileName(report, "pdf", `${FILE_STEM}-精简`));
+}
+
 export async function exportCollectorProgress(
   kind: ProgressExportKind,
   items: CollectorProgressItem[],
@@ -435,6 +466,7 @@ export async function exportCollectorProgress(
 ) {
   const report = buildProgressExportReport(items, details);
   if (kind === "excel") await downloadProgressExcel(report);
+  else if (kind === "pdf-compact") await downloadCompactProgressPdf(report);
   else if (kind === "image") await downloadProgressImage(report);
   else if (kind === "clipboard") await copyProgressImage(report);
   else await downloadProgressPdf(report);
