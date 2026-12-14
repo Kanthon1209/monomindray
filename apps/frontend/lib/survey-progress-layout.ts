@@ -79,10 +79,12 @@ export function* progressCanvases(
     y: number,
     width: number,
     color: string,
+    track = "#dee6ee",
   ) {
-    rect(x, y - 4, width, 8, "#dee6ee", 4);
+    rect(x, y - 4, width, 8, track, 4);
     if (value > 0) rect(x, y - 4, width * Math.min(value, 1), 8, color, 4);
   }
+  const barColor = paged ? RED : GREEN;
 
   const pages: Array<Array<() => void>> = [];
   let y = 0;
@@ -113,11 +115,28 @@ export function* progressCanvases(
   startPage();
   const t = report.total;
   add(142, (top) => {
-    rect(PAD, top, INNER, 126, "#f1f5f9", 14);
-    rect(PAD, top, 288, 126, INK, 14);
+    rect(PAD, top, INNER, 126, paged ? "#fdf2f2" : "#f1f5f9", 14);
+    if (paged) {
+      const fade = ctx.createLinearGradient(PAD, top, PAD + 288, top + 126);
+      fade.addColorStop(0, RED);
+      fade.addColorStop(1, "#9f1239");
+      ctx.fillStyle = fade;
+      ctx.beginPath();
+      ctx.roundRect(PAD, top, 288, 126, 14);
+      ctx.fill();
+    } else {
+      rect(PAD, top, 288, 126, INK, 14);
+    }
     text("整体提交率", 64, top + 26, 15, "#d6e2ee");
     text(`${(t.rate * 100).toFixed(1)}%`, 62, top + 64, 40, "#ffffff", true);
-    rate(t.rate, 64, top + 101, 240, "#47c9ae");
+    rate(
+      t.rate,
+      64,
+      top + 101,
+      240,
+      paged ? "#ffffff" : "#47c9ae",
+      paged ? "rgba(255,255,255,0.35)" : "#dee6ee",
+    );
     const metrics = [
       ["采集员", report.people.length, `发放数  ${t.campaigns}`],
       ["分到任务", t.assigned, ""],
@@ -126,9 +145,9 @@ export function* progressCanvases(
     ] as const;
     metrics.forEach(([label, value, sub], i) => {
       const x = 358 + i * 206;
-      if (i) rect(x - 30, top + 22, 1, 82, "#d6dfe9");
+      if (i) rect(x - 30, top + 22, 1, 82, paged ? "#f3c4c6" : "#d6dfe9");
       text(label, x, top + 26, 15, MUTED);
-      text(value, x, top + 62, 32, i === 2 ? GREEN : INK, true, "left", 148);
+      text(value, x, top + 62, 32, i === 2 ? barColor : INK, true, "left", 148);
       if (sub) text(sub, x, top + 100, 14, MUTED, false, "left", 160);
     });
   });
@@ -181,7 +200,7 @@ export function* progressCanvases(
           false,
           "right",
         );
-        rect(PAD, top + 54, INNER, 40, "#e9eff5", 6);
+        rect(PAD, top + 54, INNER, 40, paged ? "#fdf2f2" : "#e9eff5", 6);
         let x = PAD;
         labels.forEach((label, i) => {
           const left = summary ? !i : i >= 1 && i <= 4;
@@ -237,7 +256,13 @@ export function* progressCanvases(
             top,
             INNER,
             height,
-            total ? "#eaf7f4" : index % 2 ? "#f8fafc" : "#ffffff",
+            total
+              ? paged
+                ? "#fdf2f2"
+                : "#eaf7f4"
+              : index % 2
+                ? "#f8fafc"
+                : "#ffffff",
           );
           rect(PAD, top + height - 1, INNER, 1, LINE);
           let x = PAD;
@@ -245,8 +270,8 @@ export function* progressCanvases(
             const w = widths[i];
             const center = x + w / 2;
             if (i === 8 && ratio !== undefined) {
-              rate(ratio, x + 18, mid, 112, GREEN);
-              text(values[i], x + w - 14, mid, 15, GREEN, true, "right", 76);
+              rate(ratio, x + 18, mid, 112, barColor);
+              text(values[i], x + w - 14, mid, 15, barColor, true, "right", 76);
             } else if (!summary && (i === 5 || i === 7) && values[i] !== "—") {
               const color = statuses[values[i]] || MUTED;
               rect(center - 36, mid - 13, 72, 26, color + "14", 13);
@@ -406,13 +431,13 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
     ctx.fill();
   }
   function bar(value: number, x: number, y: number, width: number) {
-    rect(x, y - 4, width, 8, "#dee6ee", 4);
-    if (value > 0) rect(x, y - 4, width * Math.min(value, 1), 8, GREEN, 4);
+    rect(x, y - 4, width, 8, "#f3d0d2", 4);
+    if (value > 0) rect(x, y - 4, width * Math.min(value, 1), 8, RED, 4);
   }
 
   const gap = 28;
   const colW = (INNER - gap) / 2;
-  const headerH = 108;
+  const headerH = 140;
   const foot = 36;
   const rowsPerCol = Math.floor((A4_HEIGHT - 24 - headerH - foot) / COMPACT_ROW);
   const perPage = Math.max(rowsPerCol * 2, 2);
@@ -423,16 +448,38 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
   for (let page = 0; page < pageCount; page += 1) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, WIDTH, A4_HEIGHT);
-    rect(PAD, 28, 5, 36, RED, 2);
-    text("迈瑞客户信息平台   /   问卷发放", 60, 30, 13, RED, true);
-    text(page ? "任务提交进展 · 精简（续）" : "任务提交进展 · 精简", 59, 54, 22, INK, true);
-    text(`${report.exportedAt}  北京时间`, WIDTH - PAD, 48, 13, MUTED, false, "right");
+    const banner = ctx.createLinearGradient(PAD, 22, WIDTH - PAD, 92);
+    banner.addColorStop(0, RED);
+    banner.addColorStop(1, "#9f1239");
+    ctx.fillStyle = banner;
+    ctx.beginPath();
+    ctx.roundRect(PAD, 22, INNER, 78, 14);
+    ctx.fill();
+    text("迈瑞客户信息平台   /   问卷发放", 58, 40, 13, "rgba(255,255,255,0.86)", true);
+    text(
+      page ? "任务提交进展 · 精简（续）" : "任务提交进展 · 精简",
+      57,
+      66,
+      22,
+      "#ffffff",
+      true,
+    );
+    text(
+      `${report.exportedAt}  北京时间`,
+      WIDTH - PAD - 16,
+      52,
+      13,
+      "rgba(255,255,255,0.9)",
+      false,
+      "right",
+    );
 
-    const summaryY = 96;
-    text("合计", PAD, summaryY, 14, INK, true, "left", 48);
+    const summaryY = 124;
+    rect(PAD, 108, INNER, 36, "#fdf2f2", 10);
+    text("合计", PAD + 14, summaryY, 14, RED, true, "left", 48);
     text(
       `${t.submitted}/${t.assigned}`,
-      PAD + 52,
+      PAD + 66,
       summaryY,
       14,
       INK,
@@ -440,13 +487,13 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
       "left",
       90,
     );
-    bar(t.rate, PAD + 150, summaryY, INNER - 230);
+    bar(t.rate, PAD + 164, summaryY, INNER - 250);
     text(
       `${(t.rate * 100).toFixed(1)}%`,
-      WIDTH - PAD,
+      WIDTH - PAD - 14,
       summaryY,
       14,
-      GREEN,
+      RED,
       true,
       "right",
       70,
@@ -459,7 +506,7 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
       const row = index < leftCount ? index : index - leftCount;
       const x = PAD + col * (colW + gap);
       const y = 24 + headerH + row * COMPACT_ROW + COMPACT_ROW / 2;
-      if (row % 2 === 0) rect(x - 8, y - COMPACT_ROW / 2, colW + 8, COMPACT_ROW, "#f8fafc");
+      if (row % 2 === 0) rect(x - 8, y - COMPACT_ROW / 2, colW + 8, COMPACT_ROW, "#fdf2f2");
       text(person.name, x, y, 14, INK, true, "left", 108);
       text(
         `${person.submitted}/${person.assigned}`,
@@ -477,7 +524,7 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
         x + colW - 8,
         y,
         13,
-        person.rate >= 1 ? GREEN : INK,
+        RED,
         true,
         "right",
         48,
