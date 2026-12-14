@@ -16,7 +16,6 @@ const statuses: Record<string, string> = {
   驳回: RED,
   已驳回: RED,
   未提交: MUTED,
-  可继续: "#345db0",
 };
 
 type Draw = (y: number) => void;
@@ -121,7 +120,7 @@ export function* progressCanvases(
     rate(t.rate, 64, top + 101, 240, "#47c9ae");
     const metrics = [
       ["采集员", report.people.length, `发放数  ${t.campaigns}`],
-      ["分到任务", t.assigned, `可继续  ${t.open}`],
+      ["分到任务", t.assigned, ""],
       ["已提交", t.submitted, `未提交  ${t.inProgress}`],
       ["已通过", t.approved, `待审  ${t.pending}    驳回  ${t.rejected}`],
     ] as const;
@@ -130,7 +129,7 @@ export function* progressCanvases(
       if (i) rect(x - 30, top + 22, 1, 82, "#d6dfe9");
       text(label, x, top + 26, 15, MUTED);
       text(value, x, top + 62, 32, i === 2 ? GREEN : INK, true, "left", 148);
-      text(sub, x, top + 100, 14, MUTED, false, "left", 160);
+      if (sub) text(sub, x, top + 100, 14, MUTED, false, "left", 160);
     });
   });
 
@@ -145,7 +144,6 @@ export function* progressCanvases(
           "已通过",
           "驳回",
           "未提交",
-          "可继续",
           "提交率",
         ]
       : [
@@ -160,7 +158,7 @@ export function* progressCanvases(
           "审核时间",
         ];
     const widths = summary
-      ? [192, 90, 90, 90, 80, 90, 80, 90, 90, 228]
+      ? [210, 100, 100, 100, 90, 100, 90, 100, 230]
       : [54, 104, 200, 142, 206, 96, 111, 96, 111];
     const count = summary ? report.people.length : report.detail.length;
     function header(continued: boolean) {
@@ -246,7 +244,7 @@ export function* progressCanvases(
           cells.forEach((lines, i) => {
             const w = widths[i];
             const center = x + w / 2;
-            if (i === 9 && ratio !== undefined) {
+            if (i === 8 && ratio !== undefined) {
               rate(ratio, x + 18, mid, 112, GREEN);
               text(values[i], x + w - 14, mid, 15, GREEN, true, "right", 76);
             } else if (!summary && (i === 5 || i === 7) && values[i] !== "—") {
@@ -289,7 +287,6 @@ export function* progressCanvases(
             p.approved,
             p.rejected,
             p.inProgress,
-            p.open,
             `${(p.rate * 100).toFixed(1)}%`,
           ].map(String),
           i,
@@ -337,7 +334,7 @@ export function* progressCanvases(
     ctx.fillRect(0, 0, WIDTH, height);
     draws.forEach((draw) => draw());
     text(
-      "提交率 = 已提交 ÷ 分到。自选医院提交后新增的空闲任务仅计入「可继续」。未绑定医院显示为「—」。",
+      "提交率 = 已提交 ÷ 分到。未绑定医院显示为「—」。",
       PAD,
       height - 34,
       13,

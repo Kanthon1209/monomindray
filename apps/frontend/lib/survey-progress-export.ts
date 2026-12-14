@@ -19,7 +19,6 @@ type SummaryRow = {
   approved: number;
   rejected: number;
   inProgress: number;
-  open: number;
   rate: number;
 };
 
@@ -96,7 +95,6 @@ export function buildProgressExportReport(
       approved: p.approvedCount,
       rejected: p.rejectedCount,
       inProgress: p.inProgressCount,
-      open: p.openSlotCount,
       rate: assigned > 0 ? p.submittedCount / assigned : 0,
     };
   });
@@ -109,7 +107,6 @@ export function buildProgressExportReport(
       acc.approved += p.approved;
       acc.rejected += p.rejected;
       acc.inProgress += p.inProgress;
-      acc.open += p.open;
       return acc;
     },
     {
@@ -120,7 +117,6 @@ export function buildProgressExportReport(
       approved: 0,
       rejected: 0,
       inProgress: 0,
-      open: 0,
     },
   );
   const total: SummaryRow = {
@@ -135,7 +131,6 @@ export function buildProgressExportReport(
     已通过: 1,
     驳回: 2,
     未提交: 3,
-    可继续: 4,
   };
   const idx = new Map(people.map((p, i) => [p.name, i]));
   const detail: DetailRow[] = details
@@ -155,7 +150,8 @@ export function buildProgressExportReport(
         (idx.get(a.collector) ?? 0) - (idx.get(b.collector) ?? 0) ||
         a.campaign.localeCompare(b.campaign, "zh-CN") ||
         (order[a.progress] ?? 9) - (order[b.progress] ?? 9),
-    );
+    )
+    .filter((row) => row.progress !== "可继续");
   const now = shanghaiParts();
   const hash = shortHash(
     [
@@ -231,10 +227,9 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     "已通过",
     "驳回",
     "未提交",
-    "可继续",
     "提交率",
   ];
-  const widths1 = [12, 28, 9, 9, 9, 9, 9, 9, 9, 9, 10];
+  const widths1 = [12, 28, 9, 9, 9, 9, 9, 9, 9, 10];
   cols1.forEach((c, i) => {
     const cell = ws1.getCell(4, i + 1);
     cell.value = c;
@@ -257,7 +252,6 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
       p.approved,
       p.rejected,
       p.inProgress,
-      p.open,
       p.rate,
     ];
     vals.forEach((v, i) => {
@@ -267,7 +261,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
       if (i >= 2) cell.alignment = { horizontal: "right" };
     });
     ws1.getCell(r, 1).font = { bold: true };
-    ws1.getCell(r, 11).numFmt = "0.0%";
+    ws1.getCell(r, 10).numFmt = "0.0%";
   });
   const tr = 5 + report.people.length;
   const t = report.total;
@@ -281,7 +275,6 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     t.approved,
     t.rejected,
     t.inProgress,
-    t.open,
     t.rate,
   ].forEach((v, i) => {
     const cell = ws1.getCell(tr, i + 1);
@@ -296,10 +289,9 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
       top: { style: "medium", color: { argb: "FFC4161C" } },
     };
   });
-  ws1.getCell(tr, 11).numFmt = "0.0%";
-  ws1.autoFilter = { from: "A4", to: `K${tr - 1}` };
-  ws1.getCell(tr + 2, 1).value =
-    "说明：「分到 / 未提交」不含「自选医院」提交后自动生成的空闲任务，该项单独记为「可继续」；提交率 = 已提交 ÷ 分到。";
+  ws1.getCell(tr, 10).numFmt = "0.0%";
+  ws1.autoFilter = { from: "A4", to: `J${tr - 1}` };
+  ws1.getCell(tr + 2, 1).value = "说明：提交率 = 已提交 ÷ 分到。";
   ws1.getCell(tr + 2, 1).font = { color: { argb: "FF737373" }, size: 10 };
 
   const ws2 = wb.addWorksheet("任务明细");
@@ -338,7 +330,6 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     驳回: "FFFEE2E2",
     已驳回: "FFFEE2E2",
     未提交: "FFDBEAFE",
-    可继续: "FFEDE9FE",
   };
   const fontMap: Record<string, string> = {
     待审: "FF92400E",
@@ -347,7 +338,6 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     驳回: "FF991B1B",
     已驳回: "FF991B1B",
     未提交: "FF1E40AF",
-    可继续: "FF5B21B6",
   };
   report.detail.forEach((d, idx) => {
     const r = 5 + idx;
@@ -392,7 +382,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   const last = 4 + report.detail.length;
   ws2.autoFilter = { from: "A4", to: `J${last}` };
   ws2.getCell(last + 2, 1).value =
-    "说明：提交进展与「进度」页口径一致（待审 / 已通过 / 驳回 / 未提交 / 可继续）。医院 / 客户取任务绑定的医院；自选医院任务在提交前尚未绑定医院，显示为「—」。时间为北京时间。";
+    "说明：提交进展与「进度」页口径一致（待审 / 已通过 / 驳回 / 未提交）。医院 / 客户取任务绑定的医院；提交前尚未绑定医院的任务显示为「—」。时间为北京时间。";
   ws2.getCell(last + 2, 1).font = { color: { argb: "FF737373" }, size: 10 };
 
   const buf = await wb.xlsx.writeBuffer();
