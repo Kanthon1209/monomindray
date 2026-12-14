@@ -468,8 +468,7 @@ function SurveyCampaignsPage() {
                   )}
                 </Button>
               ) : null}
-              {tab === "progress" ? (
-                <DropdownMenu>
+              <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
@@ -529,7 +528,6 @@ function SurveyCampaignsPage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              ) : null}
               <div className="flex rounded-lg border p-0.5">
                 <Button
                   type="button"
