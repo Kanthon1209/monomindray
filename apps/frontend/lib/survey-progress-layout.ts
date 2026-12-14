@@ -378,9 +378,9 @@ export function* progressCanvases(
   }
 }
 
-const COMPACT_ROW = 28;
+const COMPACT_ROW = 52;
 
-/** One row per collector: name, submitted/assigned, and a rate bar. */
+/** Two collectors per row, with the same totals and status counts as the full report. */
 export function* compactProgressCanvases(report: ProgressExportReport) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -430,20 +430,54 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
     ctx.roundRect(x, y, w, h, radius);
     ctx.fill();
   }
-  function bar(value: number, x: number, y: number, width: number) {
-    rect(x, y - 4, width, 8, "#f3d0d2", 4);
-    if (value > 0) rect(x, y - 4, width * Math.min(value, 1), 8, RED, 4);
+  function bar(
+    value: number,
+    x: number,
+    y: number,
+    width: number,
+    fill = RED,
+    track = "#f3d0d2",
+  ) {
+    rect(x, y - 4, width, 8, track, 4);
+    if (value > 0) rect(x, y - 4, width * Math.min(value, 1), 8, fill, 4);
   }
 
   const gap = 28;
   const colW = (INNER - gap) / 2;
-  const headerH = 140;
+  const overviewTop = 112;
+  const rowsTop = overviewTop + 142;
   const foot = 36;
-  const rowsPerCol = Math.floor((A4_HEIGHT - 24 - headerH - foot) / COMPACT_ROW);
+  const rowsPerCol = Math.floor((A4_HEIGHT - rowsTop - foot) / COMPACT_ROW);
   const perPage = Math.max(rowsPerCol * 2, 2);
   const people = report.people;
   const pageCount = Math.max(1, Math.ceil(people.length / perPage));
   const t = report.total;
+  function overview(top: number) {
+    rect(PAD, top, INNER, 126, "#fdf2f2", 14);
+    const fade = ctx.createLinearGradient(PAD, top, PAD + 288, top + 126);
+    fade.addColorStop(0, RED);
+    fade.addColorStop(1, "#9f1239");
+    ctx.fillStyle = fade;
+    ctx.beginPath();
+    ctx.roundRect(PAD, top, 288, 126, 14);
+    ctx.fill();
+    text("整体提交率", 64, top + 26, 15, "#d6e2ee");
+    text(`${(t.rate * 100).toFixed(1)}%`, 62, top + 64, 40, "#ffffff", true);
+    bar(t.rate, 64, top + 101, 240, "#ffffff", "rgba(255,255,255,0.35)");
+    const metrics = [
+      ["采集员", report.people.length, `发放数  ${t.campaigns}`],
+      ["分到任务", t.assigned, ""],
+      ["已提交", t.submitted, `未提交  ${t.inProgress}`],
+      ["已通过", t.approved, `待审  ${t.pending}    驳回  ${t.rejected}`],
+    ] as const;
+    metrics.forEach(([label, value, sub], i) => {
+      const x = 358 + i * 206;
+      if (i) rect(x - 30, top + 22, 1, 82, "#f3c4c6");
+      text(label, x, top + 26, 15, MUTED);
+      text(value, x, top + 62, 32, i === 2 ? RED : INK, true, "left", 148);
+      if (sub) text(sub, x, top + 100, 14, MUTED, false, "left", 160);
+    });
+  }
 
   for (let page = 0; page < pageCount; page += 1) {
     ctx.fillStyle = "#ffffff";
@@ -474,66 +508,53 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
       "right",
     );
 
-    const summaryY = 124;
-    rect(PAD, 108, INNER, 36, "#fdf2f2", 10);
-    text("合计", PAD + 14, summaryY, 14, RED, true, "left", 48);
-    text(
-      `${t.submitted}/${t.assigned}`,
-      PAD + 66,
-      summaryY,
-      14,
-      INK,
-      true,
-      "left",
-      90,
-    );
-    bar(t.rate, PAD + 164, summaryY, INNER - 250);
-    text(
-      `${(t.rate * 100).toFixed(1)}%`,
-      WIDTH - PAD - 14,
-      summaryY,
-      14,
-      RED,
-      true,
-      "right",
-      70,
-    );
+    overview(overviewTop);
 
     const slice = people.slice(page * perPage, (page + 1) * perPage);
     const leftCount = Math.min(rowsPerCol, Math.ceil(slice.length / 2));
+    const facts = (person: (typeof people)[number]) =>
+      [
+        ["发放", person.campaigns],
+        ["分到", person.assigned],
+        ["已提交", person.submitted],
+        ["未提交", person.inProgress],
+        ["待审", person.pending],
+        ["已通过", person.approved],
+        ["驳回", person.rejected],
+      ] as const;
     slice.forEach((person, index) => {
       const col = index < leftCount ? 0 : 1;
       const row = index < leftCount ? index : index - leftCount;
       const x = PAD + col * (colW + gap);
-      const y = 24 + headerH + row * COMPACT_ROW + COMPACT_ROW / 2;
-      if (row % 2 === 0) rect(x - 8, y - COMPACT_ROW / 2, colW + 8, COMPACT_ROW, "#fdf2f2");
-      text(person.name, x, y, 14, INK, true, "left", 108);
+      const y = rowsTop + row * COMPACT_ROW;
+      if (row % 2 === 0) rect(x - 8, y, colW + 8, COMPACT_ROW, "#fdf2f2");
+      text(person.name, x, y + 16, 14, INK, true, "left", 96);
       text(
         `${person.submitted}/${person.assigned}`,
-        x + 116,
-        y,
-        13,
+        x + 104,
+        y + 16,
+        12,
         MUTED,
         false,
         "left",
-        72,
+        58,
       );
-      bar(person.rate, x + 196, y, colW - 268);
-      text(
-        `${(person.rate * 100).toFixed(0)}%`,
-        x + colW - 8,
-        y,
-        13,
-        RED,
-        true,
-        "right",
-        48,
-      );
+      bar(person.rate, x + 166, y + 16, colW - 230);
+      text(`${(person.rate * 100).toFixed(0)}%`, x + colW - 8, y + 16, 13, RED, true, "right", 44);
+      let factX = x;
+      facts(person).forEach(([label, value]) => {
+        text(label, factX, y + 36, 11, MUTED);
+        font(11, true);
+        const labelW = ctx.measureText(label).width;
+        text(value, factX + labelW + 3, y + 36, 11, label === "已提交" ? RED : INK, true);
+        font(11, true);
+        factX += labelW + ctx.measureText(String(value)).width + 16;
+      });
     });
     if (!slice.length) {
-      text("暂无采集员", PAD, 24 + headerH + 20, 14, MUTED);
+      text("暂无采集员", PAD, rowsTop + 20, 14, MUTED);
     }
-    text("已提交 / 分到", PAD, A4_HEIGHT - 22, 12, MUTED);
+    text("提交率 = 已提交 ÷ 分到", PAD, A4_HEIGHT - 22, 12, MUTED);
     text(
       `${report.fileTag}     ${page + 1} / ${pageCount}`,
       WIDTH - PAD,
