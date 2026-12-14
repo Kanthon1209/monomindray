@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import { CUSTOMER_STAGE_OPTIONS, resolveArchiveField } from "@/lib/hospital-archive";
+import { useShowUnsetStageCustomers } from "@/lib/display-prefs";
 import type { Hospital } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -38,13 +39,17 @@ export const RIGHT_CITY_ORDER = [
   "黄山市",
 ] as const;
 
-const STAGE_META: Array<{ key: string; label: string; color: string }> = [
+export const ANHUI_CITY_NAMES = [...LEFT_CITY_ORDER, ...RIGHT_CITY_ORDER] as const;
+
+export const CUSTOMER_STAGE_META: Array<{ key: string; label: string; color: string }> = [
   { key: "覆盖不满足", label: "覆盖不满足", color: "#ff637e" },
   { key: "覆盖满足", label: "覆盖满足", color: "#ffb900" },
   { key: "客户满意", label: "客户满意", color: "#00a6f4" },
   { key: "客户认可", label: "客户认可", color: "#00bc7d" },
   { key: "__unset__", label: "未填写", color: "#d2d4d9" },
 ];
+
+const STAGE_META = CUSTOMER_STAGE_META;
 
 const NAME_CAP = 3;
 const STUB_PX = 28;
@@ -98,7 +103,31 @@ function customerDisplayName(h: Hospital): string {
   return resolveArchiveField(h, "customerName") || h.name || "";
 }
 
-function buildCityCards(hospitals: Hospital[]): CityCardModel[] {
+function stagesFor(
+  items: Hospital[],
+  includeUnset: boolean,
+): { stages: StageGroup[]; total: number } {
+  const buckets = new Map<string, StageCustomer[]>();
+  for (const meta of STAGE_META) buckets.set(meta.key, []);
+  for (const h of items) {
+    const key = stageKeyOf(h);
+    const bucket = buckets.get(key) || buckets.get("__unset__")!;
+    const display = customerDisplayName(h).trim();
+    if (display) bucket.push({ id: h.id, name: display });
+  }
+  const stages = STAGE_META.filter(
+    (meta) => includeUnset || meta.key !== "__unset__",
+  ).map((meta) => ({
+    key: meta.key,
+    label: meta.label,
+    color: meta.color,
+    customers: buckets.get(meta.key) || [],
+  }));
+  const total = stages.reduce((sum, stage) => sum + stage.customers.length, 0);
+  return { stages, total };
+}
+
+function buildCityCards(hospitals: Hospital[], includeUnset: boolean): CityCardModel[] {
   const byCity = new Map<string, Hospital[]>();
   for (const h of hospitals) {
     const city = normalizeCityName(h.city);
@@ -108,45 +137,21 @@ function buildCityCards(hospitals: Hospital[]): CityCardModel[] {
     else byCity.set(city, [h]);
   }
 
-  const allCities = [...LEFT_CITY_ORDER, ...RIGHT_CITY_ORDER];
-  return allCities.map((name) => {
-    const items = byCity.get(name) || [];
-    const buckets = new Map<string, StageCustomer[]>();
-    for (const meta of STAGE_META) buckets.set(meta.key, []);
-    for (const h of items) {
-      const key = stageKeyOf(h);
-      const bucket = buckets.get(key) || buckets.get("__unset__")!;
-      const display = customerDisplayName(h).trim();
-      if (display) bucket.push({ id: h.id, name: display });
-    }
-    const stages = STAGE_META.map((meta) => ({
-      key: meta.key,
-      label: meta.label,
-      color: meta.color,
-      customers: buckets.get(meta.key) || [],
-    }));
-    return { name, total: items.length, stages };
+  return ANHUI_CITY_NAMES.map((name) => {
+    const { stages, total } = stagesFor(byCity.get(name) || [], includeUnset);
+    return { name, total, stages };
   });
 }
 
-function buildOneCityCard(hospitals: Hospital[], cityName: string): CityCardModel {
+function buildOneCityCard(
+  hospitals: Hospital[],
+  cityName: string,
+  includeUnset: boolean,
+): CityCardModel {
   const name = normalizeCityName(cityName);
   const items = hospitals.filter((h) => normalizeCityName(h.city) === name);
-  const buckets = new Map<string, StageCustomer[]>();
-  for (const meta of STAGE_META) buckets.set(meta.key, []);
-  for (const h of items) {
-    const key = stageKeyOf(h);
-    const bucket = buckets.get(key) || buckets.get("__unset__")!;
-    const display = customerDisplayName(h).trim();
-    if (display) bucket.push({ id: h.id, name: display });
-  }
-  const stages = STAGE_META.map((meta) => ({
-    key: meta.key,
-    label: meta.label,
-    color: meta.color,
-    customers: buckets.get(meta.key) || [],
-  }));
-  return { name: name || cityName, total: items.length, stages };
+  const { stages, total } = stagesFor(items, includeUnset);
+  return { name: name || cityName, total, stages };
 }
 
 function MiniCard({ city }: { city: CityCardModel }) {
@@ -254,10 +259,41 @@ type Leader = {
   d: string;
 };
 
+type CardEdge = "L" | "R" | "T" | "B";
+
+/** Edge of the card that faces the city, so the leader can leave any side. */
+function facingEdge(
+  card: { x: number; y: number; w: number; h: number },
+  pt: { x: number; y: number },
+): CardEdge {
+  const cx = card.x + card.w / 2;
+  const cy = card.y + card.h / 2;
+  const dx = pt.x - cx;
+  const dy = pt.y - cy;
+  const tx =
+    Math.abs(dx) < 1e-4 ? Number.POSITIVE_INFINITY : card.w / 2 / Math.abs(dx);
+  const ty =
+    Math.abs(dy) < 1e-4 ? Number.POSITIVE_INFINITY : card.h / 2 / Math.abs(dy);
+  if (tx <= ty) return dx >= 0 ? "R" : "L";
+  return dy >= 0 ? "B" : "T";
+}
+
+function attachAlong(lo: number, hi: number, target: number): number {
+  if (hi < lo) return lo;
+  if (target >= lo && target <= hi) {
+    const back = target - ATTACH_OFF_PX;
+    const fwd = target + ATTACH_OFF_PX;
+    if (back >= lo) return back;
+    if (fwd <= hi) return fwd;
+    return Math.abs(target - lo) > Math.abs(target - hi) ? lo : hi;
+  }
+  return target < lo ? lo : hi;
+}
+
 function buildLeaders(
   cards: Array<{
     name: string;
-    side: "L" | "R";
+    side?: CardEdge;
     x: number;
     y: number;
     w: number;
@@ -269,30 +305,29 @@ function buildLeaders(
   for (const card of cards) {
     const pt = pixels.get(card.name);
     if (!pt) continue;
-    const edgeX = card.side === "L" ? card.x + card.w : card.x;
-    const dir = card.side === "L" ? 1 : -1;
-    const lo = card.y + 14;
-    const hi = card.y + Math.max(card.h - 14, 14);
+    const edge = facingEdge(card, pt);
+    let ax: number;
     let ay: number;
-    if (pt.y >= lo && pt.y <= hi) {
-      const up = pt.y - ATTACH_OFF_PX;
-      const dn = pt.y + ATTACH_OFF_PX;
-      if (up >= lo) ay = up;
-      else if (dn <= hi) ay = dn;
-      else ay = Math.abs(pt.y - lo) > Math.abs(pt.y - hi) ? lo : hi;
-    } else if (pt.y < lo) {
-      ay = lo;
+    let sx: number;
+    let sy: number;
+    if (edge === "L" || edge === "R") {
+      ax = edge === "R" ? card.x + card.w : card.x;
+      ay = attachAlong(card.y + 14, card.y + Math.max(card.h - 14, 14), pt.y);
+      sx = ax + (edge === "R" ? STUB_PX : -STUB_PX);
+      sy = ay;
     } else {
-      ay = hi;
+      ay = edge === "B" ? card.y + card.h : card.y;
+      ax = attachAlong(card.x + 14, card.x + Math.max(card.w - 14, 14), pt.x);
+      sx = ax;
+      sy = ay + (edge === "B" ? STUB_PX : -STUB_PX);
     }
-    const xm = edgeX + dir * STUB_PX;
-    const len = Math.hypot(pt.x - xm, pt.y - ay) || 1;
+    const len = Math.hypot(pt.x - sx, pt.y - sy) || 1;
     const back = Math.min(0.45, STOPGAP_PX / len);
-    const ex = pt.x - (pt.x - xm) * back;
-    const ey = pt.y - (pt.y - ay) * back;
+    const ex = pt.x - (pt.x - sx) * back;
+    const ey = pt.y - (pt.y - sy) * back;
     out.push({
       name: card.name,
-      d: `M${edgeX},${ay} L${xm},${ay} L${ex},${ey}`,
+      d: `M${ax},${ay} L${sx},${sy} L${ex},${ey}`,
     });
   }
   return out;
@@ -312,7 +347,11 @@ export function CityStageCardsOverlay({
   const rightRef = useRef<HTMLDivElement>(null);
   const [leaders, setLeaders] = useState<Leader[]>([]);
 
-  const cards = useMemo(() => buildCityCards(hospitals), [hospitals]);
+  const includeUnset = useShowUnsetStageCustomers();
+  const cards = useMemo(
+    () => buildCityCards(hospitals, includeUnset),
+    [hospitals, includeUnset],
+  );
   const byName = useMemo(() => {
     const m = new Map<string, CityCardModel>();
     for (const c of cards) m.set(c.name, c);
@@ -453,7 +492,7 @@ export function CityStageCardsOverlay({
 const POPUP_EDGE_PX = 8;
 const POPUP_GAP_PX = 40;
 
-type PopupPos = { left: number; top: number; side: "L" | "R" };
+type PopupPos = { left: number; top: number; side: CardEdge };
 
 function clampNum(v: number, lo: number, hi: number): number {
   if (hi < lo) return lo;
@@ -504,6 +543,165 @@ function computePopupPosition(
   };
 }
 
+type MapBounds = { minX: number; minY: number; maxX: number; maxY: number };
+
+/** Approximate the drawn map by padding city centroids past the polygon edge. */
+function mapBoundsFromPixels(pixels: CityPixel[]): MapBounds | null {
+  if (!pixels.length) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of pixels) {
+    minX = Math.min(minX, p.x);
+    minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x);
+    maxY = Math.max(maxY, p.y);
+  }
+  const padX = Math.max(56, (maxX - minX) * 0.14);
+  const padY = Math.max(56, (maxY - minY) * 0.14);
+  return { minX: minX - padX, minY: minY - padY, maxX: maxX + padX, maxY: maxY + padY };
+}
+
+function perimeterOf(bounds: MapBounds): { w: number; h: number; len: number } {
+  const w = Math.max(1, bounds.maxX - bounds.minX);
+  const h = Math.max(1, bounds.maxY - bounds.minY);
+  return { w, h, len: 2 * (w + h) };
+}
+
+/** Walk the rectangle clockwise from the top-left: top, right, bottom, left. */
+function pointOnPerimeter(t: number, bounds: MapBounds): { x: number; y: number } {
+  const { w, h, len } = perimeterOf(bounds);
+  let u = ((t % len) + len) % len;
+  if (u <= w) return { x: bounds.minX + u, y: bounds.minY };
+  u -= w;
+  if (u <= h) return { x: bounds.maxX, y: bounds.minY + u };
+  u -= h;
+  if (u <= w) return { x: bounds.maxX - u, y: bounds.maxY };
+  u -= w;
+  return { x: bounds.minX, y: bounds.maxY - u };
+}
+
+function nearestPerimeterPoint(
+  x: number,
+  y: number,
+  bounds: MapBounds,
+): { x: number; y: number; t: number } {
+  const { w, h } = perimeterOf(bounds);
+  const dL = Math.abs(x - bounds.minX);
+  const dR = Math.abs(bounds.maxX - x);
+  const dT = Math.abs(y - bounds.minY);
+  const dB = Math.abs(bounds.maxY - y);
+  const nearest = Math.min(dL, dR, dT, dB);
+  if (nearest === dT) {
+    const px = clampNum(x, bounds.minX, bounds.maxX);
+    return { x: px, y: bounds.minY, t: px - bounds.minX };
+  }
+  if (nearest === dR) {
+    const py = clampNum(y, bounds.minY, bounds.maxY);
+    return { x: bounds.maxX, y: py, t: w + (py - bounds.minY) };
+  }
+  if (nearest === dB) {
+    const px = clampNum(x, bounds.minX, bounds.maxX);
+    return { x: px, y: bounds.maxY, t: w + h + (bounds.maxX - px) };
+  }
+  const py = clampNum(y, bounds.minY, bounds.maxY);
+  return { x: bounds.minX, y: py, t: w + h + w + (bounds.maxY - py) };
+}
+
+/** Exit point of the ray from the map center through the city, just outside the rect. */
+function rayExit(
+  city: { x: number; y: number },
+  bounds: MapBounds,
+): { x: number; y: number; t: number } {
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cy = (bounds.minY + bounds.maxY) / 2;
+  const dx = city.x - cx;
+  const dy = city.y - cy;
+  const reach = Math.min(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
+  // A city sitting on the center has no stable direction; use the nearest edge.
+  if (Math.hypot(dx, dy) < reach * 0.22) {
+    const edge = nearestPerimeterPoint(city.x, city.y, bounds);
+    return { ...edge, x: edge.x + Math.sign(edge.x - cx) * 2, y: edge.y + Math.sign(edge.y - cy) * 2 };
+  }
+  let tHit = Number.POSITIVE_INFINITY;
+  if (dx > 1e-6) tHit = Math.min(tHit, (bounds.maxX - cx) / dx);
+  else if (dx < -1e-6) tHit = Math.min(tHit, (bounds.minX - cx) / dx);
+  if (dy > 1e-6) tHit = Math.min(tHit, (bounds.maxY - cy) / dy);
+  else if (dy < -1e-6) tHit = Math.min(tHit, (bounds.minY - cy) / dy);
+  if (!Number.isFinite(tHit) || tHit < 0) tHit = 0;
+  const x = cx + dx * (tHit + 0.02);
+  const y = cy + dy * (tHit + 0.02);
+  const edge = nearestPerimeterPoint(x, y, bounds);
+  return { x, y, t: edge.t };
+}
+
+/** Spread centers along the map outline without dragging them far from home. */
+function relaxPerimeter(
+  slots: Array<{ t: number; origin: number }>,
+  length: number,
+): void {
+  const n = slots.length;
+  if (n <= 1) return;
+  const minGap = (length / n) * 0.62;
+  const maxShift = (length / n) * 0.4;
+  const order = slots
+    .map((slot, index) => ({ slot, index }))
+    .sort((a, b) => a.slot.origin - b.slot.origin);
+  const ring = order.map((item) => item.slot);
+  for (let iter = 0; iter < 24; iter++) {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      let gap = ring[j].t - ring[i].t;
+      if (j === 0) gap += length;
+      if (gap >= minGap) continue;
+      const push = (minGap - gap) / 2;
+      ring[i].t -= push;
+      ring[j].t += push;
+    }
+    for (const slot of ring) {
+      let t = slot.t;
+      while (t - slot.origin > length / 2) t -= length;
+      while (slot.origin - t > length / 2) t += length;
+      const delta = t - slot.origin;
+      if (Math.abs(delta) > maxShift) t = slot.origin + Math.sign(delta) * maxShift;
+      slot.t = t;
+    }
+  }
+}
+
+/**
+ * Card top-left so its center sits just outside the map, near its city.
+ * Centers are spaced along the map outline.
+ */
+function outsideMapPosition(
+  name: string,
+  names: string[],
+  pixels: CityPixel[],
+  cardW: number,
+  cardH: number,
+): { left: number; top: number } | null {
+  const bounds = mapBoundsFromPixels(pixels);
+  if (!bounds || names.length === 0) return null;
+  const slots = names.map((cityName) => {
+    const target = normalizeCityName(cityName);
+    const p = pixels.find((c) => normalizeCityName(c.name) === target);
+    const exit = rayExit(p ?? { x: (bounds.minX + bounds.maxX) / 2, y: bounds.minY }, bounds);
+    return { t: exit.t, origin: exit.t };
+  });
+  relaxPerimeter(slots, perimeterOf(bounds).len);
+  const idx = names.findIndex((item) => normalizeCityName(item) === normalizeCityName(name));
+  const slot = slots[Math.max(0, idx)] ?? slots[0];
+  if (!slot) return null;
+  const center = pointOnPerimeter(slot.t, bounds);
+  // Nudge just outside the rectangle so the center is not on the boundary.
+  const mx = (bounds.minX + bounds.maxX) / 2;
+  const my = (bounds.minY + bounds.maxY) / 2;
+  const ox = center.x + Math.sign(center.x - mx || 1) * 6;
+  const oy = center.y + Math.sign(center.y - my || 1) * 6;
+  return { left: ox - cardW / 2, top: oy - cardH / 2 };
+}
+
 export function SingleCityStageCardOverlay({
   cityName,
   hospitals,
@@ -512,6 +710,12 @@ export function SingleCityStageCardOverlay({
   onCustomerClick,
   selectedStageKey = null,
   onSelectedStageChange,
+  placement = "beside",
+  ringCities = [],
+  layer = 0,
+  onActivate,
+  linkedStageKey,
+  placeWithoutCity = false,
 }: {
   cityName: string;
   hospitals: Hospital[];
@@ -522,6 +726,18 @@ export function SingleCityStageCardOverlay({
   /** Currently selected stage key for bar filter (`__unset__` = 未填写). */
   selectedStageKey?: string | null;
   onSelectedStageChange?: (stageKey: string | null) => void;
+  /** beside: next to the city. ring: spread around the map, away from the center. */
+  placement?: "beside" | "ring";
+  /** Cities currently open; used to spread the ring. */
+  ringCities?: string[];
+  /** Stacking order among open city cards. Higher draws on top. */
+  layer?: number;
+  /** Called when the user interacts with this card, so it can move to the front. */
+  onActivate?: () => void;
+  /** When set, this card mirrors that stage selection. Omit on the map. */
+  linkedStageKey?: string | null;
+  /** Place the card on the side when there is no city point, instead of waiting. */
+  placeWithoutCity?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -549,10 +765,13 @@ export function SingleCityStageCardOverlay({
   // (e.g. the hospital list column is collapsed or expanded).
   const lastPanelSizeRef = useRef<{ w: number; h: number } | null>(null);
   const lastCityPointRef = useRef<{ x: number; y: number } | null>(null);
+  const listKeyRef = useRef("");
+  const [localStageKey, setLocalStageKey] = useState<string | null>(null);
+  const includeUnset = useShowUnsetStageCustomers();
 
   const city = useMemo(
-    () => buildOneCityCard(hospitals, cityName),
-    [hospitals, cityName],
+    () => buildOneCityCard(hospitals, cityName, includeUnset),
+    [hospitals, cityName, includeUnset],
   );
   const cityPoint = useMemo(() => {
     const target = normalizeCityName(cityName);
@@ -565,8 +784,8 @@ export function SingleCityStageCardOverlay({
   pixelsReadyRef.current = cityPixels.length > 0;
 
   const barTotal = city.stages.reduce((sum, s) => sum + s.customers.length, 0);
-  const selectedStage = selectedStageKey
-    ? city.stages.find((s) => s.key === selectedStageKey) || null
+  const selectedStage = localStageKey
+    ? city.stages.find((s) => s.key === localStageKey) || null
     : null;
   const hoveredStage = hoveredStageKey
     ? city.stages.find((s) => s.key === hoveredStageKey && s.customers.length > 0) ||
@@ -637,21 +856,28 @@ export function SingleCityStageCardOverlay({
   }, [hoveredStageKey, pos]);
 
   useEffect(() => {
-    // Changing city clears any stage selection from the previous city.
-    onSelectedStageChange?.(null);
     setHoveredStageKey(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when city identity changes
-  }, [cityName]);
+    if (linkedStageKey === undefined) setLocalStageKey(null);
+  }, [cityName, linkedStageKey]);
+
+  useEffect(() => {
+    if (linkedStageKey === undefined) return;
+    setLocalStageKey(linkedStageKey);
+  }, [cityName, linkedStageKey]);
 
   const handleClose = () => {
-    onSelectedStageChange?.(null);
+    if (localStageKey && localStageKey === selectedStageKey) {
+      onSelectedStageChange?.(null);
+    }
+    setLocalStageKey(null);
     setHoveredStageKey(null);
     onClose();
   };
 
   const toggleStage = (key: string) => {
-    if (!onSelectedStageChange) return;
-    onSelectedStageChange(selectedStageKey === key ? null : key);
+    const next = localStageKey === key ? null : key;
+    setLocalStageKey(next);
+    onSelectedStageChange?.(next);
   };
 
   useLayoutEffect(() => {
@@ -668,6 +894,15 @@ export function SingleCityStageCardOverlay({
       const pt = cityPointRef.current;
       const cityKey = city.name;
 
+      const ringNames = ringCities;
+      const ringActive = placement === "ring" && ringNames.length > 1;
+      const listKey = ringActive ? `ring:${ringNames.join("|")}` : "beside";
+      if (listKeyRef.current !== listKey) {
+        listKeyRef.current = listKey;
+        userMovedRef.current = false;
+        placedCityRef.current = null;
+        placedWithPointRef.current = false;
+      }
       let next: PopupPos | null = posRef.current;
       const needsPlacement =
         placedCityRef.current !== cityKey ||
@@ -692,25 +927,63 @@ export function SingleCityStageCardOverlay({
       // panel is resized or the map is re-laid out at a new size.
       const followCity =
         !userMovedRef.current && Boolean(pt) && (panelResized || cityMoved);
-      if (needsPlacement || followCity) {
+      const placeOnRing = ringActive && !userMovedRef.current;
+      if (!placeOnRing && (needsPlacement || followCity)) {
         // Wait for the city pixel so the popup opens next to the city.
-        if (!pt && !pixelsReadyRef.current) return;
+        if (!pt && !pixelsReadyRef.current && !placeWithoutCity) return;
       }
       // Record sizes only once this pass is not bailing out, so a pending
       // resize is not forgotten.
       lastPanelSizeRef.current = { w: panelW, h: panelH };
       if (pt) lastCityPointRef.current = { x: pt.x, y: pt.y };
-      if (needsPlacement || followCity) {
+      if (placeOnRing) {
+        const slot = outsideMapPosition(
+          city.name,
+          ringNames,
+          cityPixels,
+          r.width,
+          r.height,
+        );
+        if (slot) {
+          next = {
+            left: slot.left,
+            top: slot.top,
+            side: "R",
+          };
+          placedCityRef.current = cityKey;
+          placedWithPointRef.current = Boolean(pt);
+        }
+      } else if (needsPlacement || followCity) {
         next = computePopupPosition(pt, r.width, r.height, panelW, panelH);
         placedCityRef.current = cityKey;
         placedWithPointRef.current = Boolean(pt);
       }
       if (!next) return;
-      next = {
-        ...next,
-        left: clampNum(next.left, POPUP_EDGE_PX, panelW - r.width - POPUP_EDGE_PX),
-        top: clampNum(next.top, POPUP_EDGE_PX, panelH - r.height - POPUP_EDGE_PX),
-      };
+      if (placeOnRing) {
+        const bounds = mapBoundsFromPixels(cityPixels);
+        let cx = next.left + r.width / 2;
+        let cy = next.top + r.height / 2;
+        const clampedX = clampNum(cx, 4, Math.max(4, panelW - 4));
+        const clampedY = clampNum(cy, 4, Math.max(4, panelH - 4));
+        const pulledInside = Boolean(
+          bounds &&
+            clampedX > bounds.minX &&
+            clampedX < bounds.maxX &&
+            clampedY > bounds.minY &&
+            clampedY < bounds.maxY,
+        );
+        if (!pulledInside) {
+          cx = clampedX;
+          cy = clampedY;
+        }
+        next = { ...next, left: cx - r.width / 2, top: cy - r.height / 2 };
+      } else {
+        next = {
+          ...next,
+          left: clampNum(next.left, POPUP_EDGE_PX, panelW - r.width - POPUP_EDGE_PX),
+          top: clampNum(next.top, POPUP_EDGE_PX, panelH - r.height - POPUP_EDGE_PX),
+        };
+      }
       if (
         !posRef.current ||
         posRef.current.left !== next.left ||
@@ -725,15 +998,11 @@ export function SingleCityStageCardOverlay({
         setLeader(null);
         return;
       }
-      // Leader leaves the card edge that faces the city.
-      const cardCx = next.left + r.width / 2;
-      const side: "L" | "R" = cardCx < pt.x ? "L" : "R";
       const pixels = new Map([[city.name, pt]]);
       const leaders = buildLeaders(
         [
           {
             name: city.name,
-            side,
             x: next.left,
             y: next.top,
             w: r.width,
@@ -750,7 +1019,7 @@ export function SingleCityStageCardOverlay({
     ro.observe(root);
     ro.observe(card);
     return () => ro.disconnect();
-  }, [cityPoint, city.name, pos, cityPixels.length]);
+  }, [cityPoint, city.name, pos, cityPixels, placement, ringCities, placeWithoutCity]);
 
   const updateLeaderForDrag = (next: PopupPos) => {
     const root = rootRef.current;
@@ -760,12 +1029,10 @@ export function SingleCityStageCardOverlay({
       setLeader(null);
       return;
     }
-    const side: "L" | "R" = next.left + card.offsetWidth / 2 < pt.x ? "L" : "R";
     const leaders = buildLeaders(
       [
         {
           name: city.name,
-          side,
           x: next.left,
           y: next.top,
           w: card.offsetWidth,
@@ -843,7 +1110,8 @@ export function SingleCityStageCardOverlay({
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none absolute inset-0 z-20"
+      className="pointer-events-none absolute inset-0"
+      style={{ zIndex: 20 + layer }}
       aria-label={`${city.name}客户阶段分布`}
     >
       <svg
@@ -878,12 +1146,15 @@ export function SingleCityStageCardOverlay({
         data-single-city-popup="true"
         role="dialog"
         aria-label={`${city.name} · 客户阶段分布`}
-        className="pointer-events-auto absolute flex max-h-[min(70%,480px)] w-[min(320px,calc(100%-16px))] flex-col overflow-hidden rounded-lg border bg-background/95 shadow-lg ring-1 ring-black/5 backdrop-blur-sm"
+        className={cn(
+          "pointer-events-auto absolute flex max-h-[min(70%,480px)] w-[min(320px,calc(100%-16px))] flex-col overflow-hidden rounded-lg border bg-background/95 shadow-lg ring-1 ring-black/5 backdrop-blur-sm",
+        )}
         style={{
           left: pos?.left ?? 0,
           top: pos?.top ?? 0,
           visibility: pos ? "visible" : "hidden",
         }}
+        onPointerDown={() => onActivate?.()}
       >
         <div
           className={cn(
@@ -925,10 +1196,9 @@ export function SingleCityStageCardOverlay({
                     .filter((s) => s.customers.length > 0)
                     .map((s) => {
                       const pct = (s.customers.length / barTotal) * 100;
-                      const isSelected = selectedStageKey === s.key;
+                      const isSelected = localStageKey === s.key;
                       const isHovered = hoveredStageKey === s.key;
-                      const faded =
-                        Boolean(selectedStageKey) && !isSelected;
+                      const faded = Boolean(localStageKey) && !isSelected;
                       return (
                         <button
                           key={s.key}
@@ -990,6 +1260,7 @@ export function SingleCityStageCardOverlay({
                   className="inline-flex items-center gap-1 rounded-full border border-[#c4161c]/30 bg-[#c4161c]/10 px-2 py-0.5 text-[10px] font-medium text-[#c4161c]"
                   onClick={(e) => {
                     e.stopPropagation();
+                    setLocalStageKey(null);
                     onSelectedStageChange?.(null);
                   }}
                   title="清除阶段筛选"
@@ -1012,7 +1283,7 @@ export function SingleCityStageCardOverlay({
             city.stages
               .filter((s) => s.customers.length > 0)
               .map((s) => {
-                const stageSelected = selectedStageKey === s.key;
+                const stageSelected = localStageKey === s.key;
                 return (
                   <div key={s.key} className="mb-3 last:mb-0">
                     <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-foreground">
