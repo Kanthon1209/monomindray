@@ -477,6 +477,21 @@ export interface CollectorProgressItem {
   campaigns: CollectorProgressCampaign[];
 }
 
+export interface CollectorProgressDetail {
+  assignmentId: string;
+  userId: string;
+  name: string;
+  email?: string;
+  campaignId: string;
+  campaignTitle: string;
+  templateTitle?: string;
+  hospitalName?: string;
+  progress: string;
+  submittedAt?: string;
+  reviewStatus: string;
+  reviewedAt?: string;
+}
+
 export interface SurveyCampaign {
   id: string;
   templateId: string;
@@ -813,6 +828,40 @@ export async function listCollectorProgress() {
   );
   if (error) return { error, items: [] as CollectorProgressItem[] };
   return { items: (data?.items || []).map(mapCollectorProgress) };
+}
+
+export async function listCollectorProgressExport() {
+  const { data, error } = await apiFetch<{ items: any[]; details: any[] }>(
+    "/surveys/collector-progress/export",
+  );
+  if (error) {
+    return {
+      error,
+      items: [] as CollectorProgressItem[],
+      details: [] as CollectorProgressDetail[],
+    };
+  }
+  return {
+    items: (data?.items || []).map(mapCollectorProgress),
+    details: (data?.details || []).map(mapCollectorProgressDetail),
+  };
+}
+
+function mapCollectorProgressDetail(raw: any): CollectorProgressDetail {
+  return {
+    assignmentId: String(raw.assignmentId),
+    userId: String(raw.userId),
+    name: raw.name || raw.email || "未知",
+    email: raw.email || undefined,
+    campaignId: String(raw.campaignId),
+    campaignTitle: raw.campaignTitle || "",
+    templateTitle: raw.templateTitle || undefined,
+    hospitalName: raw.hospitalName || undefined,
+    progress: raw.progress || "未提交",
+    submittedAt: raw.submittedAt || undefined,
+    reviewStatus: raw.reviewStatus || "—",
+    reviewedAt: raw.reviewedAt || undefined,
+  };
 }
 
 function mapCollectorProgress(raw: any): CollectorProgressItem {
