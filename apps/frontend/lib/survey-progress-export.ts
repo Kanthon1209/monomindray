@@ -5,9 +5,13 @@ import type {
 import { formatShanghaiDateTime } from "@/lib/datetime";
 
 const ACCENT = "#c4161c";
+const ACCENT_SOFT = "#fdf2f2";
+const INK = "#171717";
+const MUTED = "#737373";
+const LINE = "#e7e5e4";
 const FILE_STEM = "问卷发放-任务提交进展";
 
-export type ProgressExportKind = "pdf" | "excel" | "image";
+export type ProgressExportKind = "pdf" | "excel" | "image" | "clipboard";
 
 type SummaryRow = {
   name: string;
@@ -40,6 +44,7 @@ export type ProgressExportReport = {
   total: SummaryRow;
   detail: DetailRow[];
   exportedAt: string;
+  fileTag: string;
 };
 
 function pct(rate: number) {
@@ -49,11 +54,10 @@ function pct(rate: number) {
 function fmtTime(value?: string) {
   if (!value) return "";
   const full = formatShanghaiDateTime(value);
-  // Drop seconds for denser export tables (mockup style).
   return full.length >= 16 ? full.slice(0, 16) : full;
 }
 
-function shanghaiNowLabel() {
+function shanghaiParts() {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Shanghai",
     year: "numeric",
@@ -64,7 +68,24 @@ function shanghaiNowLabel() {
     hourCycle: "h23",
   }).formatToParts(new Date());
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("year")}/${get("month")}/${get("day")} ${get("hour")}:${get("minute")}`;
+  return {
+    date: `${get("year")}-${get("month")}-${get("day")}`,
+    time: `${get("hour")}:${get("minute")}`,
+    label: `${get("year")}/${get("month")}/${get("day")} ${get("hour")}:${get("minute")}`,
+  };
+}
+
+function shortHash(seed: string) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0").slice(0, 7);
+}
+
+function exportFileName(report: ProgressExportReport, ext: string) {
+  return `${FILE_STEM}-${report.fileTag}.${ext}`;
 }
 
 export function buildProgressExportReport(
@@ -143,7 +164,24 @@ export function buildProgressExportReport(
         a.campaign.localeCompare(b.campaign, "zh-CN") ||
         (order[a.progress] ?? 9) - (order[b.progress] ?? 9),
     );
-  return { people, total, detail, exportedAt: shanghaiNowLabel() };
+  const now = shanghaiParts();
+  const hash = shortHash(
+    [
+      now.label,
+      people.length,
+      total.assigned,
+      total.submitted,
+      detail.length,
+      people.map((p) => `${p.name}:${p.submitted}`).join("|"),
+    ].join("#"),
+  );
+  return {
+    people,
+    total,
+    detail,
+    exportedAt: now.label,
+    fileTag: `${now.date}-${hash}`,
+  };
 }
 
 function escapeHtml(value: string) {
@@ -155,21 +193,29 @@ function escapeHtml(value: string) {
 }
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
-  待审: { bg: "#fdf3cf", fg: "#8a6d00" },
-  待审核: { bg: "#fdf3cf", fg: "#8a6d00" },
-  已通过: { bg: "#dcf5df", fg: "#1d7a3a" },
-  驳回: { bg: "#ffe1de", fg: "#b3261e" },
-  已驳回: { bg: "#ffe1de", fg: "#b3261e" },
-  未提交: { bg: "#dceeff", fg: "#0b5cad" },
-  可继续: { bg: "#e8e4fa", fg: "#5b4bb5" },
+  待审: { bg: "#fef3c7", fg: "#92400e" },
+  待审核: { bg: "#fef3c7", fg: "#92400e" },
+  已通过: { bg: "#dcfce7", fg: "#166534" },
+  驳回: { bg: "#fee2e2", fg: "#991b1b" },
+  已驳回: { bg: "#fee2e2", fg: "#991b1b" },
+  未提交: { bg: "#dbeafe", fg: "#1e40af" },
+  可继续: { bg: "#ede9fe", fg: "#5b21b6" },
 };
 
 function badge(label: string) {
   if (!label || label === "—") {
-    return '<span style="color:#9a9a9a">—</span>';
+    return `<span style="color:#a8a29e">—</span>`;
   }
-  const st = STATUS_STYLE[label] || { bg: "#eee", fg: "#333" };
-  return `<span style="display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;background:${st.bg};color:${st.fg}">${escapeHtml(label)}</span>`;
+  const st = STATUS_STYLE[label] || { bg: "#f5f5f4", fg: "#44403c" };
+  return `<span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:0.01em;white-space:nowrap;background:${st.bg};color:${st.fg}">${escapeHtml(label)}</span>`;
+}
+
+function sectionTitle(index: string, title: string, hint: string) {
+  return `<div style="display:flex;align-items:baseline;gap:10px;margin:22px 0 12px">
+  <span style="display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:6px;background:${ACCENT};color:#fff;font-size:12px;font-weight:700">${index}</span>
+  <span style="font-size:16px;font-weight:700;color:${INK}">${title}</span>
+  <span style="font-size:12px;color:${MUTED}">${hint}</span>
+</div>`;
 }
 
 function buildReportHtml(report: ProgressExportReport, kind: "pdf" | "image") {
@@ -187,11 +233,14 @@ function buildReportHtml(report: ProgressExportReport, kind: "pdf" | "image") {
   ]
     .map(
       ([k, v]) =>
-        `<div style="flex:1;background:#f9f8f7;border-radius:10px;padding:6px 12px"><div style="font-size:12px;color:#737373">${k}</div><div style="font-size:18px;font-weight:700;font-variant-numeric:tabular-nums">${v}</div></div>`,
+        `<div style="flex:1;min-width:0;background:#fff;border:1px solid ${LINE};border-top:3px solid ${ACCENT};border-radius:10px;padding:10px 12px">
+          <div style="font-size:11px;color:${MUTED};letter-spacing:0.02em">${k}</div>
+          <div style="margin-top:4px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:${INK};line-height:1.1">${v}</div>
+        </div>`,
     )
     .join("");
 
-  const half = Math.ceil(report.people.length / 2);
+  const half = Math.ceil(report.people.length / 2) || 1;
   const left = report.people.slice(0, half);
   const right = report.people.slice(half);
   const summaryCols = [
@@ -210,11 +259,11 @@ function buildReportHtml(report: ProgressExportReport, kind: "pdf" | "image") {
     const head = summaryCols
       .map(
         (c, i) =>
-          `<th style="background:#f9f8f7;color:#525252;font-weight:600;text-align:${i ? "right" : "left"};padding:5px 8px;border-bottom:1px solid #e5e5e5;white-space:nowrap">${c}</th>`,
+          `<th style="background:#fafaf9;color:#57534e;font-weight:600;text-align:${i ? "right" : "left"};padding:8px 10px;border-bottom:1px solid ${LINE};white-space:nowrap;font-size:11px">${c}</th>`,
       )
       .join("");
     const body = rows
-      .map((p) => {
+      .map((p, rowIdx) => {
         const vals = [
           escapeHtml(p.name),
           p.campaigns,
@@ -227,21 +276,24 @@ function buildReportHtml(report: ProgressExportReport, kind: "pdf" | "image") {
           p.open,
           pct(p.rate),
         ];
+        const zebra = rowIdx % 2 === 1 ? "background:#fafaf9" : "background:#fff";
         return (
-          "<tr>" +
+          `<tr style="${zebra}">` +
           vals
             .map(
               (v, i) =>
-                `<td style="padding:3px 8px;border-bottom:1px solid #eee;text-align:${i ? "right" : "left"};font-variant-numeric:tabular-nums;${i === 0 ? "font-weight:600" : ""}">${v}</td>`,
+                `<td style="padding:7px 10px;border-bottom:1px solid #f5f5f4;text-align:${i ? "right" : "left"};font-variant-numeric:tabular-nums;${i === 0 ? "font-weight:600;color:" + INK : "color:#44403c"}">${v}</td>`,
             )
             .join("") +
           "</tr>"
         );
       })
       .join("");
-    return `<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    return `<div style="border:1px solid ${LINE};border-radius:12px;overflow:hidden"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="10" style="padding:16px;color:${MUTED};text-align:center">暂无数据</td></tr>`}</tbody></table></div>`;
   };
-  const totalBar = `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;background:#fdf2f2;border-top:2px solid ${ACCENT};border-radius:0 0 8px 8px;padding:8px 12px;font-size:12px"><b>合计（${report.people.length} 位采集员）</b>${[
+  const totalBar = `<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;background:${ACCENT_SOFT};border:1px solid #fecaca;border-left:4px solid ${ACCENT};border-radius:10px;padding:12px 14px;font-size:12px">
+  <b style="color:${ACCENT}">合计 · ${report.people.length} 位采集员</b>
+  ${[
     ["发放数", t.campaigns],
     ["分到", t.assigned],
     ["已提交", t.submitted],
@@ -254,16 +306,21 @@ function buildReportHtml(report: ProgressExportReport, kind: "pdf" | "image") {
   ]
     .map(
       ([k, v]) =>
-        `<span style="color:#525252">${k} <b style="color:#1f1f1f;font-variant-numeric:tabular-nums">${v}</b></span>`,
+        `<span style="color:${MUTED}">${k} <b style="color:${INK};font-variant-numeric:tabular-nums;margin-left:4px">${v}</b></span>`,
     )
-    .join("")}</div>`;
+    .join("")}
+</div>`;
 
   let prev = "";
   const detailRows = report.detail
     .map((r, i) => {
       const first = r.collector !== prev;
       prev = r.collector;
-      return `<tr style="${first ? "border-top:1px solid #d4d4d4" : ""}"><td style="padding:3px 8px;border-bottom:1px solid #eee;color:#8a8a8a">${i + 1}</td><td style="padding:3px 8px;border-bottom:1px solid #eee;font-weight:600">${first ? escapeHtml(r.collector) : ""}</td><td style="padding:3px 8px;border-bottom:1px solid #eee;white-space:nowrap">${escapeHtml(r.campaign)}</td><td style="padding:3px 8px;border-bottom:1px solid #eee;color:#8a8a8a;white-space:nowrap">${escapeHtml(r.template)}</td><td style="padding:3px 8px;border-bottom:1px solid #eee;white-space:nowrap">${r.hospital ? escapeHtml(r.hospital) : '<span style="color:#8a8a8a">—</span>'}</td><td style="padding:3px 8px;border-bottom:1px solid #eee">${badge(r.progress)}</td><td style="padding:3px 8px;border-bottom:1px solid #eee;font-variant-numeric:tabular-nums;white-space:nowrap">${r.submittedAt || '<span style="color:#8a8a8a">—</span>'}</td><td style="padding:3px 8px;border-bottom:1px solid #eee">${badge(r.review)}</td><td style="padding:3px 8px;border-bottom:1px solid #eee;font-variant-numeric:tabular-nums;white-space:nowrap">${r.reviewedAt || '<span style="color:#8a8a8a">—</span>'}</td></tr>`;
+      const zebra = i % 2 === 1 ? "background:#fafaf9" : "background:#fff";
+      const group = first
+        ? `border-top:2px solid #d6d3d1`
+        : "border-top:1px solid #f5f5f4";
+      return `<tr style="${zebra};${group}"><td style="padding:8px 10px;color:#a8a29e;font-variant-numeric:tabular-nums">${i + 1}</td><td style="padding:8px 10px;font-weight:600;color:${INK}">${first ? escapeHtml(r.collector) : ""}</td><td style="padding:8px 10px;white-space:nowrap;color:#44403c">${escapeHtml(r.campaign)}</td><td style="padding:8px 10px;color:${MUTED};white-space:nowrap">${escapeHtml(r.template)}</td><td style="padding:8px 10px;white-space:nowrap">${r.hospital ? escapeHtml(r.hospital) : '<span style="color:#a8a29e">—</span>'}</td><td style="padding:8px 10px">${badge(r.progress)}</td><td style="padding:8px 10px;font-variant-numeric:tabular-nums;white-space:nowrap">${r.submittedAt || '<span style="color:#a8a29e">—</span>'}</td><td style="padding:8px 10px">${badge(r.review)}</td><td style="padding:8px 10px;font-variant-numeric:tabular-nums;white-space:nowrap">${r.reviewedAt || '<span style="color:#a8a29e">—</span>'}</td></tr>`;
     })
     .join("");
 
@@ -271,31 +328,54 @@ function buildReportHtml(report: ProgressExportReport, kind: "pdf" | "image") {
     "说明：「分到 / 未提交」不含「自选医院」提交后自动生成的空闲任务，该项单独记为「可继续」；提交率 = 已提交 ÷ 分到。医院 / 客户取任务绑定的医院，未提交的自选医院任务尚未绑定医院，显示为「—」。";
 
   const pageBreak = kind === "pdf" ? "page-break-before:always" : "";
+  const pagePad = kind === "pdf" ? "28px 28px 24px" : "40px 44px 32px";
+  const pageWidth = kind === "image" ? "width:1440px;" : "";
+
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box}
-body{margin:0;font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",Arial,sans-serif;color:#1f1f1f;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.page{background:#fff;padding:${kind === "pdf" ? "0" : "36px 40px 28px"};${kind === "image" ? "width:1400px" : ""}}
+body{margin:0;font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",Arial,sans-serif;color:${INK};background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{background:#fff;padding:${pagePad};${pageWidth}}
 </style></head><body><div class="page" id="export-root">
-<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid ${ACCENT};padding-bottom:8px;margin-bottom:10px">
-  <div style="display:flex;align-items:center;gap:10px">
-    <div style="width:30px;height:30px;border-radius:7px;background:${ACCENT};color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center">M</div>
-    <div>
-      <div style="font-size:22px;font-weight:700">问卷发放 · 任务提交进展</div>
-      <div style="font-size:12px;color:#737373;margin-top:3px">迈瑞客户信息平台 · 按采集员统计所有人的任务提交进展</div>
+<div style="border-radius:14px;overflow:hidden;border:1px solid ${LINE}">
+  <div style="background:linear-gradient(90deg, ${ACCENT} 0%, #9f1239 100%);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.28);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px">M</div>
+      <div>
+        <div style="font-size:22px;font-weight:700;letter-spacing:0.01em">问卷发放 · 任务提交进展</div>
+        <div style="margin-top:4px;font-size:12px;opacity:0.86">迈瑞客户信息平台 · 按采集员统计任务提交进展</div>
+      </div>
+    </div>
+    <div style="text-align:right;font-size:12px;line-height:1.7;opacity:0.92">
+      <div>导出时间 ${escapeHtml(report.exportedAt)}（北京时间）</div>
+      <div>编号 ${escapeHtml(report.fileTag)}</div>
+      <div>${kind === "pdf" ? "PDF 报告" : "长图报告"}</div>
     </div>
   </div>
-  <div style="font-size:12px;color:#737373;text-align:right;line-height:1.7">导出时间：${escapeHtml(report.exportedAt)}（北京时间）<br>数据来源：问卷发放 · 进度页<br>格式：${kind === "pdf" ? "PDF" : "图片"}</div>
+  <div style="padding:18px 20px 8px;background:#fff">
+    <div style="display:flex;gap:10px;margin-bottom:4px">${kpis}</div>
+    ${sectionTitle("1", "采集员汇总", "与「进度」页每位采集员的统计一致")}
+    <div style="display:flex;gap:16px">
+      <div style="flex:1">${summaryTable(left)}</div>
+      <div style="flex:1">${summaryTable(right)}</div>
+    </div>
+    ${totalBar}
+    <div style="${pageBreak}">
+      ${sectionTitle("2", "任务明细", "每条任务一行，按采集员分组")}
+      <div style="border:1px solid ${LINE};border-radius:12px;overflow:hidden">
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead><tr>${["序号", "采集员", "发放标题（任务）", "模板", "医院 / 客户", "提交进展", "提交时间", "审核状态", "审核时间"]
+            .map(
+              (c) =>
+                `<th style="background:#fafaf9;color:#57534e;font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid ${LINE};white-space:nowrap;font-size:11px">${c}</th>`,
+            )
+            .join("")}</tr></thead>
+          <tbody>${detailRows || `<tr><td colspan="9" style="padding:18px;color:${MUTED};text-align:center">暂无任务明细</td></tr>`}</tbody>
+        </table>
+      </div>
+    </div>
+    <div style="margin-top:16px;padding:12px 14px;border-radius:10px;background:#fafaf9;border:1px solid ${LINE};font-size:11px;color:${MUTED};line-height:1.7">${escapeHtml(note)}</div>
+  </div>
 </div>
-<div style="display:flex;gap:10px;margin-bottom:12px">${kpis}</div>
-<h2 style="font-size:15px;margin:12px 0 6px;font-weight:700">一、采集员汇总<span style="font-weight:400;font-size:12px;color:#737373;margin-left:8px">与「进度」页每位采集员的统计一致</span></h2>
-<div style="display:flex;gap:24px"><div style="flex:1">${summaryTable(left)}</div><div style="flex:1">${summaryTable(right)}</div></div>
-${totalBar}
-<h2 style="font-size:15px;margin:18px 0 6px;font-weight:700;${pageBreak}">二、任务明细<span style="font-weight:400;font-size:12px;color:#737373;margin-left:8px">每条任务一行，按采集员分组</span></h2>
-<table style="width:100%;border-collapse:collapse;font-size:11.5px">
-<thead><tr>${["序号","采集员","发放标题（任务）","模板","医院 / 客户","提交进展","提交时间","审核状态","审核时间"].map((c)=>`<th style="background:#f9f8f7;color:#525252;font-weight:600;text-align:left;padding:5px 8px;border-bottom:1px solid #e5e5e5;white-space:nowrap">${c}</th>`).join("")}</tr></thead>
-<tbody>${detailRows}</tbody>
-</table>
-<div style="margin-top:14px;font-size:11px;color:#8a8a8a">${escapeHtml(note)}</div>
 </div></body></html>`;
 }
 
@@ -316,10 +396,37 @@ async function renderHost(html: string, width: number) {
   host.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;background:#fff;z-index:-1;`;
   host.innerHTML = html;
   document.body.appendChild(host);
-  // Wait fonts/layout.
   await new Promise((r) => setTimeout(r, 80));
   const root = host.querySelector("#export-root") as HTMLElement;
   return { host, root };
+}
+
+async function renderReportCanvas(
+  report: ProgressExportReport,
+  kind: "pdf" | "image",
+) {
+  const html2canvas = (await import("html2canvas")).default;
+  const width = kind === "image" ? 1440 : 1120;
+  const { host, root } = await renderHost(buildReportHtml(report, kind), width);
+  try {
+    const canvas = await html2canvas(root, {
+      backgroundColor: "#ffffff",
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+    return canvas;
+  } finally {
+    host.remove();
+  }
+}
+
+async function canvasToPngBlob(canvas: HTMLCanvasElement) {
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), "image/png"),
+  );
+  if (!blob) throw new Error("生成图片失败");
+  return blob;
 }
 
 export async function downloadProgressExcel(report: ProgressExportReport) {
@@ -345,7 +452,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   ws1.getCell("A1").value = "问卷发放 · 任务提交进展 — 采集员汇总";
   ws1.getCell("A1").font = { bold: true, size: 14 };
   ws1.getCell("A2").value =
-    `导出时间：${report.exportedAt}（北京时间）    数据来源：问卷发放 · 进度页`;
+    `导出时间：${report.exportedAt}（北京时间）    编号：${report.fileTag}    数据来源：问卷发放`;
   ws1.getCell("A2").font = { color: { argb: "FF737373" }, size: 10 };
   const cols1 = [
     "采集员",
@@ -432,7 +539,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   ws2.getCell("A1").value = "问卷发放 · 任务提交进展 — 任务明细";
   ws2.getCell("A1").font = { bold: true, size: 14 };
   ws2.getCell("A2").value =
-    `导出时间：${report.exportedAt}（北京时间）    数据来源：问卷发放 · 进度页`;
+    `导出时间：${report.exportedAt}（北京时间）    编号：${report.fileTag}    数据来源：问卷发放`;
   ws2.getCell("A2").font = { color: { argb: "FF737373" }, size: 10 };
   const cols2 = [
     "序号",
@@ -458,22 +565,22 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   ws2.getRow(4).height = 22;
   ws2.views = [{ state: "frozen", ySplit: 4 }];
   const fillMap: Record<string, string> = {
-    待审: "FFFDF3CF",
-    待审核: "FFFDF3CF",
-    已通过: "FFDCF5DF",
-    驳回: "FFFFE1DE",
-    已驳回: "FFFFE1DE",
-    未提交: "FFDCEEFF",
-    可继续: "FFE8E4FA",
+    待审: "FFFEF3C7",
+    待审核: "FFFEF3C7",
+    已通过: "FFDCFCE7",
+    驳回: "FFFEE2E2",
+    已驳回: "FFFEE2E2",
+    未提交: "FFDBEAFE",
+    可继续: "FFEDE9FE",
   };
   const fontMap: Record<string, string> = {
-    待审: "FF8A6D00",
-    待审核: "FF8A6D00",
-    已通过: "FF1D7A3A",
-    驳回: "FFB3261E",
-    已驳回: "FFB3261E",
-    未提交: "FF0B5CAD",
-    可继续: "FF5B4BB5",
+    待审: "FF92400E",
+    待审核: "FF92400E",
+    已通过: "FF166534",
+    驳回: "FF991B1B",
+    已驳回: "FF991B1B",
+    未提交: "FF1E40AF",
+    可继续: "FF5B21B6",
   };
   report.detail.forEach((d, idx) => {
     const r = 5 + idx;
@@ -526,109 +633,87 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     new Blob([buf], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }),
-    `${FILE_STEM}.xlsx`,
+    exportFileName(report, "xlsx"),
   );
 }
 
 export async function downloadProgressImage(report: ProgressExportReport) {
-  const html2canvas = (await import("html2canvas")).default;
-  const html = buildReportHtml(report, "image");
-  const { host, root } = await renderHost(html, 1400);
-  try {
-    const canvas = await html2canvas(root, {
-      backgroundColor: "#ffffff",
-      scale: 2,
-      useCORS: true,
-      logging: false,
-    });
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), "image/png"),
-    );
-    if (!blob) throw new Error("生成图片失败");
-    triggerDownload(blob, `${FILE_STEM}.png`);
-  } finally {
-    host.remove();
+  const canvas = await renderReportCanvas(report, "image");
+  const blob = await canvasToPngBlob(canvas);
+  triggerDownload(blob, exportFileName(report, "png"));
+}
+
+export async function copyProgressImage(report: ProgressExportReport) {
+  if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+    throw new Error("当前浏览器不支持复制图片到剪贴板");
   }
+  const canvas = await renderReportCanvas(report, "image");
+  const blob = await canvasToPngBlob(canvas);
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      "image/png": blob,
+    }),
+  ]);
 }
 
 export async function downloadProgressPdf(report: ProgressExportReport) {
-  const html2canvas = (await import("html2canvas")).default;
   const { jsPDF } = await import("jspdf");
-  const html = buildReportHtml(report, "pdf");
-  // Landscape A4 content width ~ about 1120 CSS px at 96dpi for readable tables.
-  const { host, root } = await renderHost(html, 1120);
-  try {
-    const canvas = await html2canvas(root, {
-      backgroundColor: "#ffffff",
-      scale: 2,
-      useCORS: true,
-      logging: false,
-    });
-    const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const marginX = 10;
-    const marginTop = 9;
-    const marginBottom = 10;
-    const usableW = pageW - marginX * 2;
-    const usableH = pageH - marginTop - marginBottom;
-    const imgW = usableW;
-    const imgH = (canvas.height * imgW) / canvas.width;
-    const pageCanvasH = (usableH / imgH) * canvas.height;
-    let offset = 0;
-    let page = 0;
-    while (offset < canvas.height) {
-      const sliceH = Math.min(pageCanvasH, canvas.height - offset);
-      const pageCanvas = document.createElement("canvas");
-      pageCanvas.width = canvas.width;
-      pageCanvas.height = Math.ceil(sliceH);
-      const ctx = pageCanvas.getContext("2d");
-      if (!ctx) throw new Error("无法绘制 PDF 页面");
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-      ctx.drawImage(
-        canvas,
-        0,
-        offset,
-        canvas.width,
-        sliceH,
-        0,
-        0,
-        canvas.width,
-        sliceH,
-      );
-      const data = pageCanvas.toDataURL("image/jpeg", 0.92);
-      if (page > 0) pdf.addPage();
-      const drawH = (sliceH * imgW) / canvas.width;
-      pdf.addImage(data, "JPEG", marginX, marginTop, imgW, drawH);
-      pdf.setFontSize(9);
-      pdf.setTextColor(136);
-      pdf.text("问卷发放 · 任务提交进展", marginX, pageH - 4);
-      pdf.text(
-        `${page + 1}`,
-        pageW - marginX,
-        pageH - 4,
-        { align: "right" },
-      );
-      offset += sliceH;
-      page += 1;
-    }
-    // Fix page numbers after we know total.
-    const total = page;
-    for (let i = 0; i < total; i += 1) {
-      pdf.setPage(i + 1);
-      pdf.setFillColor(255, 255, 255);
-      pdf.rect(pageW - marginX - 20, pageH - 7, 20, 5, "F");
-      pdf.setFontSize(9);
-      pdf.setTextColor(136);
-      pdf.text(`${i + 1} / ${total}`, pageW - marginX, pageH - 4, {
-        align: "right",
-      });
-    }
-    pdf.save(`${FILE_STEM}.pdf`);
-  } finally {
-    host.remove();
+  const canvas = await renderReportCanvas(report, "pdf");
+  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const marginX = 8;
+  const marginTop = 8;
+  const marginBottom = 10;
+  const usableW = pageW - marginX * 2;
+  const usableH = pageH - marginTop - marginBottom;
+  const imgW = usableW;
+  const imgH = (canvas.height * imgW) / canvas.width;
+  const pageCanvasH = (usableH / imgH) * canvas.height;
+  let offset = 0;
+  let page = 0;
+  while (offset < canvas.height) {
+    const sliceH = Math.min(pageCanvasH, canvas.height - offset);
+    const pageCanvas = document.createElement("canvas");
+    pageCanvas.width = canvas.width;
+    pageCanvas.height = Math.ceil(sliceH);
+    const ctx = pageCanvas.getContext("2d");
+    if (!ctx) throw new Error("无法绘制 PDF 页面");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+    ctx.drawImage(
+      canvas,
+      0,
+      offset,
+      canvas.width,
+      sliceH,
+      0,
+      0,
+      canvas.width,
+      sliceH,
+    );
+    const data = pageCanvas.toDataURL("image/jpeg", 0.94);
+    if (page > 0) pdf.addPage();
+    const drawH = (sliceH * imgW) / canvas.width;
+    pdf.addImage(data, "JPEG", marginX, marginTop, imgW, drawH);
+    offset += sliceH;
+    page += 1;
   }
+  const total = page;
+  for (let i = 0; i < total; i += 1) {
+    pdf.setPage(i + 1);
+    pdf.setDrawColor(196, 22, 28);
+    pdf.setLineWidth(0.4);
+    pdf.line(marginX, pageH - 6.5, pageW - marginX, pageH - 6.5);
+    pdf.setFontSize(8);
+    pdf.setTextColor(115);
+    pdf.text("问卷发放 · 任务提交进展", marginX, pageH - 3.2);
+    pdf.text(report.fileTag, pageW / 2, pageH - 3.2, { align: "center" });
+    pdf.text(`${i + 1} / ${total}`, pageW - marginX, pageH - 3.2, {
+      align: "right",
+    });
+  }
+  pdf.save(exportFileName(report, "pdf"));
 }
 
 export async function exportCollectorProgress(
@@ -639,5 +724,6 @@ export async function exportCollectorProgress(
   const report = buildProgressExportReport(items, details);
   if (kind === "excel") await downloadProgressExcel(report);
   else if (kind === "image") await downloadProgressImage(report);
+  else if (kind === "clipboard") await copyProgressImage(report);
   else await downloadProgressPdf(report);
 }
