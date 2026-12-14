@@ -99,6 +99,8 @@ function campaignAssigneeLabel(c: SurveyCampaign) {
   return names.length > 0 ? names.join("、") : "—";
 }
 
+const CAMPAIGN_PAGE_SIZE = 20;
+
 const CAMPAIGN_STATUS_FILTERS = [
   { value: "pending_review", label: "待审核" },
   { value: "approved", label: "已通过" },
@@ -194,6 +196,7 @@ function SurveyCampaignsPage() {
   const [hospitalKeyword, setHospitalKeyword] = useState("");
   const [collectorFilter, setCollectorFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [listPage, setListPage] = useState(1);
 
   useEffect(() => {
     if (user && user.role !== "admin") {
@@ -419,6 +422,17 @@ function SurveyCampaignsPage() {
     });
   }, [items, collectorFilter, statusFilter]);
 
+  const pageCount = Math.max(1, Math.ceil(visibleItems.length / CAMPAIGN_PAGE_SIZE));
+  const currentPage = Math.min(listPage, pageCount);
+  const pagedItems = visibleItems.slice(
+    (currentPage - 1) * CAMPAIGN_PAGE_SIZE,
+    currentPage * CAMPAIGN_PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    setListPage(1);
+  }, [collectorFilter, statusFilter]);
+
 
   const onExport = async (kind: ProgressExportKind) => {
     if (exporting) return;
@@ -457,7 +471,7 @@ function SurveyCampaignsPage() {
                 <CardTitle>问卷发放</CardTitle>
                 <CardDescription>
                   {tab === "progress"
-                    ? "按采集员查看收集进度。分到 / 未提交不含「自选医院」提交后自动生成的空闲任务；该项单独记为「可继续」。"
+                    ? "按采集员查看收集进度。"
                     : `支持「按医院锁定」或「发给采集员自选医院（可重复填）」。当前共 ${total} 次发放${filtersActive ? `，已筛选出 ${visibleItems.length} 次` : ""}。`}
                 </CardDescription>
               </div>
@@ -846,7 +860,7 @@ function SurveyCampaignsPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  visibleItems.map((c) => (
+                  pagedItems.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell className="font-medium">
                         <div>{c.title}</div>
@@ -913,7 +927,7 @@ function SurveyCampaignsPage() {
                 没有符合筛选条件的发放
               </li>
             ) : (
-              visibleItems.map((c) => (
+              pagedItems.map((c) => (
                 <MobileCardItem key={c.id}>
                   <div className="font-medium">{c.title}</div>
                   <div className="text-xs text-muted-foreground">
@@ -964,6 +978,34 @@ function SurveyCampaignsPage() {
               ))
             )}
           </MobileCardList>
+
+          {!loading && visibleItems.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+              <span>
+                第 {currentPage} / {pageCount} 页 · 本页 {pagedItems.length} 次
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage <= 1}
+                  onClick={() => setListPage(currentPage - 1)}
+                >
+                  上一页
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage >= pageCount}
+                  onClick={() => setListPage(currentPage + 1)}
+                >
+                  下一页
+                </Button>
+              </div>
+            </div>
+          ) : null}
             </>
           )}
         </CardContent>

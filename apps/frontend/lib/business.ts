@@ -748,14 +748,20 @@ export async function deleteSurveyTemplate(id: string, force = false) {
 }
 
 export async function listSurveyCampaigns(params?: { status?: string }) {
-  const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-    `/surveys/campaigns${qs({ status: params?.status, page: 1, pageSize: 100 })}`,
-  );
-  if (error) return { error, items: [] as SurveyCampaign[], total: 0 };
-  return {
-    items: (data?.items || []).map(mapCampaign),
-    total: data?.total || 0,
-  };
+  const pageSize = 100;
+  const items: SurveyCampaign[] = [];
+  let total = 0;
+  for (let page = 1; page <= 100; page += 1) {
+    const { data, error } = await apiFetch<{ total: number; items: any[] }>(
+      `/surveys/campaigns${qs({ status: params?.status, page, pageSize })}`,
+    );
+    if (error) return { error, items: [] as SurveyCampaign[], total: 0 };
+    const batch = (data?.items || []).map(mapCampaign);
+    total = data?.total || 0;
+    items.push(...batch);
+    if (batch.length === 0 || items.length >= total) break;
+  }
+  return { items, total };
 }
 
 export async function getSurveyCampaign(id: string) {

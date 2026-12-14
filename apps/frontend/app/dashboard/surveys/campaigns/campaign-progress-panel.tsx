@@ -45,7 +45,6 @@ const STATUS_SEGMENTS = [
   { key: "approved", label: "已通过", hue: "#45D155", count: (n: StatusCounts) => n.approvedCount },
   { key: "rejected", label: "驳回", hue: "#FE7065", count: (n: StatusCounts) => n.rejectedCount },
   { key: "inProgress", label: "未提交", hue: "#0890FF", count: (n: StatusCounts) => n.inProgressCount },
-  { key: "open", label: "可继续", hue: "#8B7AE0", count: (n: StatusCounts) => n.openSlotCount },
 ] as const;
 
 const mixedFill = (hue: string) =>
@@ -184,7 +183,6 @@ const StatusTickBar = memo(function StatusTickBar({
     counts.approvedCount,
     counts.rejectedCount,
     counts.inProgressCount,
-    counts.openSlotCount,
   ]);
   const [hover, setHover] = useState<{
     index: number;
@@ -435,7 +433,6 @@ export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }
         acc.approved += it.approvedCount;
         acc.rejected += it.rejectedCount;
         acc.inProgress += it.inProgressCount;
-        acc.open += it.openSlotCount;
         return acc;
       },
       {
@@ -445,7 +442,6 @@ export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }
         approved: 0,
         rejected: 0,
         inProgress: 0,
-        open: 0,
       },
     );
   }, [items]);
@@ -482,9 +478,6 @@ export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }
             </span>
             <span>
               未提交 <Num value={totals.inProgress} />
-            </span>
-            <span>
-              可继续 <Num value={totals.open} />
             </span>
           </div>
           <StatusLegend />
