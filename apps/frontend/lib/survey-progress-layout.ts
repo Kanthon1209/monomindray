@@ -352,3 +352,150 @@ export function* progressCanvases(
     yield canvas;
   }
 }
+
+const COMPACT_ROW = 28;
+
+/** One row per collector: name, submitted/assigned, and a rate bar. */
+export function* compactProgressCanvases(report: ProgressExportReport) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("无法绘制报表");
+  const ctx = context;
+  const scale = 2;
+  canvas.width = WIDTH * scale;
+  canvas.height = A4_HEIGHT * scale;
+  ctx.scale(scale, scale);
+  ctx.textBaseline = "middle";
+
+  function font(size: number, bold: boolean) {
+    ctx.font = `${bold ? 700 : 400} ${size}px Arial, "PingFang SC", "Microsoft YaHei", sans-serif`;
+  }
+  function text(
+    value: string | number,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    bold = false,
+    align: CanvasTextAlign = "left",
+    width?: number,
+  ) {
+    font(size, bold);
+    ctx.textAlign = align;
+    ctx.fillStyle = color;
+    const label = String(value);
+    if (width && ctx.measureText(label).width > width) {
+      let cut = label;
+      while (cut && ctx.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
+      ctx.fillText(cut ? `${cut}…` : "", x, y);
+      return;
+    }
+    ctx.fillText(label, x, y);
+  }
+  function rect(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    color: string,
+    radius = 0,
+  ) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fill();
+  }
+  function bar(value: number, x: number, y: number, width: number) {
+    rect(x, y - 4, width, 8, "#dee6ee", 4);
+    if (value > 0) rect(x, y - 4, width * Math.min(value, 1), 8, GREEN, 4);
+  }
+
+  const gap = 28;
+  const colW = (INNER - gap) / 2;
+  const headerH = 108;
+  const foot = 36;
+  const rowsPerCol = Math.floor((A4_HEIGHT - 24 - headerH - foot) / COMPACT_ROW);
+  const perPage = Math.max(rowsPerCol * 2, 2);
+  const people = report.people;
+  const pageCount = Math.max(1, Math.ceil(people.length / perPage));
+  const t = report.total;
+
+  for (let page = 0; page < pageCount; page += 1) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, WIDTH, A4_HEIGHT);
+    rect(PAD, 28, 5, 36, RED, 2);
+    text("迈瑞客户信息平台   /   问卷发放", 60, 30, 13, RED, true);
+    text(page ? "任务提交进展 · 精简（续）" : "任务提交进展 · 精简", 59, 54, 22, INK, true);
+    text(`${report.exportedAt}  北京时间`, WIDTH - PAD, 48, 13, MUTED, false, "right");
+
+    const summaryY = 96;
+    text("合计", PAD, summaryY, 14, INK, true, "left", 48);
+    text(
+      `${t.submitted}/${t.assigned}`,
+      PAD + 52,
+      summaryY,
+      14,
+      INK,
+      true,
+      "left",
+      90,
+    );
+    bar(t.rate, PAD + 150, summaryY, INNER - 230);
+    text(
+      `${(t.rate * 100).toFixed(1)}%`,
+      WIDTH - PAD,
+      summaryY,
+      14,
+      GREEN,
+      true,
+      "right",
+      70,
+    );
+
+    const slice = people.slice(page * perPage, (page + 1) * perPage);
+    const leftCount = Math.min(rowsPerCol, Math.ceil(slice.length / 2));
+    slice.forEach((person, index) => {
+      const col = index < leftCount ? 0 : 1;
+      const row = index < leftCount ? index : index - leftCount;
+      const x = PAD + col * (colW + gap);
+      const y = 24 + headerH + row * COMPACT_ROW + COMPACT_ROW / 2;
+      if (row % 2 === 0) rect(x - 8, y - COMPACT_ROW / 2, colW + 8, COMPACT_ROW, "#f8fafc");
+      text(person.name, x, y, 14, INK, true, "left", 108);
+      text(
+        `${person.submitted}/${person.assigned}`,
+        x + 116,
+        y,
+        13,
+        MUTED,
+        false,
+        "left",
+        72,
+      );
+      bar(person.rate, x + 196, y, colW - 268);
+      text(
+        `${(person.rate * 100).toFixed(0)}%`,
+        x + colW - 8,
+        y,
+        13,
+        person.rate >= 1 ? GREEN : INK,
+        true,
+        "right",
+        48,
+      );
+    });
+    if (!slice.length) {
+      text("暂无采集员", PAD, 24 + headerH + 20, 14, MUTED);
+    }
+    text("已提交 / 分到", PAD, A4_HEIGHT - 22, 12, MUTED);
+    text(
+      `${report.fileTag}     ${page + 1} / ${pageCount}`,
+      WIDTH - PAD,
+      A4_HEIGHT - 22,
+      12,
+      MUTED,
+      false,
+      "right",
+    );
+    yield canvas;
+  }
+}
