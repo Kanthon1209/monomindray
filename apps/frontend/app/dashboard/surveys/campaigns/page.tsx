@@ -2,7 +2,20 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Download, FileImage, FileSpreadsheet, FileText, Loader2, Plus, RefreshCw, Send, Trash2, X } from "lucide-react";
+import {
+  ChevronDown,
+  ClipboardCopy,
+  Download,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import {
@@ -523,6 +536,18 @@ function SurveyCampaignsPage() {
                         <span>导出图片</span>
                         <span className="text-xs text-muted-foreground">
                           一张长图，方便发到群里（.png）
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={exporting}
+                      onSelect={() => void onExport("clipboard")}
+                    >
+                      <ClipboardCopy className="text-violet-700" />
+                      <div className="flex flex-col">
+                        <span>复制图片</span>
+                        <span className="text-xs text-muted-foreground">
+                          复制到剪贴板，可直接粘贴
                         </span>
                       </div>
                     </DropdownMenuItem>
