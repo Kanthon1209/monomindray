@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import "./navigation.css";
 import {
   LayoutDashboard,
   Building2,
   Settings,
   LogOut,
   Activity,
-  ShieldCheck,
+  UsersRound,
+  ChevronsUpDown,
+  Award,
   ChevronRight,
   ClipboardCheck,
   UserRoundCog,
@@ -47,6 +50,7 @@ import {
   SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import {
   Avatar,
@@ -93,6 +97,12 @@ const surveyAdminSubItems = [
 ];
 
 function AppSidebar() {
+  const { state, setOpen, isMobile } = useSidebar();
+  const compact = !isMobile && state === "collapsed";
+  function toggleGroup(open: boolean, update: (next: boolean) => void) {
+    if (compact) setOpen(true);
+    update(compact || !open);
+  }
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const router = useRouter();
@@ -132,21 +142,22 @@ function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader className="mindray-brand">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
               asChild
-              className="group-data-[collapsible=icon]:p-2!"
+              aria-label="Mindray 首页"
+              className="gap-3 hover:bg-transparent group-data-[collapsible=icon]:p-0!"
             >
               <Link href={homeHref}>
-                <div className="bg-primary text-primary-foreground flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg group-data-[collapsible=icon]:size-4 group-data-[collapsible=icon]:rounded-md">
-                  <Activity className="size-4 group-data-[collapsible=icon]:size-3" />
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#eb333a] to-[#b30612] text-white shadow-sm group-data-[collapsible=icon]:size-8">
+                  <Activity className="size-5" strokeWidth={2.3} />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">Mindray</span>
-                  <span className="truncate text-xs">迈瑞客户信息平台</span>
+                  <span className="truncate text-lg font-bold tracking-tight text-foreground">Mindray</span>
+                  <span className="truncate text-xs tracking-wide text-muted-foreground">迈瑞客户信息平台</span>
                 </div>
               </Link>
             </SidebarMenuButton>
@@ -154,9 +165,9 @@ function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="mindray-nav">
         <SidebarGroup>
-          <SidebarGroupLabel>主菜单</SidebarGroupLabel>
+          <SidebarGroupLabel>业务工作台</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {admin
@@ -187,9 +198,10 @@ function AppSidebar() {
                   <SidebarMenuButton
                     tooltip="室间质评"
                     isActive={eqaSectionActive}
-                    onClick={() => setEqaOpen((open) => !open)}
+                    aria-expanded={!compact && eqaOpen}
+                    onClick={() => toggleGroup(eqaOpen, setEqaOpen)}
                   >
-                    <ClipboardList />
+                    <Award />
                     <span>室间质评</span>
                     <ChevronRight
                       className={cn(
@@ -227,7 +239,8 @@ function AppSidebar() {
                   <SidebarMenuButton
                     tooltip="数据收集"
                     isActive={surveysSectionActive}
-                    onClick={() => setSurveysOpen((open) => !open)}
+                    aria-expanded={!compact && surveysOpen}
+                    onClick={() => toggleGroup(surveysOpen, setSurveysOpen)}
                   >
                     <ClipboardList />
                     <span>数据收集</span>
@@ -239,8 +252,8 @@ function AppSidebar() {
                     />
                   </SidebarMenuButton>
                   <SidebarNotifyDot
-                    show={showSurveysDot && !surveysOpen}
-                    className="pointer-events-none absolute top-2.5 right-8"
+                    show={showSurveysDot && (compact || !surveysOpen)}
+                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-10 ring-1 ring-background group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:top-1"
                   />
                   {surveysOpen ? (
                     <SidebarMenuSub>
@@ -262,7 +275,7 @@ function AppSidebar() {
                                 </span>
                                 {pendingCount > 0 ? (
                                   <span
-                                    className="ml-auto shrink-0 tabular-nums text-xs text-muted-foreground"
+                                    className="ml-auto rounded-full bg-sidebar-accent px-2 text-xs font-medium tabular-nums text-sidebar-accent-foreground"
                                     aria-label={`待审 ${pendingCount} 份`}
                                   >
                                     {pendingCount}
@@ -291,14 +304,22 @@ function AppSidebar() {
                 </SidebarMenuItem>
               )}
 
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>系统管理</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
               {admin ? (
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     tooltip="用户管理"
                     isActive={usersSectionActive}
-                    onClick={() => setUsersOpen((open) => !open)}
+                    aria-expanded={!compact && usersOpen}
+                    onClick={() => toggleGroup(usersOpen, setUsersOpen)}
                   >
-                    <ShieldCheck />
+                    <UsersRound />
                     <span>用户管理</span>
                     <ChevronRight
                       className={cn(
@@ -308,8 +329,8 @@ function AppSidebar() {
                     />
                   </SidebarMenuButton>
                   <SidebarNotifyDot
-                    show={(showUsersDot || showPasswordResetsDot) && !usersOpen}
-                    className="pointer-events-none absolute top-2.5 right-8"
+                    show={(showUsersDot || showPasswordResetsDot) && (compact || !usersOpen)}
+                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 right-10 ring-1 ring-background group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:top-1"
                   />
                   {usersOpen ? (
                     <SidebarMenuSub>
@@ -364,17 +385,18 @@ function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="mindray-account">
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
                   size="lg"
-                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  aria-label="我的账户"
+                  className="h-14 gap-2.5 rounded-xl border border-sidebar-border bg-background shadow-xs hover:bg-muted group-data-[collapsible=icon]:border-0"
                 >
-                  <Avatar className="h-8 w-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg">
+                  <Avatar className="size-8">
+                    <AvatarFallback className="bg-sidebar-accent font-semibold text-sidebar-accent-foreground">
                       {user?.name?.charAt(0) || "U"}
                     </AvatarFallback>
                   </Avatar>
@@ -384,6 +406,7 @@ function AppSidebar() {
                       {user?.email}
                     </span>
                   </div>
+                  <ChevronsUpDown className="text-muted-foreground" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent
