@@ -51,19 +51,19 @@ function SurveyCampaignsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-auto p-4 md:p-6">
-      <Card className="border-none shadow-none">
+      <Card className="@container/survey gap-5 border-none bg-transparent py-0 shadow-none">
         <CardHeader className="px-0 pt-0">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
-                <Send className="h-5 w-5 text-muted-foreground" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <Send className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <CardTitle>问卷发放</CardTitle>
+                <CardTitle className="mb-1 text-lg leading-tight">问卷发放</CardTitle>
                 <CardDescription>
                   {tab === "progress"
                     ? "按采集员查看收集进度。"
-                    : `支持「按医院锁定」或「发给采集员自选医院（可重复填）」。当前共 ${total} 次发放${filtersActive ? `，已筛选出 ${visibleItems.length} 次` : ""}。`}
+                    : `共 ${total} 次发放${filtersActive ? ` · 筛选后 ${visibleItems.length} 次` : ""}`}
                 </CardDescription>
               </div>
             </div>
@@ -154,12 +154,13 @@ function SurveyCampaignsPage() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <div className="flex rounded-lg border p-0.5">
+              <div className="flex rounded-xl border bg-muted/60 p-1">
                 <Button
                   type="button"
                   size="sm"
+                  aria-pressed={tab === "overview"}
                   variant={tab === "overview" ? "secondary" : "ghost"}
-                  className="h-8"
+                  className="h-8 rounded-lg aria-pressed:bg-card aria-pressed:shadow-sm"
                   onClick={() => setTab("overview")}
                 >
                   总览
@@ -167,8 +168,9 @@ function SurveyCampaignsPage() {
                 <Button
                   type="button"
                   size="sm"
+                  aria-pressed={tab === "progress"}
                   variant={tab === "progress" ? "secondary" : "ghost"}
-                  className="h-8"
+                  className="h-8 rounded-lg aria-pressed:bg-card aria-pressed:shadow-sm"
                   onClick={() => setTab("progress")}
                 >
                   进度
@@ -176,7 +178,7 @@ function SurveyCampaignsPage() {
               </div>
               <Button
                 variant="outline"
-                size="icon"
+                size="icon" aria-label="刷新列表"
                 onClick={() => {
                   if (tab === "progress") setProgressNonce((n) => n + 1);
                   else void load();

@@ -50,29 +50,30 @@ export default function SurveyReviewPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-auto p-4 md:p-6">
-      <Card className="border-none shadow-none">
+      <Card className="@container/survey gap-5 border-none bg-transparent py-0 shadow-none">
         <CardHeader className="px-0 pt-0">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
-                <Inbox className="h-5 w-5 text-muted-foreground" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <Inbox className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <CardTitle>答卷审核</CardTitle>
+                <CardTitle className="mb-1 text-lg leading-tight">答卷审核</CardTitle>
                 <CardDescription>
                   {isPending
-                    ? `审核采集员提交的问卷，可直接修改后再通过。待审 ${total} 份。`
-                    : `已通过答卷保留审核记录，共 ${total} 份。`}
+                    ? `待审核 ${total} 份 · 可修改后通过`
+                    : `已通过 ${total} 份`}
                 </CardDescription>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg border p-0.5">
+              <div className="flex rounded-xl border bg-muted/60 p-1">
                 <Button
                   type="button"
                   size="sm"
+                  aria-pressed={isPending}
                   variant={isPending ? "secondary" : "ghost"}
-                  className="h-8"
+                  className="h-8 rounded-lg aria-pressed:bg-card aria-pressed:shadow-sm"
                   onClick={() => setTab("pending")}
                 >
                   待审核
@@ -80,14 +81,15 @@ export default function SurveyReviewPage() {
                 <Button
                   type="button"
                   size="sm"
+                  aria-pressed={!isPending}
                   variant={!isPending ? "secondary" : "ghost"}
-                  className="h-8"
+                  className="h-8 rounded-lg aria-pressed:bg-card aria-pressed:shadow-sm"
                   onClick={() => setTab("approved")}
                 >
                   已通过
                 </Button>
               </div>
-              <Button variant="outline" size="icon" onClick={load} disabled={loading}>
+              <Button variant="outline" size="icon" aria-label="刷新列表" onClick={load} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               </Button>
             </div>
@@ -100,15 +102,13 @@ export default function SurveyReviewPage() {
               {panelMessage}
             </p>
           ) : null}
-          <DesktopTable>
-            <Table>
+          <DesktopTable className="rounded-2xl bg-card shadow-sm @max-[720px]/survey:!hidden">
+            <Table className="[&>thead>tr>th]:whitespace-nowrap [&>thead>tr>th]:bg-muted/60 [&>thead>tr>th]:text-xs [&>tbody>tr>td]:py-3.5 [&>*>tr>*:first-child]:pl-4 [&>*>tr>*:last-child]:pr-4">
               <TableHeader>
                 <TableRow>
-                  <TableHead>客户</TableHead>
-                  <TableHead>发放</TableHead>
+                  <TableHead>客户与发放</TableHead>
                   <TableHead>采集员</TableHead>
-                  <TableHead>提交时间</TableHead>
-                  {isPending ? null : <TableHead>审核时间</TableHead>}
+                  <TableHead>{isPending ? "提交时间" : "提交与审核时间"}</TableHead>
                   <TableHead>状态</TableHead>
                   <TableHead className="text-right">操作</TableHead>
                 </TableRow>
@@ -117,7 +117,7 @@ export default function SurveyReviewPage() {
                 {loading ? (
                   <TableRow>
                     <TableCell
-                      colSpan={isPending ? 6 : 7}
+                      colSpan={5}
                       className="text-center text-muted-foreground"
                     >
                       加载中…
@@ -126,7 +126,7 @@ export default function SurveyReviewPage() {
                 ) : items.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={isPending ? 6 : 7}
+                      colSpan={5}
                       className="text-center text-muted-foreground"
                     >
                       {emptyLabel}
@@ -136,33 +136,31 @@ export default function SurveyReviewPage() {
                   items.map((item) => (
                     <Fragment key={item.id}>
                       <TableRow>
-                        <TableCell className="font-medium">{item.hospitalName || "—"}</TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {item.campaignTitle || "—"}
+                        <TableCell className="[overflow-wrap:anywhere]">
+                          <div className="font-medium">{item.hospitalName || "—"}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{item.campaignTitle || "—"}</div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="w-[18%] [overflow-wrap:anywhere]">
                           <div>{item.assigneeName || item.collectorName || "—"}</div>
-                          <div className="text-xs text-muted-foreground">{item.assigneeEmail}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{item.assigneeEmail}</div>
                         </TableCell>
-                        <TableCell className="font-mono tabular-nums">
-                          {formatAlignedDateTime(item.submittedAt)}
+                        <TableCell className="w-px whitespace-nowrap text-xs tabular-nums">
+                          {isPending ? null : "提交 "}{formatAlignedDateTime(item.submittedAt)}
+                          {!isPending && (
+                            <div className="mt-1 text-muted-foreground">审核 {formatAlignedDateTime(item.reviewedAt)}</div>
+                          )}
                         </TableCell>
-                        {isPending ? null : (
-                          <TableCell className="font-mono tabular-nums">
-                            {formatAlignedDateTime(item.reviewedAt)}
-                          </TableCell>
-                        )}
-                        <TableCell>
+                        <TableCell className="w-px whitespace-nowrap">
                           {isPending ? (
                             <Badge variant="warning">待审核</Badge>
                           ) : (
                             <Badge variant="success">已通过</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex flex-wrap items-center justify-end gap-2">
+                        <TableCell className="w-px text-right">
+                          <div className="flex items-center justify-end gap-1">
                             <Button variant="ghost" size="sm" onClick={() => toggleExpand(item)}>
-                              {expandedId === item.id ? "收起" : isPending ? "查看 / 修改" : "查看"}
+                              {expandedId === item.id ? "收起" : isPending ? "审阅" : "查看"}
                             </Button>
                             {isPending ? (
                               <Button
@@ -181,7 +179,7 @@ export default function SurveyReviewPage() {
                               </Button>
                             ) : (
                               <Button
-                                variant="destructive"
+                                variant="outline" className="text-destructive"
                                 size="sm"
                                 disabled={actingId === item.id}
                                 onClick={() => onUnapprove(item)}
@@ -201,7 +199,7 @@ export default function SurveyReviewPage() {
                       </TableRow>
                       {expandedId === item.id ? (
                         <TableRow>
-                          <TableCell colSpan={isPending ? 6 : 7} className="bg-muted/30">
+                          <TableCell colSpan={5} className="bg-muted/30">
                             <ReviewEditor
                               item={item}
                               isPending={isPending}
@@ -235,7 +233,7 @@ export default function SurveyReviewPage() {
             </Table>
           </DesktopTable>
 
-          <MobileCardList>
+          <MobileCardList className="rounded-2xl bg-card shadow-sm @max-[720px]/survey:!block">
             {loading ? (
               <li className="flex h-24 items-center justify-center text-sm text-muted-foreground">
                 加载中…
@@ -271,7 +269,7 @@ export default function SurveyReviewPage() {
                         className="min-h-10 w-full"
                         onClick={() => toggleExpand(item)}
                       >
-                        {open ? "收起" : isPending ? "查看 / 修改" : "查看"}
+                        {open ? "收起" : isPending ? "审阅" : "查看"}
                       </Button>
                       {isPending ? (
                         <Button

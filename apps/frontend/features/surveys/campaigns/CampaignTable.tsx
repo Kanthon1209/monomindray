@@ -46,13 +46,13 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
   } = state;
   return (
     <>
-      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap [&_button]:bg-card">
         <Select value={collectorFilter} onValueChange={setCollectorFilter}>
-          <SelectTrigger className="w-full sm:w-[160px]" aria-label="按采集者筛选">
-            <SelectValue placeholder="采集者" />
+          <SelectTrigger className="w-full sm:w-[160px]" aria-label="按采集员筛选">
+            <SelectValue placeholder="采集员" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">全部采集者</SelectItem>
+            <SelectItem value="all">全部采集员</SelectItem>
             {collectorFilterOptions.map((name) => (
               <SelectItem key={name} value={name}>
                 {name}
@@ -75,36 +75,33 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
         </Select>
       </div>
 
-      <DesktopTable className="rounded-md">
-        <Table>
+      <DesktopTable className="rounded-2xl bg-card shadow-sm @max-[720px]/survey:!hidden">
+        <Table className="[&>thead>tr>th]:whitespace-nowrap [&>thead>tr>th]:bg-muted/60 [&>thead>tr>th]:text-xs [&>tbody>tr>td]:py-3.5 [&>*>tr>*:first-child]:pl-4 [&>*>tr>*:last-child]:pr-4">
           <TableHeader>
             <TableRow>
-              <TableHead>标题</TableHead>
-              <TableHead>模板</TableHead>
-              <TableHead>任务数</TableHead>
-              <TableHead>采集者</TableHead>
+              <TableHead>发放信息</TableHead>
+              <TableHead>采集员</TableHead>
               <TableHead>状态</TableHead>
-              <TableHead>审核</TableHead>
-              <TableHead>创建时间</TableHead>
-              <TableHead className="w-[160px]">操作</TableHead>
+              <TableHead className="text-center">答卷审核</TableHead>
+              <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground">
+                <TableCell colSpan={5} className="text-center text-muted-foreground">
                   加载中…
                 </TableCell>
               </TableRow>
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground">
+                <TableCell colSpan={5} className="text-center text-muted-foreground">
                   暂无发放
                 </TableCell>
               </TableRow>
             ) : visibleItems.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground">
+                <TableCell colSpan={5} className="text-center text-muted-foreground">
                   没有符合筛选条件的发放
                 </TableCell>
               </TableRow>
@@ -112,30 +109,33 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
               pagedItems.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-medium">
-                    <div>{c.title}</div>
+                    <div className="leading-snug [overflow-wrap:anywhere]">{c.title}</div>
+                    <div className="mt-1 text-xs font-normal text-muted-foreground">
+                      {templateLabel(c.templateId, c.templateTitle)} · {formatCampaignCreatedAt(c.createdAt)}
+                    </div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {c.distributionMode === "collector_open"
                         ? "自选医院 · 可重复填"
                         : "按医院锁定"}
                     </div>
                   </TableCell>
-                  <TableCell>{templateLabel(c.templateId, c.templateTitle)}</TableCell>
-                  <TableCell>{c.assignmentCount}</TableCell>
-                  <TableCell className="max-w-[180px] text-sm">
-                    {campaignAssigneeLabel(c)}
+                  <TableCell className="w-[16%]">
+                    <div className="text-pretty [overflow-wrap:anywhere]">{campaignAssigneeLabel(c)}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{c.assignmentCount} 项任务</div>
                   </TableCell>
-                  <TableCell>{campaignStatusBadge(c)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {reviewProgressLabel(c)}
+                  <TableCell className="w-px whitespace-nowrap">{campaignStatusBadge(c)}</TableCell>
+                  <TableCell className="w-px">
+                    <div className="flex gap-3 whitespace-nowrap text-center text-xs text-muted-foreground">
+                      <div>待审<strong className="mt-1 block text-sm tabular-nums text-amber-700 dark:text-amber-400">{c.pendingReviewCount ?? 0}</strong></div>
+                      <div>通过<strong className="mt-1 block text-sm tabular-nums text-emerald-700 dark:text-emerald-400">{c.approvedCount ?? 0}</strong></div>
+                      <div>驳回<strong className="mt-1 block text-sm tabular-nums text-foreground">{c.rejectedCount ?? 0}</strong></div>
+                    </div>
                   </TableCell>
-                  <TableCell className="font-mono tabular-nums">
-                    {formatCampaignCreatedAt(c.createdAt)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-2">
+                  <TableCell className="w-px">
+                    <div className="flex items-center justify-end gap-1">
                       {c.status === "active" ? (
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
                           disabled={saving}
                           onClick={() => onClose(c.id)}
@@ -144,14 +144,15 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                         </Button>
                       ) : null}
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
+                        aria-label={`删除发放：${c.title}`}
+                        title="删除发放"
                         className="text-destructive hover:bg-destructive/10"
                         disabled={saving}
                         onClick={() => onDelete(c)}
                       >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" />
-                        删除
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </TableCell>
@@ -162,7 +163,7 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
         </Table>
       </DesktopTable>
 
-      <MobileCardList>
+      <MobileCardList className="rounded-2xl bg-card shadow-sm @max-[720px]/survey:!block">
         {loading ? (
           <li className="flex h-24 items-center justify-center text-sm text-muted-foreground">
             加载中…
@@ -190,7 +191,7 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                 {campaignStatusBadge(c)}
               </div>
               <div className="text-sm text-muted-foreground">
-                采集者：{campaignAssigneeLabel(c)}
+                采集员：{campaignAssigneeLabel(c)}
               </div>
               <div className="text-sm text-muted-foreground">{reviewProgressLabel(c)}</div>
               <div className="font-mono text-xs tabular-nums text-muted-foreground">
