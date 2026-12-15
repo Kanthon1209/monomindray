@@ -290,7 +290,7 @@ export function CustomerStagePanel({
           }} />
         </div>
         <div className="flex items-center gap-1">
-          <div className="flex rounded-lg bg-muted p-1">
+          <div className="flex rounded-xl border bg-muted/60 p-1">
             {views.map((name, i) => {
               const Icon = viewIcons[i];
               return (
@@ -306,7 +306,7 @@ export function CustomerStagePanel({
                   className={cn(
                     "flex items-center gap-1.5 px-1 sm:px-3 py-2 text-xs sm:text-sm rounded-md transition",
                     view === i
-                      ? "bg-background shadow-sm font-semibold"
+                      ? "bg-card text-primary shadow-sm font-semibold"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -340,7 +340,7 @@ export function CustomerStagePanel({
           当前浏览器无法保存默认视图
         </p>
       )}
-      <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl border overflow-hidden">
+      <div className="grid grid-cols-2 lg:grid-cols-4 rounded-xl border bg-card shadow-sm overflow-hidden">
         {["客户总数", "覆盖满足及以上", "满意及以上", "客户认可率"].map(
           (label, i) => {
             const Icon = icons[i],
@@ -384,7 +384,7 @@ export function CustomerStagePanel({
           },
         )}
       </div>
-      <section className="rounded-2xl border overflow-hidden">
+      <section className="rounded-xl border bg-card shadow-sm overflow-hidden">
         <div className="px-4 sm:px-6 pt-5 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold text-base">
             {view === 2 ? "各城市客户分布" : "客户阶段分布"}

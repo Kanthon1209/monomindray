@@ -27,7 +27,7 @@ export default function Page() {
       className={`${loginDisplay.variable} relative flex min-h-svh w-full items-center justify-center overflow-hidden bg-[#07090c] p-6 md:p-10`}
     >
       <LoginBg mode={LOGIN_BG_MODE} />
-      <div className="relative z-10 w-full max-w-sm">
+      <div className="relative z-10 w-full max-w-md">
         <LoginForm />
       </div>
     </div>

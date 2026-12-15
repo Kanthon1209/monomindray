@@ -1,5 +1,6 @@
 "use client";
 
+import { LockKeyhole } from "lucide-react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -90,7 +91,7 @@ export function ResetPasswordForm({
   if (checking) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card>
+        <Card className="rounded-2xl shadow-md">
           <CardContent className="flex h-32 items-center justify-center pt-6">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </CardContent>
@@ -102,9 +103,9 @@ export function ResetPasswordForm({
   if (success) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card>
+        <Card className="rounded-2xl shadow-md">
           <CardHeader>
-            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-5 w-5" />
             </div>
             <CardTitle>密码已更新</CardTitle>
@@ -123,7 +124,7 @@ export function ResetPasswordForm({
   if (!valid) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card>
+        <Card className="rounded-2xl shadow-md">
           <CardHeader>
             <CardTitle>无法重置密码</CardTitle>
             <CardDescription>{tokenError || "链接无效或已失效"}</CardDescription>
@@ -143,8 +144,9 @@ export function ResetPasswordForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="rounded-2xl shadow-md">
         <CardHeader>
+          <div className="mb-2 grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><LockKeyhole className="size-5" /></div>
           <CardTitle>设置新密码</CardTitle>
           <CardDescription>
             {maskedEmail ? `账号 ${maskedEmail}` : "请设置新密码（至少 8 位）"}

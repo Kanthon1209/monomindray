@@ -44,7 +44,7 @@ export function BlockDialog({ manager }: { manager: TemplateManager }) {
         }}
       >
         <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
-          <DialogHeader className="shrink-0 border-b px-5 py-4">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
             <DialogTitle>
               {specialBlockField
                 ? specialBlockInfo(specialBlockField)?.title ||
@@ -66,7 +66,7 @@ export function BlockDialog({ manager }: { manager: TemplateManager }) {
             ) : null}
             {specialBlockField ? (
               <>
-                <div className="rounded-md border bg-muted/40 px-3 py-2">
+                <div className="rounded-lg border bg-muted/40 px-3 py-2">
                   <div className="text-xs text-muted-foreground">模板字段</div>
                   <div className="font-medium">
                     {specialBlockField.label || specialBlockField.key}
@@ -97,7 +97,7 @@ export function BlockDialog({ manager }: { manager: TemplateManager }) {
 
                   {(specialBlockField.type || "").toLowerCase() === "eqa_block" ? (
                     <div className="space-y-4">
-                      <div className="rounded-md border p-3">
+                      <div className="rounded-xl border bg-card p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="font-medium">参评年份</div>
@@ -128,7 +128,7 @@ export function BlockDialog({ manager }: { manager: TemplateManager }) {
                             {eqaSubjectCatalog.national.map((s) => (
                               <div
                                 key={s.code}
-                                className="rounded-md border bg-background px-3 py-2"
+                                className="rounded-xl border bg-card shadow-xs px-3 py-2"
                               >
                                 <div className="font-medium">{s.name}</div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -169,7 +169,7 @@ export function BlockDialog({ manager }: { manager: TemplateManager }) {
                             {eqaSubjectCatalog.provincial.map((s) => (
                               <div
                                 key={s.code}
-                                className="rounded-md border bg-background px-3 py-2"
+                                className="rounded-xl border bg-card shadow-xs px-3 py-2"
                               >
                                 <div className="font-medium">{s.name}</div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -202,7 +202,7 @@ export function BlockDialog({ manager }: { manager: TemplateManager }) {
                           return (
                             <div
                               key={cf.key}
-                              className="rounded-md border bg-background px-3 py-2.5"
+                              className="rounded-xl border bg-card shadow-xs px-3 py-2.5"
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
@@ -305,7 +305,7 @@ export function BlockDialog({ manager }: { manager: TemplateManager }) {
                   <p className="text-xs text-muted-foreground">
                     与填报端一致的只读预览（空值示意）。
                   </p>
-                  <div className="rounded-md border bg-background p-3">
+                  <div className="rounded-xl border bg-card shadow-xs p-3">
                     {(specialBlockField.type || "").toLowerCase() === "eqa_block" ? (
                       <EqaParticipationField
                         value={undefined}

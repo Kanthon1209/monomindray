@@ -73,6 +73,7 @@ function DateMaskSegment({
   maxLength,
   disabled,
   ariaLabel,
+  invalid,
   onChange,
   onBackspaceEmpty,
   onAdvance,
@@ -86,6 +87,7 @@ function DateMaskSegment({
   maxLength: number;
   disabled?: boolean;
   ariaLabel: string;
+  invalid: boolean;
   onChange: (next: string) => void;
   onBackspaceEmpty: () => void;
   onAdvance: () => void;
@@ -114,6 +116,7 @@ function DateMaskSegment({
         spellCheck={false}
         pattern="[0-9]*"
         maxLength={maxLength}
+        aria-invalid={invalid || undefined}
         aria-label={ariaLabel}
         disabled={disabled}
         value={value}
@@ -364,11 +367,10 @@ export function DateMaskInput({
         ref={rootRef}
         role="group"
         aria-label={label}
-        aria-invalid={error ? true : undefined}
         className={cn(
-          "relative flex h-9 w-full min-w-0 items-center rounded-md border border-input bg-transparent pr-10 pl-3 text-base shadow-xs md:text-sm",
+          "relative flex h-9 w-full min-w-0 items-center rounded-lg border border-input bg-card pr-10 pl-3 text-base shadow-xs md:text-sm",
           "transition-[color,box-shadow] outline-none",
-          "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+          "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20",
           error &&
             "border-destructive focus-within:border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40",
           disabled && "pointer-events-none cursor-not-allowed opacity-50",
@@ -389,6 +391,7 @@ export function DateMaskInput({
             placeholder="YYYY"
             maxLength={4}
             disabled={disabled}
+            invalid={!!error}
             ariaLabel={`${label}年`}
             onChange={setYearDigits}
             onBackspaceEmpty={() => {}}
@@ -406,6 +409,7 @@ export function DateMaskInput({
             placeholder="MM"
             maxLength={2}
             disabled={disabled}
+            invalid={!!error}
             ariaLabel={`${label}月`}
             onChange={setMonthDigits}
             onBackspaceEmpty={backspaceFromMonth}
@@ -423,6 +427,7 @@ export function DateMaskInput({
             placeholder="DD"
             maxLength={2}
             disabled={disabled}
+            invalid={!!error}
             ariaLabel={`${label}日`}
             onChange={setDayDigits}
             onBackspaceEmpty={backspaceFromDay}

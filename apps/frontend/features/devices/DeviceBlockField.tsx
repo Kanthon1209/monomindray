@@ -170,7 +170,7 @@ export function DeviceBlockField({
   const addDevice = () => {
     const nextIndex = answer.devices.length;
     setDevices([...answer.devices, emptyRow()]);
-    setExpanded((prev) => {
+    setExpanded(() => {
       const next = new Set<number>();
       // Collapse previously filled rows; keep empty ones + new row open.
       answer.devices.forEach((row, i) => {
@@ -510,7 +510,7 @@ export function DeviceBlockField({
                     return (
                       <div key={fieldKey} className="md:col-span-2">
                         {row.assayLineCode ? (
-                          <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+                          <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
                             <div className="flex items-center justify-between gap-2">
                               <Label className="text-xs text-muted-foreground">
                                 该检测线下细项（已选 {row.itemCodes.length}）{reqMark("itemCodes")}

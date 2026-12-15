@@ -60,9 +60,9 @@ export function ConfirmDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="gap-0 overflow-hidden p-0 sm:max-w-md"
+        className="gap-0 overflow-y-auto p-0 sm:max-w-md"
       >
-        <DialogHeader className="space-y-2 px-5 py-4 text-left">
+        <DialogHeader className="space-y-2 px-5 py-5 pr-12 text-left">
           <DialogTitle>{title}</DialogTitle>
           {description ? (
             <DialogDescription className="whitespace-pre-line text-sm leading-relaxed">

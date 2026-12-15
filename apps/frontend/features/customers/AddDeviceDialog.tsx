@@ -42,32 +42,41 @@ export function AddDeviceDialog({ state }: { state: CustomersState }) {
   } = state;
   return (
     <>
-      <Dialog open={addDeviceOpen} onOpenChange={setAddDeviceOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-lg">
-          <DialogHeader className="border-b px-5 py-4">
+      <Dialog
+        open={addDeviceOpen}
+        onOpenChange={(open) => {
+          if (!saving) setAddDeviceOpen(open);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] flex flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
             <DialogTitle>添加设备</DialogTitle>
-            <DialogDescription>
-              优先从已有设备实例中选择；若列表中没有，可即时新建实例。
-            </DialogDescription>
+            <DialogDescription>关联已有设备或录入新设备。</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 px-5 py-4">
-            <div className="flex gap-2">
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            <div className="flex gap-1 rounded-xl border bg-muted/50 p-1">
               <Button
                 type="button"
                 size="sm"
-                variant={deviceMode === "pick" ? "default" : "outline"}
+                variant="ghost"
+                className="flex-1 aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-xs"
+                aria-pressed={deviceMode === "pick"}
+                disabled={saving}
                 onClick={() => setDeviceMode("pick")}
               >
-                选择已有实例
+                已有设备
               </Button>
               <Button
                 type="button"
                 size="sm"
-                variant={deviceMode === "create" ? "default" : "outline"}
+                variant="ghost"
+                className="flex-1 aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-xs"
+                aria-pressed={deviceMode === "create"}
+                disabled={saving}
                 onClick={() => setDeviceMode("create")}
               >
-                即时创建
+                新建设备
               </Button>
             </div>
 
@@ -78,14 +87,14 @@ export function AddDeviceDialog({ state }: { state: CustomersState }) {
                   value={poolKeyword}
                   onChange={(e) => setPoolKeyword(e.target.value)}
                 />
-                <div className="max-h-64 overflow-auto rounded-md border">
+                <div className="max-h-64 overflow-auto rounded-xl border">
                   {poolLoading ? (
                     <div className="flex justify-center py-8">
                       <Loader2 className="h-5 w-5 animate-spin" />
                     </div>
                   ) : pool.length === 0 ? (
                     <p className="py-8 text-center text-sm text-muted-foreground">
-                      未找到设备实例，可切换到「即时创建」
+                      未找到设备实例，可切换到「新建设备」
                     </p>
                   ) : (
                     <ul className="divide-y">

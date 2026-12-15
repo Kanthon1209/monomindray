@@ -47,7 +47,7 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps & { sectionIdPre
           <div
             key={section}
             id={props.sectionIdPrefix ? `${props.sectionIdPrefix}-${index}` : undefined}
-            className="rounded-lg border"
+            className="rounded-xl border bg-card shadow-sm"
           >
             <button
               type="button"
@@ -57,7 +57,7 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps & { sectionIdPre
                   [section]: !s[section],
                 }))
               }
-              className="flex w-full items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/30 sm:px-5"
+              className="flex w-full items-center gap-2 rounded-xl bg-muted/25 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:px-5"
               aria-expanded={sectionOpen}
             >
               {sectionOpen ? (
@@ -120,13 +120,13 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps & { sectionIdPre
                     {scalarFields.map((field) => (
                       <label
                         key={field.key}
-                        className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm"
+                        className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 transition-colors hover:border-primary/30 has-[:checked]:border-primary/35 has-[:checked]:bg-primary/5 has-[:checked]:text-primary py-2 text-sm"
                       >
                         {field.type === "boolean" ? (
                           <>
                             <input
                               type="checkbox"
-                              className="size-4 rounded border"
+                              className="size-4 rounded border accent-primary"
                               checked={!!answers[field.key]}
                               disabled={isFieldDisabled(field.key)}
                               onChange={(e) => setField(field.key, e.target.checked)}
@@ -196,7 +196,7 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps & { sectionIdPre
       {devicesField ? (
         <div
           id={props.sectionIdPrefix ? `${props.sectionIdPrefix}-${sections.length}` : undefined}
-          className="rounded-lg border"
+          className="rounded-xl border bg-card shadow-sm"
         >
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
             <button
@@ -235,7 +235,7 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps & { sectionIdPre
                 </p>
               ) : null}
               {devices.map((row, index) => (
-                <div key={index} className="space-y-3 rounded-md border border-dashed p-3">
+                <div key={index} className="space-y-3 rounded-xl border border-dashed p-3">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium">
                       {devicesField.itemLabel || "设备"} #{index + 1}

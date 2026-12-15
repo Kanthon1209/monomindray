@@ -44,12 +44,12 @@ export function FieldDialog({ manager }: { manager: TemplateManager }) {
   return (
     <>
       <Dialog open={fieldDialogOpen} onOpenChange={setFieldDialogOpen}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
-          <DialogHeader className="border-b px-5 py-4">
+        <DialogContent className="flex min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
             <DialogTitle>{fieldMode === "edit" ? "编辑字段" : "新建字段"}</DialogTitle>
             <DialogDescription className="sr-only">配置问卷字段</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 px-5 py-4">
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
             <div className="space-y-2">
               <Label>显示名称</Label>
               <Input
@@ -94,13 +94,13 @@ export function FieldDialog({ manager }: { manager: TemplateManager }) {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  类型由绑定的数据库字段决定，不可修改。
+                  类型随所选客户属性确定。
                 </p>
               </div>
             </div>
             <div className="space-y-2">
               <Label>采集目标</Label>
-              <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+              <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
                 客户（医院）实体属性
               </div>
               <p className="text-xs text-muted-foreground">
@@ -158,7 +158,7 @@ export function FieldDialog({ manager }: { manager: TemplateManager }) {
                 );
                 if (!enumOpts.length) return null;
                 return (
-                  <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                  <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                     <div className="font-medium text-foreground">可选值（系统预置，不可修改）</div>
                     <div className="mt-1 leading-relaxed">{formatEnumOptions(enumOpts)}</div>
                   </div>
@@ -192,7 +192,7 @@ export function FieldDialog({ manager }: { manager: TemplateManager }) {
               </label>
             </div>
           </div>
-          <DialogFooter className="border-t px-5 py-3">
+          <DialogFooter className="shrink-0 border-t bg-muted/25 px-5 py-3">
             {fieldMode === "edit" ? (
               <Button type="button" variant="destructive" disabled={saving} onClick={onDeleteField}>
                 删除

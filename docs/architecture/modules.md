@@ -4,6 +4,7 @@
 
 | 要改什么 | 前端入口 | 后端入口 |
 |---|---|---|
+| 系统设置 | settings/SettingsPage | 个人资料与看板偏好 |
 | 登录与认证 | ../lib/auth | handler/loginhandler、logic/loginlogic |
 | 用户管理 | users/UsersPage、PasswordResetsPage、AccountList、../lib/users-admin | handler/adminuserhandler、logic/adminuserlogic |
 | 密码重置 | ../lib/password-reset | handler/passwordresethandler、logic/passwordresetlogic |
@@ -24,7 +25,7 @@
 | 客户管理页 | customers/CustomersPage、useCustomers、CustomerDialog、AddDeviceDialog | logic/hospitallogic、devicelogic |
 | 客户阶段、屏蔽未提交和测试 | customers/customer-stage-panel、StageSettings | 前端筛选 |
 | 医院、联系人 | hospitals/api、customers/api | handler/hospitals、customers |
-| 设备管理 | devices/DevicesPage、DeviceList、DeviceStatusBadge、api | logic/devicelogic |
+| 设备管理 | devices/DevicesPage、CreateDeviceDialog、DeviceList、DeviceStatusBadge、api | logic/devicelogic |
 | 设备必填项与展示 | devices/deviceBlock、DeviceBlockField | logic/devicelogic、survey_device_validation |
 | 检测项目 | assays/AssayProjectsPage、api、AssayTreeField | logic/assayprojectlogic |
 | EQA 字典、参评、看板 | eqa/api、EqaDashboardPage、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |

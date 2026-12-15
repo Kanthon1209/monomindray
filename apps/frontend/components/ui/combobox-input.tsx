@@ -117,7 +117,7 @@ export function ComboboxInput({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+          className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {shown.length === 0 ? (
             <li className="px-2 py-1.5 text-sm text-muted-foreground">
@@ -131,7 +131,7 @@ export function ComboboxInput({
                 <button
                   type="button"
                   className={cn(
-                    "w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground",
+                    "w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-primary/5 hover:text-primary",
                     (value === opt || idx === activeIndex) &&
                       "bg-accent text-accent-foreground",
                   )}

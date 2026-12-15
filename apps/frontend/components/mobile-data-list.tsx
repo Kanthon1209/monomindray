@@ -13,7 +13,7 @@ export function DesktopTable({
   return (
     <div
       className={cn(
-        "hidden overflow-x-auto rounded-lg border md:block",
+        "hidden overflow-x-auto rounded-xl border bg-card shadow-sm [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4 md:block",
         className,
       )}
     >
@@ -31,7 +31,7 @@ export function MobileCardList({
   className?: string;
 }) {
   return (
-    <ul className={cn("divide-y rounded-lg border md:hidden", className)}>
+    <ul className={cn("divide-y overflow-hidden rounded-xl border bg-card shadow-sm md:hidden", className)}>
       {children}
     </ul>
   );
@@ -53,7 +53,7 @@ export function MobileCardItem({
         type={onClick ? "button" : undefined}
         onClick={onClick}
         className={cn(
-          "flex w-full flex-col gap-2 px-3 py-3.5 text-left",
+          "flex w-full flex-col gap-2 px-4 py-3.5 text-left",
           onClick && "active:bg-accent",
           className,
         )}

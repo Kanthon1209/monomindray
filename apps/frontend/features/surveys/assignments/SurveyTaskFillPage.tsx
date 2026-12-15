@@ -228,8 +228,8 @@ export default function SurveyTaskFillPage() {
         ) : null}
       </div>
 
-      <Card className="border-none shadow-none">
-        <CardHeader className="px-0 pt-0">
+      <Card className="gap-4 border-none bg-transparent py-0 shadow-none">
+        <CardHeader className="rounded-xl border bg-card px-5 py-4 shadow-sm">
           <CardTitle>{assignment.campaignTitle}</CardTitle>
           <CardDescription>
             {assignment.templateTitle || assignment.templateCode}
@@ -271,12 +271,12 @@ export default function SurveyTaskFillPage() {
                   </p>
                 ) : null}
                 {message ? (
-                  <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+                  <p className="rounded-lg border border-emerald-600/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
                     {message}
                   </p>
                 ) : null}
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-sm sm:flex-row sm:flex-wrap sm:justify-end">
                 <Button
                   type="button"
                   variant="outline"

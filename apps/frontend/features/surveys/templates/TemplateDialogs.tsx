@@ -31,12 +31,12 @@ export function TemplateDialogs({ manager }: { manager: TemplateManager }) {
   return (
     <>
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
-          <DialogHeader className="border-b px-5 py-4">
+        <DialogContent className="flex min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
             <DialogTitle>新建模板</DialogTitle>
             <DialogDescription className="sr-only">新建问卷模板</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 px-5 py-4">
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
             <div className="space-y-2">
               <Label>标题</Label>
               <Input
@@ -73,7 +73,7 @@ export function TemplateDialogs({ manager }: { manager: TemplateManager }) {
               />
             </div>
           </div>
-          <DialogFooter className="border-t px-5 py-3">
+          <DialogFooter className="shrink-0 border-t bg-muted/25 px-5 py-3">
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
               取消
             </Button>
@@ -86,12 +86,12 @@ export function TemplateDialogs({ manager }: { manager: TemplateManager }) {
       </Dialog>
 
       <Dialog open={metaOpen} onOpenChange={setMetaOpen}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
-          <DialogHeader className="border-b px-5 py-4">
+        <DialogContent className="flex min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
             <DialogTitle>修改模板名称</DialogTitle>
             <DialogDescription className="sr-only">编辑模板标题与说明</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 px-5 py-4">
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
             <div className="space-y-2">
               <Label>模板名称</Label>
               <Input
@@ -116,7 +116,7 @@ export function TemplateDialogs({ manager }: { manager: TemplateManager }) {
             </div>
             <p className="text-xs text-muted-foreground">编码创建后不可修改；仅可改名称与说明。</p>
           </div>
-          <DialogFooter className="border-t px-5 py-3">
+          <DialogFooter className="shrink-0 border-t bg-muted/25 px-5 py-3">
             <Button
               type="button"
               variant="outline"
