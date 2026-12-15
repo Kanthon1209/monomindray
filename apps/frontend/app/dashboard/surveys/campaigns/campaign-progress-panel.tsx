@@ -11,6 +11,10 @@ import {
 import { createPortal } from "react-dom";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
+import { buildProgressExportReport, type ProgressExportReport } from "@/lib/survey-progress-export";
+import { ProgressReport } from "./progress-report";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   listCollectorProgress,
+  listCollectorProgressExport,
   type CollectorProgressCampaign,
   type CollectorProgressItem,
 } from "@/lib/business";
@@ -397,32 +402,101 @@ const CollectorCampaignDialog = memo(function CollectorCampaignDialog({
   );
 });
 
+type View = "cards" | "pdf";
+
 export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }) {
+  const { user } = useAuth();
+  const storageKey = `survey-progress:view:${user?.id}`;
+  const [preferred, setPreferred] = useState<View | null>(null);
+  const [view, setView] = useState<View>("cards");
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  useEffect(() => {
+    let saved: View = "cards";
+    try {
+      if (localStorage.getItem(storageKey) === "pdf") saved = "pdf";
+    } catch {
+      // Browsers may block local storage.
+    }
+    setPreferred(saved);
+    setView(saved);
+  }, [storageKey]);
+
+  function saveDefault() {
+    try {
+      localStorage.setItem(storageKey, view);
+      setPreferred(view);
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
+  }
+
+  return (
+    <div className={`p-4 ${PANEL_VARS}`}>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="显示风格" className="flex rounded-lg bg-muted p-1">
+          {(["cards", "pdf"] as const).map((mode) => (
+            <Button
+              key={mode}
+              size="sm"
+              variant={mode === view ? "outline" : "ghost"}
+              aria-pressed={mode === view}
+              onClick={() => {
+                setView(mode);
+                setSaveFailed(false);
+              }}
+            >
+              {mode === "cards" ? "卡片" : "PDF 报表"}
+            </Button>
+          ))}
+        </div>
+        {preferred === view ? (
+          <span role="status" className="text-xs text-muted-foreground">当前默认风格</span>
+        ) : (
+          <Button size="sm" variant="outline" onClick={saveDefault} disabled={!preferred}>
+            设为默认
+          </Button>
+        )}
+        {saveFailed && <span role="alert" className="text-sm text-destructive">浏览器无法保存默认风格</span>}
+      </div>
+      {preferred && <ProgressContent key={view} view={view} refreshNonce={refreshNonce} />}
+    </div>
+  );
+}
+
+function ProgressContent({ view, refreshNonce }: { view: View; refreshNonce: number }) {
+  const [report, setReport] = useState<ProgressExportReport | null>(null);
   const [items, setItems] = useState<CollectorProgressItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CollectorProgressItem | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await listCollectorProgress();
-    if (res.error) {
-      setError(res.error);
-      setItems([]);
-      setSelected(null);
-      setLoading(false);
-      return;
-    }
-    setError(null);
-    setItems(res.items);
-    setSelected((prev) =>
-      prev ? (res.items.find((it) => it.userId === prev.userId) ?? null) : null,
-    );
-    setLoading(false);
-  }, []);
-
   useEffect(() => {
+    let active = true;
+    async function load() {
+      const res = view === "pdf"
+        ? await listCollectorProgressExport()
+        : { ...(await listCollectorProgress()), details: null };
+      if (!active) return;
+      if (res.error) {
+        setError(res.error);
+        setItems([]);
+        setSelected(null);
+        setLoading(false);
+        return;
+      }
+      setError(null);
+      setReport(res.details ? buildProgressExportReport(res.items, res.details) : null);
+      setItems(res.items);
+      setSelected((prev) =>
+        prev ? (res.items.find((it) => it.userId === prev.userId) ?? null) : null,
+      );
+      setLoading(false);
+    }
     void load();
-  }, [load, refreshNonce]);
+    return () => { active = false; };
+  }, [view, refreshNonce]);
 
   const totals = useMemo(() => {
     return items.reduce(
@@ -455,10 +529,10 @@ export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }
   }, []);
 
   return (
-    <div className={`p-4 ${PANEL_VARS}`}>
+    <>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-      {!loading && items.length > 0 ? (
+      {!report && !loading && items.length > 0 ? (
         <div className="mb-4 space-y-2">
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
             <span>
@@ -486,8 +560,10 @@ export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }
 
       {loading ? (
         <p className="text-sm text-muted-foreground">加载中…</p>
-      ) : items.length === 0 ? (
+      ) : error ? null : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">暂无采集任务</p>
+      ) : report ? (
+        <ProgressReport report={report} items={items} onOpen={onOpen} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {items.map((it) => (
@@ -501,6 +577,6 @@ export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }
       )}
 
       <CollectorCampaignDialog item={selected} onOpenChange={onDialogOpenChange} />
-    </div>
+    </>
   );
 }

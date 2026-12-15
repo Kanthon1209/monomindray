@@ -9,7 +9,7 @@ const INK = "#18263b";
 const MUTED = "#55677e";
 const LINE = "#e3e9ef";
 const GREEN = "#08785e";
-const statuses: Record<string, string> = {
+export const progressStatusColors: Record<string, string> = {
   已通过: GREEN,
   待审: "#995700",
   待审核: "#995700",
@@ -17,6 +17,42 @@ const statuses: Record<string, string> = {
   已驳回: RED,
   未提交: MUTED,
 };
+
+export function progressMetrics(report: ProgressExportReport) {
+  const t = report.total;
+  return [
+    ["采集员", report.people.length, `发放数  ${t.campaigns}`],
+    ["分到任务", t.assigned, ""],
+    ["已提交", t.submitted, `未提交  ${t.inProgress}`],
+    ["已通过", t.approved, `待审  ${t.pending}    驳回  ${t.rejected}`],
+  ] as const;
+}
+
+export function progressHeaders(summary: boolean) {
+  return summary
+    ? [
+        "采集员",
+        "发放数",
+        "分到",
+        "已提交",
+        "待审",
+        "已通过",
+        "驳回",
+        "未提交",
+        "提交率",
+      ]
+    : [
+        "序号",
+        "采集员",
+        "发放标题",
+        "模板",
+        "医院 / 客户",
+        "提交进展",
+        "提交时间",
+        "审核状态",
+        "审核时间",
+      ];
+}
 
 type Draw = (y: number) => void;
 
@@ -137,12 +173,7 @@ export function* progressCanvases(
       paged ? "#ffffff" : "#47c9ae",
       paged ? "rgba(255,255,255,0.35)" : "#dee6ee",
     );
-    const metrics = [
-      ["采集员", report.people.length, `发放数  ${t.campaigns}`],
-      ["分到任务", t.assigned, ""],
-      ["已提交", t.submitted, `未提交  ${t.inProgress}`],
-      ["已通过", t.approved, `待审  ${t.pending}    驳回  ${t.rejected}`],
-    ] as const;
+    const metrics = progressMetrics(report);
     metrics.forEach(([label, value, sub], i) => {
       const x = 358 + i * 206;
       if (i) rect(x - 30, top + 22, 1, 82, paged ? "#f3c4c6" : "#d6dfe9");
@@ -153,29 +184,7 @@ export function* progressCanvases(
   });
 
   function table(summary: boolean) {
-    const labels = summary
-      ? [
-          "采集员",
-          "发放数",
-          "分到",
-          "已提交",
-          "待审",
-          "已通过",
-          "驳回",
-          "未提交",
-          "提交率",
-        ]
-      : [
-          "序号",
-          "采集员",
-          "发放标题",
-          "模板",
-          "医院 / 客户",
-          "提交进展",
-          "提交时间",
-          "审核状态",
-          "审核时间",
-        ];
+    const labels = progressHeaders(summary);
     const widths = summary
       ? [210, 100, 100, 100, 90, 100, 90, 100, 230]
       : [54, 104, 200, 142, 206, 96, 111, 96, 111];
@@ -273,7 +282,7 @@ export function* progressCanvases(
               rate(ratio, x + 18, mid, 112, barColor);
               text(values[i], x + w - 14, mid, 15, barColor, true, "right", 76);
             } else if (!summary && (i === 5 || i === 7) && values[i] !== "—") {
-              const color = statuses[values[i]] || MUTED;
+              const color = progressStatusColors[values[i]] || MUTED;
               rect(center - 36, mid - 13, 72, 26, color + "14", 13);
               text(values[i], center, mid, 14, color, true, "center", 66);
             } else {
