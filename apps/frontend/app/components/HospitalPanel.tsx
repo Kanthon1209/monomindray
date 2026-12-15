@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { Search, ClipboardList, Columns2, ChevronRight, ChevronDown, PanelRightClose } from "lucide-react";
@@ -32,8 +33,6 @@ import { cn, filterChipSelectedClass } from "@/lib/utils";
 interface HospitalPanelProps {
   hospitals: Hospital[];
   selectedProvince?: string;
-  modelFilter?: string;
-  levelFilter?: string;
   packages?: AssayPackage[];
   packageCounts?: Record<string, number>;
   selectedPackageCode?: string;
@@ -56,8 +55,6 @@ interface HospitalPanelProps {
 export function HospitalPanel({
   hospitals,
   selectedProvince,
-  modelFilter = "all",
-  levelFilter = "all",
   packages = [],
   packageCounts = {},
   selectedPackageCode = "",
@@ -72,6 +69,7 @@ export function HospitalPanel({
   selectedStageLabel = null,
   onClearStageFilter,
 }: HospitalPanelProps) {
+  const isMobile = useIsMobile();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -80,7 +78,6 @@ export function HospitalPanel({
   const [packageFilterOpen, setPackageFilterOpen] = useState(false);
   /** 设备公司筛选区默认收起 */
   const [deviceBrandFilterOpen, setDeviceBrandFilterOpen] = useState(false);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const columns = useMemo(
     () =>
@@ -112,19 +109,10 @@ export function HospitalPanel({
 
   const filtered = useMemo(() => {
     const lower = searchQuery.trim().toLowerCase();
-    const brandFilterActive = selectedDeviceBrands.length > 0;
-    const brandSet = brandFilterActive ? new Set(selectedDeviceBrands) : null;
+    if (!lower) return hospitals;
     return hospitals.filter((h) => {
       const customerName = resolveArchiveField(h, "customerName");
       const model = resolveArchiveField(h, "model");
-      const level = resolveArchiveField(h, "customerLevel");
-      if (modelFilter !== "all" && model !== modelFilter) return false;
-      if (levelFilter !== "all" && level !== levelFilter) return false;
-      if (brandSet) {
-        const hospitalBrands = h.deviceBrands || [];
-        if (!hospitalBrands.some((b) => brandSet.has(b))) return false;
-      }
-      if (!lower) return true;
       return (
         customerName.toLowerCase().includes(lower) ||
         h.name.toLowerCase().includes(lower) ||
@@ -133,17 +121,18 @@ export function HospitalPanel({
         resolveArchiveField(h, "branchOffice").toLowerCase().includes(lower)
       );
     });
-  }, [hospitals, searchQuery, modelFilter, levelFilter, selectedDeviceBrands]);
+  }, [hospitals, searchQuery]);
 
   useEffect(() => {
-    if (selectedId && !filtered.some((h) => h.id === selectedId)) {
+    if (selectedId && !openHospitalId && !filtered.some((h) => h.id === selectedId)) {
       setSelectedId(null);
       setDetailOpen(false);
     }
-  }, [filtered, selectedId]);
+  }, [filtered, selectedId, openHospitalId]);
 
   useEffect(() => {
     if (!openHospitalId) return;
+    setSearchQuery("");
     setSelectedId(openHospitalId);
     setDetailOpen(true);
     onOpenHospitalConsumed?.();
@@ -218,20 +207,15 @@ export function HospitalPanel({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background md:border-l">
-      <div className="shrink-0 space-y-3 px-3 py-3 md:px-4 md:py-4">
+    <div className="flex h-full min-h-0 flex-col bg-card">
+      <div className="max-h-[62%] shrink-0 space-y-2.5 overflow-y-auto px-3 py-3 xl:px-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold tracking-tight">医院列表</h2>
+            <h2 className="text-sm font-semibold tracking-tight">医院列表</h2>
             <Badge variant="secondary">{summary.total}</Badge>
-            {selectedProvince ? (
-              <Badge variant="outline">{selectedProvince}</Badge>
-            ) : null}
+            {selectedProvince ? <Badge variant="outline">{selectedProvince}</Badge> : null}
             {selectedStageLabel ? (
-              <Badge
-                variant="outline"
-                className="gap-1 border-[#c4161c]/40 font-normal text-[#c4161c]"
-              >
+              <Badge variant="outline" className="gap-1 border-[#c4161c]/40 font-normal text-[#c4161c]">
                 阶段：{selectedStageLabel}
                 {onClearStageFilter ? (
                   <button
@@ -247,7 +231,7 @@ export function HospitalPanel({
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="default" className="shrink-0" asChild>
+            <Button size="sm" variant="default" className="shrink-0" aria-label="去采集" asChild>
               <Link href="/dashboard/surveys/campaigns">
                 <ClipboardList className="h-4 w-4" />
                 <span className="hidden sm:inline">去采集</span>
@@ -268,15 +252,6 @@ export function HospitalPanel({
               </Button>
             ) : null}
           </div>
-        </div>
-
-        <div className="hidden flex-wrap gap-2 md:flex">
-          <Badge variant="outline" className="font-normal">
-            有机型{" "}
-            <span className="ml-1 font-medium text-foreground">
-              {summary.withModel}
-            </span>
-          </Badge>
         </div>
 
         {packages.length > 0 && onPackageChange ? (
@@ -330,9 +305,7 @@ export function HospitalPanel({
                     className={cn(
                       "inline-flex shrink-0 items-center rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
                       "border-transparent bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-                      !selectedPackageCode
-                        ? filterChipSelectedClass
-                        : "opacity-90 hover:opacity-100",
+                      !selectedPackageCode ? filterChipSelectedClass : "opacity-90 hover:opacity-100",
                     )}
                   >
                     全部
@@ -342,10 +315,7 @@ export function HospitalPanel({
                   </button>
                 </div>
                 {packagesByLine.map((line) => (
-                  <div
-                    key={line.lineCode || line.lineName}
-                    className="flex min-w-0 items-center gap-2"
-                  >
+                  <div key={line.lineCode || line.lineName} className="flex min-w-0 items-center gap-2">
                     <span
                       className="w-14 shrink-0 truncate text-[11px] font-medium text-muted-foreground"
                       title={line.lineName}
@@ -372,22 +342,16 @@ export function HospitalPanel({
                             key={pkg.code}
                             type="button"
                             title={`${pkg.lineName} · ${pkg.name}（${count} 家）`}
-                            onClick={() =>
-                              onPackageChange(active ? "" : pkg.code)
-                            }
+                            onClick={() => onPackageChange(active ? "" : pkg.code)}
                             className={cn(
                               "inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
                               packageChipClass(pkg),
-                              active
-                                ? filterChipSelectedClass
-                                : "opacity-90 hover:opacity-100",
+                              active ? filterChipSelectedClass : "opacity-90 hover:opacity-100",
                               count === 0 ? "opacity-50" : "",
                             )}
                           >
                             <span className="whitespace-nowrap">{pkg.name}</span>
-                            <span className="shrink-0 tabular-nums opacity-80">
-                              {count}
-                            </span>
+                            <span className="shrink-0 tabular-nums opacity-80">{count}</span>
                           </button>
                         );
                       })}
@@ -408,12 +372,7 @@ export function HospitalPanel({
                     <span className="text-xs text-muted-foreground">暂无细项</span>
                   ) : (
                     selectedPackage.items.map((it) => (
-                      <Badge
-                        key={it.code}
-                        variant="outline"
-                        className="h-6 font-normal"
-                        title={it.code}
-                      >
+                      <Badge key={it.code} variant="outline" className="h-6 font-normal" title={it.code}>
                         {it.name}
                       </Badge>
                     ))
@@ -512,9 +471,7 @@ export function HospitalPanel({
                           title={`${brand}（${count} 家）`}
                           onClick={() => {
                             if (active) {
-                              onDeviceBrandsChange(
-                                selectedDeviceBrands.filter((b) => b !== brand),
-                              );
+                              onDeviceBrandsChange(selectedDeviceBrands.filter((b) => b !== brand));
                             } else {
                               onDeviceBrandsChange([...selectedDeviceBrands, brand]);
                             }
@@ -522,18 +479,12 @@ export function HospitalPanel({
                           className={cn(
                             "inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
                             "border-transparent bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-                            active
-                              ? filterChipSelectedClass
-                              : "opacity-90 hover:opacity-100",
+                            active ? filterChipSelectedClass : "opacity-90 hover:opacity-100",
                             count === 0 ? "opacity-50" : "",
                           )}
                         >
-                          <span className="max-w-[10rem] truncate whitespace-nowrap">
-                            {brand}
-                          </span>
-                          <span className="shrink-0 tabular-nums opacity-80">
-                            {count}
-                          </span>
+                          <span className="max-w-[10rem] truncate whitespace-nowrap">{brand}</span>
+                          <span className="shrink-0 tabular-nums opacity-80">{count}</span>
                         </button>
                       );
                     })}
@@ -548,6 +499,7 @@ export function HospitalPanel({
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="搜索医院列表"
               placeholder="搜索医院、城市、机型…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -568,159 +520,159 @@ export function HospitalPanel({
 
       <Separator />
 
-      {/* 手机：卡片列表 */}
-      <div className="min-h-0 flex-1 overflow-auto md:hidden">
-        {filtered.length === 0 ? (
-          <div className="flex h-40 items-center justify-center px-4 text-sm text-muted-foreground">
-            暂无匹配医院
-          </div>
-        ) : (
-          <ul className="divide-y">
-            {filtered.map((hospital) => {
-              const name = cellValue(hospital, "customerName");
-              const level = cellValue(hospital, "customerLevel");
-              const region = cellValue(hospital, "region");
-              const branch = cellValue(hospital, "branchOffice");
-              const active = selectedId === hospital.id && detailOpen;
-              return (
-                <li key={hospital.id}>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex w-full items-start gap-3 px-3 py-3.5 text-left transition-colors active:bg-accent",
-                      active && "bg-muted",
-                    )}
-                    onClick={() => openDetail(hospital.id)}
-                  >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-[15px] font-medium leading-snug">
-                          {name}
-                        </span>
-                        {level ? (
-                          <Badge
-                            variant="outline"
-                            className="shrink-0 font-normal"
-                          >
-                            {level}
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        {region !== "—" ? <span>{region}</span> : null}
-                        {branch !== "—" ? <span>{branch}</span> : null}
-                      </div>
-                      {(hospital.assayNames || []).length ? (
-                        <div className="pt-0.5">{renderAssayCategories(hospital)}</div>
-                      ) : null}
-                    </div>
-                    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      {/* 桌面：表格 */}
-      <div className="relative hidden min-h-0 flex-1 md:block">
-        <div className="absolute inset-0 overflow-auto">
-          <table
-            className={cn(
-              "w-full caption-bottom text-sm",
-              expandedCols && "min-w-[920px]",
-            )}
-          >
-            <TableHeader className="sticky top-0 z-10 bg-background shadow-[0_1px_0_0_var(--border)]">
-              <TableRow className="hover:bg-transparent">
-                {columns.map((key) => (
-                  <TableHead
-                    key={key}
-                    className="h-10 whitespace-nowrap px-3 text-xs"
-                  >
-                    {archiveFieldLabel(key)}
-                  </TableHead>
-                ))}
-                <TableHead className="h-10 w-8 px-2" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.length === 0 ? (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell
-                    colSpan={columns.length + 1}
-                    className="h-36 text-center text-sm text-muted-foreground"
-                  >
-                    暂无匹配医院
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filtered.map((hospital) => {
-                  const active = selectedId === hospital.id && detailOpen;
-                  const hovered = hoveredId === hospital.id;
-                  return (
-                    <TableRow
-                      key={hospital.id}
-                      data-state={active ? "selected" : undefined}
+      {isMobile ? (
+        <div className="min-h-0 flex-1 overflow-auto md:hidden">
+          {filtered.length === 0 ? (
+            <div className="flex h-40 items-center justify-center px-4 text-sm text-muted-foreground">
+              暂无匹配医院
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {filtered.map((hospital) => {
+                const name = cellValue(hospital, "customerName");
+                const level = cellValue(hospital, "customerLevel");
+                const region = cellValue(hospital, "region");
+                const branch = cellValue(hospital, "branchOffice");
+                const active = selectedId === hospital.id && detailOpen;
+                return (
+                  <li key={hospital.id}>
+                    <button
+                      type="button"
                       className={cn(
-                        "group cursor-pointer border-b",
-                        "hover:bg-accent/60",
+                        "flex w-full items-start gap-3 px-3 py-3.5 text-left transition-colors active:bg-accent",
                         active && "bg-muted",
                       )}
                       onClick={() => openDetail(hospital.id)}
-                      onMouseEnter={() => setHoveredId(hospital.id)}
-                      onMouseLeave={() => setHoveredId(null)}
                     >
-                      {columns.map((key) => (
-                        <TableCell
-                          key={key}
-                          className={cn(
-                            "max-w-[160px] px-3 py-3 text-sm",
-                            key !== "assays" && "truncate",
-                            key === "customerName" && "font-medium",
-                            key === "assays" && "max-w-[280px]",
-                            key === "customerCode" && "font-mono text-xs text-muted-foreground",
-                          )}
-                          title={key === "assays" ? cellValue(hospital, key) : cellValue(hospital, key)}
-                        >
-                          {key === "assays"
-                            ? renderAssayCategories(hospital)
-                            : cellValue(hospital, key)}
-                        </TableCell>
-                      ))}
-                      <TableCell className="w-8 px-2 py-3">
-                        <ChevronRight
-                          className={cn(
-                            "h-4 w-4 text-muted-foreground transition-opacity",
-                            hovered || active
-                              ? "opacity-100"
-                              : "opacity-0 group-hover:opacity-100",
-                          )}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </table>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-[15px] font-medium leading-snug">{name}</span>
+                          {level ? (
+                            <Badge variant="outline" className="shrink-0 font-normal">
+                              {level}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span>
+                            {hospital.city} ·{" "}
+                            {resolveArchiveField(hospital, "customerStage") || "阶段未填"}
+                          </span>
+                          {region !== "—" ? <span>{region}</span> : null}
+                          {branch !== "—" ? <span>{branch}</span> : null}
+                        </div>
+                        {(hospital.assayNames || []).length ? (
+                          <div className="pt-0.5">{renderAssayCategories(hospital)}</div>
+                        ) : null}
+                      </div>
+                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="relative hidden min-h-0 flex-1 md:block">
+          <div className="absolute inset-0 overflow-auto">
+            <table className={cn("w-full caption-bottom text-sm", expandedCols && "min-w-[920px]")}>
+              <TableHeader className="sticky top-0 z-10 bg-muted shadow-[0_1px_0_0_var(--border)]">
+                <TableRow className="hover:bg-transparent">
+                  {columns.map((key) => (
+                    <TableHead key={key} className="h-10 whitespace-nowrap px-3 text-xs">
+                      {archiveFieldLabel(key)}
+                    </TableHead>
+                  ))}
+                  <TableHead className="h-10 w-8 px-2" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell
+                      colSpan={columns.length + 1}
+                      className="h-36 text-center text-sm text-muted-foreground"
+                    >
+                      暂无匹配医院
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filtered.map((hospital) => {
+                    const active = selectedId === hospital.id && detailOpen;
 
+                    return (
+                      <TableRow
+                        key={hospital.id}
+                        data-state={active ? "selected" : undefined}
+                        className={cn(
+                          "group cursor-pointer border-b",
+                          "hover:bg-accent/60",
+                          active && "bg-muted",
+                        )}
+                        onClick={() => openDetail(hospital.id)}
+                        tabIndex={0}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") openDetail(hospital.id);
+                        }}
+                      >
+                        {columns.map((key) => (
+                          <TableCell
+                            key={key}
+                            className={cn(
+                              "max-w-[160px] px-3 py-2 text-sm",
+                              key !== "assays" && "truncate",
+                              key === "customerName" && "font-medium",
+                              key === "assays" && "max-w-[110px] xl:max-w-[145px]",
+                              key === "customerCode" && "font-mono text-xs text-muted-foreground",
+                            )}
+                            title={cellValue(hospital, key)}
+                          >
+                            {key === "assays" ? (
+                              renderAssayCategories(hospital)
+                            ) : key === "customerName" ? (
+                              <>
+                                <div className="truncate">{cellValue(hospital, key)}</div>
+                                <div className="truncate text-[11px] font-normal text-muted-foreground">
+                                  {[
+                                    hospital.city,
+                                    resolveArchiveField(hospital, "customerStage") || "阶段未填",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </div>
+                              </>
+                            ) : (
+                              cellValue(hospital, key)
+                            )}
+                          </TableCell>
+                        ))}
+                        <TableCell className="w-8 px-2 py-3">
+                          <ChevronRight
+                            className={cn(
+                              "h-4 w-4 text-muted-foreground transition-opacity",
+                              active ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                            )}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </table>
+          </div>
+        </div>
+      )}
       <Separator className="hidden md:block" />
 
       <div className="hidden shrink-0 items-center px-4 py-3 md:flex">
         <span className="text-xs text-muted-foreground">
-          共 {filtered.length} 家
+          列表共 {summary.total} 家 · 已记录机型 {summary.withModel} 家
         </span>
       </div>
 
-      <HospitalDetailSheet
-        hospitalId={selectedId}
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-      />
+      <HospitalDetailSheet hospitalId={selectedId} open={detailOpen} onOpenChange={setDetailOpen} />
     </div>
   );
 }

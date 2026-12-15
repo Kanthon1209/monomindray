@@ -1,15 +1,17 @@
 "use client";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RotateCcw, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { FilterOptions } from "@/lib/types";
 
 interface FilterBarProps {
+  city?: string;
+  cities: string[];
+  onCityChange: (city?: string) => void;
+  onReset: () => void;
+  onRefresh: () => void;
+  loading: boolean;
   filters: FilterOptions;
   onFilterChange: (key: keyof FilterOptions, value: string) => void;
   modelOptions: string[];
@@ -25,13 +27,37 @@ const regionOptions = [
 
 export function FilterBar({
   filters,
+  city,
+  cities,
+  onCityChange,
+  onReset,
+  onRefresh,
+  loading,
   onFilterChange,
   modelOptions,
   levelOptions,
 }: FilterBarProps) {
   return (
-    <div className="shrink-0 border-b bg-background px-3 py-3 md:px-6 md:py-3">
-      <div className="grid grid-cols-3 gap-2 md:flex md:flex-wrap md:items-end md:gap-4">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+      <div className="flex w-full items-center justify-between gap-3 lg:w-auto">
+        <h1 className="text-lg font-semibold tracking-tight">安徽客户看板</h1>
+        <div className="flex items-center gap-1 lg:hidden">
+          <Button size="sm" variant="ghost" onClick={onReset}>
+            <RotateCcw />
+            重置
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="outline"
+            aria-label="刷新数据"
+            onClick={onRefresh}
+            disabled={loading}
+          >
+            <RefreshCw className={loading ? "animate-spin" : ""} />
+          </Button>
+        </div>
+      </div>
+      <div className="grid min-w-0 w-full grid-cols-4 gap-1.5 lg:flex lg:w-auto lg:items-center">
         <FilterSelect
           label="大区"
           value={filters.region}
@@ -39,11 +65,20 @@ export function FilterBar({
           options={regionOptions}
         />
         <FilterSelect
+          label="城市"
+          value={city || "all"}
+          onChange={(v) => onCityChange(v === "all" ? undefined : v)}
+          options={[
+            { label: "全部城市", value: "all" },
+            ...cities.map((name) => ({ label: name, value: name })),
+          ]}
+        />
+        <FilterSelect
           label="客户等级"
           value={filters.customerLevel}
           onChange={(v) => onFilterChange("customerLevel", v)}
           options={[
-            { label: "全部", value: "all" },
+            { label: "全部等级", value: "all" },
             ...levelOptions.map((x) => ({ label: x, value: x })),
           ]}
         />
@@ -52,10 +87,25 @@ export function FilterBar({
           value={filters.model}
           onChange={(v) => onFilterChange("model", v)}
           options={[
-            { label: "全部", value: "all" },
+            { label: "全部机型", value: "all" },
             ...modelOptions.map((x) => ({ label: x, value: x })),
           ]}
         />
+        <Button className="hidden lg:inline-flex" size="sm" variant="ghost" onClick={onReset}>
+          <RotateCcw />
+          重置
+        </Button>
+        <Button
+          className="hidden lg:inline-flex"
+          size="icon-sm"
+          variant="outline"
+          aria-label="刷新数据"
+          title="刷新数据"
+          onClick={onRefresh}
+          disabled={loading}
+        >
+          <RefreshCw className={loading ? "animate-spin" : ""} />
+        </Button>
       </div>
     </div>
   );
@@ -73,10 +123,13 @@ function FilterSelect({
   options: { label: string; value: string }[];
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 md:w-36">
-      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+    <div className="min-w-0 lg:w-26 xl:w-30">
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="h-9 w-full">
+        <SelectTrigger
+          aria-label={label}
+          title={label}
+          className="w-full gap-1 bg-background px-2 text-xs shadow-xs sm:text-sm"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

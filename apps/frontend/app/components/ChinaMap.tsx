@@ -5,6 +5,7 @@ import * as echarts from "echarts/core";
 import type { EChartsType } from "echarts/core";
 import { BarChart, MapChart } from "echarts/charts";
 import {
+  LegendComponent,
   GridComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -12,7 +13,7 @@ import {
   TitleComponent,
 } from "echarts/components";
 import { UniversalTransition } from "echarts/features";
-import { ChartBar, Map as MapIcon } from "lucide-react";
+import { FileDown, X, ChartBar, Map as MapIcon } from "lucide-react";
 import { useShowUnsetStageCustomers } from "@/lib/display-prefs";
 import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import {
@@ -48,6 +49,7 @@ import {
 echarts.use([
   MapChart,
   BarChart,
+  LegendComponent,
   GridComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -62,7 +64,10 @@ export type { AnalysisReportInput };
 
 interface AnhuiMapProps {
   data: ProvinceData[];
-  onCityClick?: (cityName: string) => void;
+  onCityClick?: (cityName?: string, stage?: string | null) => void;
+  cityRevision?: number;
+  packageName?: string;
+  onClearPackage?: () => void;
   selectedCity?: string;
   /** VisualMap / area palette; defaults to red. When a 套餐 is selected, pass its theme. */
   themeColors?: string[];
@@ -167,13 +172,13 @@ function normalizeCityName(name: string): string {
 }
 
 const DEFAULT_THEME = [
-  "#fff1f0",
-  "#ffccc7",
-  "#ffa39e",
-  "#ff7875",
-  "#f5222d",
-  "#cf1322",
-  "#a8071a",
+  "#fceeed",
+  "#fbd5cc",
+  "#f8b4a8",
+  "#f58a7a",
+  "#e95751",
+  "#cb2834",
+  "#971d33",
 ];
 
 type LabelParams = { name: string; value?: number | string | null };
@@ -291,6 +296,9 @@ async function exportChartAsSvg(chart: EChartsType): Promise<void> {
 export function AnhuiMap({
   data,
   onCityClick,
+  cityRevision,
+  packageName,
+  onClearPackage,
   selectedCity,
   themeColors,
   accentColor,
@@ -300,8 +308,7 @@ export function AnhuiMap({
   selectedStageKey = null,
   onSelectedStageChange,
 }: AnhuiMapProps) {
-  const palette =
-    themeColors && themeColors.length >= 2 ? themeColors : DEFAULT_THEME;
+  const palette = themeColors && themeColors.length >= 2 ? themeColors : DEFAULT_THEME;
   const selectedFill = accentColor || palette[palette.length - 1];
   const emphasisFill = palette[Math.min(3, palette.length - 1)];
   const chartRef = useRef<HTMLDivElement>(null);
@@ -324,17 +331,20 @@ export function AnhuiMap({
   openCityCardsRef.current = openCityCards;
   const [frontCity, setFrontCity] = useState<string | null>(null);
   const [cardLayout, setCardLayout] = useState<"beside" | "ring">("beside");
+  useEffect(() => {
+    setOpenCityCards([]);
+    setFrontCity(null);
+    setCardLayout("beside");
+  }, [cityRevision]);
   const [chartShape, setChartShape] = useState<"map" | "bar">("map");
   const [colorsReady, setColorsReady] = useState(false);
-  const [barStageKey, setBarStageKey] = useState<string | null>(null);
+  const barStageKey = chartShape === "bar" ? selectedStageKey : null;
   const chartShapeRef = useRef(chartShape);
   chartShapeRef.current = chartShape;
-  const barCardCity = chartShape === "bar" ? openCityCards[0] ?? "" : "";
+  const barCardCity = chartShape === "bar" ? (openCityCards[0] ?? "") : "";
   const includeUnset = useShowUnsetStageCustomers();
   const barStageKeyRef = useRef(barStageKey);
   barStageKeyRef.current = barStageKey;
-  const onSelectedStageChangeRef = useRef(onSelectedStageChange);
-  onSelectedStageChangeRef.current = onSelectedStageChange;
 
   const showFeedback = useCallback((message: string) => {
     setFeedback(message);
@@ -376,14 +386,10 @@ export function AnhuiMap({
       if (!showing) {
         setOpenCityCards([city]);
         setFrontCity(city);
-        setBarStageKey(stageKey);
-        onSelectedStageChangeRef.current?.(stageKey);
-      } else if (stageKey) {
-        const next = barStageKeyRef.current === stageKey ? null : stageKey;
-        setBarStageKey(next);
-        onSelectedStageChangeRef.current?.(next);
       }
-      onCityClickRef.current?.(city);
+      const sameCity = selectedCityRef.current === city;
+      const next = sameCity && barStageKeyRef.current === stageKey ? null : stageKey;
+      onCityClickRef.current?.(city, next);
     };
     const clickHandler = (params: {
       name?: string;
@@ -394,14 +400,10 @@ export function AnhuiMap({
       if (chartShapeRef.current === "bar") return;
       const name = normalizeCityName(params.name || "");
       if (!name) return;
-      const alreadyOpen = openCityCardsRef.current.some(
-        (city) => normalizeCityName(city) === name,
-      );
+      const alreadyOpen = openCityCardsRef.current.some((city) => normalizeCityName(city) === name);
       if (!alreadyOpen) {
         setOpenCityCards((prev) =>
-          prev.some((city) => normalizeCityName(city) === name)
-            ? prev
-            : [...prev, name],
+          prev.some((city) => normalizeCityName(city) === name) ? prev : [...prev, name],
         );
         setFrontCity(name);
       }
@@ -409,7 +411,7 @@ export function AnhuiMap({
       // Reopening a closed card for the city that is already selected should
       // not clear that selection.
       if (selected && selected === name && !alreadyOpen) return;
-      onCityClickRef.current?.(name);
+      onCityClickRef.current?.(selected === name ? undefined : name);
     };
     chart.on("click", clickHandler);
     const zrClick = (event: { offsetX: number; offsetY: number }) => {
@@ -444,8 +446,7 @@ export function AnhuiMap({
         for (const series of option.series ?? []) {
           if (!series.id || series.id === "city-customers") continue;
           const datum = series.data?.[yIndex] as { value?: number } | number | undefined;
-          const value =
-            typeof datum === "number" ? datum : Number(datum?.value ?? 0);
+          const value = typeof datum === "number" ? datum : Number(datum?.value ?? 0);
           const width = Number.isFinite(value) ? value : 0;
           if (width > 0 && rawX >= cursor && rawX < cursor + width) {
             stageKey = stageKeyFromSeriesName(series.name);
@@ -566,6 +567,8 @@ export function AnhuiMap({
       }));
       const tooltip = {
         trigger: "item" as const,
+        confine: true,
+        extraCssText: "z-index: 5;",
         formatter: (params: { name: string; value?: number }) => {
           const val = params.value ?? 0;
           return `${params.name}<br/>档案客户：${Number.isFinite(val) ? val : 0}`;
@@ -608,10 +611,7 @@ export function AnhuiMap({
           return rows.find((row) => row.name === name)?.value ?? 0;
         };
         const cityNames = [...rows]
-          .sort(
-            (a, b) =>
-              barTotal(b.name) - barTotal(a.name) || a.name.localeCompare(b.name, "zh"),
-          )
+          .sort((a, b) => barTotal(b.name) - barTotal(a.name) || a.name.localeCompare(b.name, "zh"))
           .map((row) => row.name);
         const graySeries = {
           id: "city-customers",
@@ -722,26 +722,21 @@ export function AnhuiMap({
           {
             animationDurationUpdate: 1000,
             tooltip: {
+              show: !barCardCity,
               trigger: "axis",
               axisPointer: { type: "shadow", z: 0 },
-              formatter: (
-                params: Array<{ seriesName: string; value: number; axisValue: string }>,
-              ) => {
+              formatter: (params: Array<{ seriesName: string; value: number; axisValue: string }>) => {
                 const list = Array.isArray(params) ? params : [];
                 const title = list[0]?.axisValue ?? "";
                 const total = barTotal(title);
                 const filled = list
                   .filter(
                     (item) =>
-                      item.seriesName !== "客户总数" &&
-                      item.seriesName !== "未填写" &&
-                      item.value > 0,
+                      item.seriesName !== "客户总数" && item.seriesName !== "未填写" && item.value > 0,
                   )
                   .map((item) => `${item.seriesName}　${item.value}`);
                 const filledSum = list
-                  .filter(
-                    (item) => item.seriesName !== "客户总数" && item.seriesName !== "未填写",
-                  )
+                  .filter((item) => item.seriesName !== "客户总数" && item.seriesName !== "未填写")
                   .reduce((sum, item) => sum + (Number(item.value) || 0), 0);
                 const lines = [`${title}　${total} 家`, ...filled];
                 if (includeUnset) lines.push(`未填写　${Math.max(0, total - filledSum)}`);
@@ -749,18 +744,17 @@ export function AnhuiMap({
               },
             },
             legend: {
-              top: 8,
-              right: 12,
+              top: 9,
+              left: "center",
+              icon: "circle",
+              itemGap: 8,
               selectedMode: false,
               itemWidth: 10,
               itemHeight: 10,
               textStyle: { fontSize: 12, color: "#0f172a" },
-              data: [
-                ...filledMeta.map((meta) => meta.label),
-                ...(includeUnset ? ["未填写"] : []),
-              ],
+              data: [...filledMeta.map((meta) => meta.label), ...(includeUnset ? ["未填写"] : [])],
             },
-            grid: { left: 78, right: 56, top: 48, bottom: 48 },
+            grid: { left: 70, right: 46, top: 54, bottom: 38 },
             xAxis: {
               id: "customers-x",
               type: "value",
@@ -799,7 +793,13 @@ export function AnhuiMap({
               map: "anhui",
               roam: false,
               layoutCenter: ["50%", "52%"],
-              layoutSize: "92%",
+              layoutSize: "94%",
+              itemStyle: {
+                borderColor: "#fff",
+                borderWidth: 1.4,
+                shadowBlur: 6,
+                shadowColor: "rgba(70, 33, 41, .12)",
+              },
               universalTransition: true,
               label: {
                 show: true,
@@ -844,23 +844,25 @@ export function AnhuiMap({
       return JSON.parse(text);
     };
 
+    let disposed = false;
     loadMap(ANHUI_MAP_LOCAL)
       .catch(() => {
         console.warn("本地安徽地图加载失败，尝试远程数据源...");
         return loadMap(ANHUI_MAP_REMOTE);
       })
       .then((geoJson) => {
-        echarts.registerMap(
-          "anhui",
-          geoJson as Parameters<typeof echarts.registerMap>[1],
-        );
+        if (disposed) return;
+        echarts.registerMap("anhui", geoJson as Parameters<typeof echarts.registerMap>[1]);
         mapCityNames = collectCityNames(geoJson);
         mapRegistered = true;
         renderOption();
       })
       .catch((err) => {
-        console.error("加载安徽地图失败:", err);
+        if (!disposed) console.error("加载安徽地图失败:", err);
       });
+    return () => {
+      disposed = true;
+    };
   }, [
     data,
     selectedCity,
@@ -1072,157 +1074,188 @@ export function AnhuiMap({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    handleCopyClipboard,
-    handleDownloadJpg,
-    handleDownloadPdf,
-    handleDownloadPng,
-    handleDownloadSvg,
-  ]);
+  }, [handleCopyClipboard, handleDownloadJpg, handleDownloadPdf, handleDownloadPng, handleDownloadSvg]);
 
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <div
-          ref={panelRef}
-          className="relative h-full w-full outline-none"
-          tabIndex={0}
-          onPointerEnter={() => {
-            activeRef.current = true;
-          }}
-          onPointerLeave={() => {
-            activeRef.current = false;
-          }}
-          onFocus={() => {
-            activeRef.current = true;
-          }}
-          onBlur={(event) => {
-            if (!panelRef.current?.contains(event.relatedTarget as Node | null)) {
-              activeRef.current = false;
-            }
-          }}
-        >
-          <div ref={chartRef} className="h-full w-full" />
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5">
+        <h2 className="text-sm font-semibold">城市分布</h2>
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg bg-muted p-0.5">
+            {(["map", "bar"] as const).map((shape) => (
+              <button
+                key={shape}
+                type="button"
+                aria-pressed={chartShape === shape}
+                className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm"
+                onClick={() => {
+                  if (shape === chartShape) return;
+                  setChartShape(shape);
+                  setOpenCityCards([]);
+                  setFrontCity(null);
+                  onSelectedStageChange?.(null);
+                }}
+              >
+                {shape === "map" ? (
+                  <>
+                    <MapIcon size={14} />
+                    地图
+                  </>
+                ) : (
+                  <>
+                    <ChartBar size={14} />
+                    阶段对比
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
-            aria-label={chartShape === "map" ? "柱状图" : "地图"}
-            title={chartShape === "map" ? "柱状图" : "地图"}
-            className="pointer-events-auto absolute bottom-3 left-3 z-30 flex size-8 items-center justify-center rounded-md border bg-background/95 text-foreground shadow-sm transition-colors hover:bg-muted"
-            onClick={(event) => {
-              event.stopPropagation();
-              const next = chartShape === "map" ? "bar" : "map";
-              setChartShape(next);
-              setOpenCityCards([]);
-              setFrontCity(null);
-              setBarStageKey(null);
-              onSelectedStageChange?.(null);
-            }}
+            className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-muted"
+            onClick={handleExportAnalysisReport}
+            title="导出分析报告 PDF"
           >
-            {chartShape === "map" ? (
-              <ChartBar className="size-4" aria-hidden />
-            ) : (
-              <MapIcon className="size-4" aria-hidden />
-            )}
+            <FileDown size={15} />
+            导出报告
           </button>
-          {(chartShape === "bar" ? openCityCards.slice(0, 1) : openCityCards).map(
-            (cityName, index) => (
-            <SingleCityStageCardOverlay
-              key={cityName}
-              cityName={cityName}
-              hospitals={stageCardHospitals ?? []}
-              cityPixels={chartShape === "bar" ? [] : cityPixels}
-              placement={cardLayout}
-              ringCities={openCityCards}
-              layer={
-                frontCity && normalizeCityName(frontCity) === normalizeCityName(cityName)
-                  ? openCityCards.length
-                  : index
-              }
-              onActivate={() => setFrontCity(cityName)}
-              onClose={() => {
-                const target = normalizeCityName(cityName);
-                setOpenCityCards((prev) =>
-                  prev.filter((city) => normalizeCityName(city) !== target),
-                );
-                setBarStageKey(null);
+        </div>
+      </div>
+      <div className="relative min-h-0 flex-1 bg-linear-to-b from-white to-slate-50">
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <div
+              ref={panelRef}
+              className="relative isolate h-full w-full outline-none"
+              tabIndex={0}
+              onPointerEnter={() => {
+                activeRef.current = true;
+              }}
+              onPointerLeave={() => {
+                activeRef.current = false;
+              }}
+              onFocus={() => {
+                activeRef.current = true;
+              }}
+              onBlur={(event) => {
+                if (!panelRef.current?.contains(event.relatedTarget as Node | null)) {
+                  activeRef.current = false;
+                }
+              }}
+            >
+              <div ref={chartRef} className="h-full w-full" />
+              {packageName && chartShape === "map" && (
+                <button
+                  type="button"
+                  onClick={onClearPackage}
+                  title="清除套餐筛选"
+                  className="absolute top-3 left-3 flex max-w-[45%] items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs shadow-xs"
+                >
+                  <span className="truncate">{packageName}</span>
+                  <X size={12} />
+                </button>
+              )}
+              {(chartShape === "bar" ? openCityCards.slice(0, 1) : openCityCards).map(
+                (cityName, index) => (
+                  <SingleCityStageCardOverlay
+                    key={cityName}
+                    cityName={cityName}
+                    hospitals={stageCardHospitals ?? []}
+                    cityPixels={chartShape === "bar" ? [] : cityPixels}
+                    placement={cardLayout}
+                    ringCities={openCityCards}
+                    layer={
+                      frontCity && normalizeCityName(frontCity) === normalizeCityName(cityName)
+                        ? openCityCards.length
+                        : index
+                    }
+                    onActivate={() => setFrontCity(cityName)}
+                    onClose={() => {
+                      const target = normalizeCityName(cityName);
+                      setOpenCityCards((prev) =>
+                        prev.filter((city) => normalizeCityName(city) !== target),
+                      );
+                      if (target === selectedCity) onSelectedStageChange?.(null);
+                    }}
+                    onCustomerClick={(id) => {
+                      if (selectedCity !== cityName) onCityClick?.(cityName);
+                      onStageCardCustomerClick?.(id);
+                    }}
+                    selectedStageKey={selectedStageKey}
+                    linkedStageKey={selectedCity === cityName ? selectedStageKey : null}
+                    placeWithoutCity={chartShape === "bar"}
+                    onSelectedStageChange={(key) => {
+                      onCityClick?.(cityName, key);
+                    }}
+                  />
+                ),
+              )}
+              {feedback ? (
+                <div
+                  role="status"
+                  className="pointer-events-none absolute bottom-4 left-1/2 z-30 max-w-[90%] -translate-x-1/2 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm"
+                >
+                  {feedback}
+                </div>
+              ) : null}
+            </div>
+          </ContextMenuTrigger>
+
+          <ContextMenuContent>
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>导出地图</ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <ContextMenuItem onSelect={handleDownloadSvg}>
+                  下载 SVG
+                  <ContextMenuShortcut>⇧⌘S</ContextMenuShortcut>
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleDownloadPng}>
+                  下载 PNG
+                  <ContextMenuShortcut>⇧⌘P</ContextMenuShortcut>
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleDownloadPdf}>
+                  下载 PDF
+                  <ContextMenuShortcut>⇧⌘D</ContextMenuShortcut>
+                </ContextMenuItem>
+                <ContextMenuItem onSelect={handleDownloadJpg}>
+                  下载 JPG
+                  <ContextMenuShortcut>⇧⌘J</ContextMenuShortcut>
+                </ContextMenuItem>
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+
+            <ContextMenuItem onSelect={handleExportAnalysisReport}>导出分析报告</ContextMenuItem>
+
+            <ContextMenuItem
+              onSelect={() => {
+                setCardLayout("ring");
+                setOpenCityCards([...ANHUI_CITY_NAMES]);
+                setFrontCity(ANHUI_CITY_NAMES[ANHUI_CITY_NAMES.length - 1] ?? null);
+              }}
+            >
+              展开全部满意度
+            </ContextMenuItem>
+            <ContextMenuItem
+              onSelect={() => {
+                setCardLayout("beside");
+                setOpenCityCards([]);
+                setFrontCity(null);
                 onSelectedStageChange?.(null);
               }}
-              onCustomerClick={onStageCardCustomerClick}
-              selectedStageKey={selectedStageKey}
-              linkedStageKey={chartShape === "bar" ? barStageKey : undefined}
-              placeWithoutCity={chartShape === "bar"}
-              onSelectedStageChange={(key) => {
-                if (chartShape === "bar") setBarStageKey(key);
-                onSelectedStageChange?.(key);
-              }}
-            />
-          ))}
-          {feedback ? (
-            <div
-              role="status"
-              className="pointer-events-none absolute bottom-4 left-1/2 z-30 max-w-[90%] -translate-x-1/2 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-sm"
             >
-              {feedback}
-            </div>
-          ) : null}
-        </div>
-      </ContextMenuTrigger>
-
-      <ContextMenuContent>
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>导出地图</ContextMenuSubTrigger>
-          <ContextMenuSubContent>
-            <ContextMenuItem onSelect={handleDownloadSvg}>
-              下载 SVG
-              <ContextMenuShortcut>⇧⌘S</ContextMenuShortcut>
+              收起所有满意度
             </ContextMenuItem>
-            <ContextMenuItem onSelect={handleDownloadPng}>
-              下载 PNG
-              <ContextMenuShortcut>⇧⌘P</ContextMenuShortcut>
+
+            <ContextMenuSeparator />
+
+            <ContextMenuItem onSelect={handleCopyClipboard}>
+              复制到剪切板
+              <ContextMenuShortcut>⌘C</ContextMenuShortcut>
             </ContextMenuItem>
-            <ContextMenuItem onSelect={handleDownloadPdf}>
-              下载 PDF
-              <ContextMenuShortcut>⇧⌘D</ContextMenuShortcut>
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={handleDownloadJpg}>
-              下载 JPG
-              <ContextMenuShortcut>⇧⌘J</ContextMenuShortcut>
-            </ContextMenuItem>
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-
-        <ContextMenuItem onSelect={handleExportAnalysisReport}>
-          导出分析报告
-        </ContextMenuItem>
-
-        <ContextMenuItem
-          onSelect={() => {
-            setCardLayout("ring");
-            setOpenCityCards([...ANHUI_CITY_NAMES]);
-            setFrontCity(ANHUI_CITY_NAMES[ANHUI_CITY_NAMES.length - 1] ?? null);
-          }}
-        >
-          展开全部满意度
-        </ContextMenuItem>
-        <ContextMenuItem
-          onSelect={() => {
-            setCardLayout("beside");
-            setOpenCityCards([]);
-            setFrontCity(null);
-            onSelectedStageChange?.(null);
-          }}
-        >
-          收起所有满意度
-        </ContextMenuItem>
-
-        <ContextMenuSeparator />
-
-        <ContextMenuItem onSelect={handleCopyClipboard}>
-          复制到剪切板
-          <ContextMenuShortcut>⌘C</ContextMenuShortcut>
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+          </ContextMenuContent>
+        </ContextMenu>
+      </div>
+    </div>
   );
 }
 
