@@ -1,0 +1,2138 @@
+{
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "ListCollectableFieldsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectableFieldInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CollectableFieldInfo": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "enumValues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "optionsSource": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "storageTarget": {
+            "type": "string"
+          },
+          "valueType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "domain",
+          "storageTarget",
+          "valueType",
+          "label",
+          "section",
+          "sortOrder"
+        ],
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "msg"
+        ],
+        "type": "object"
+      },
+      "ListMySurveyAssignmentsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyAssignmentInfo"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "SurveyAssignmentInfo": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "campaignId": {
+            "type": "integer"
+          },
+          "campaignStatus": {
+            "type": "string"
+          },
+          "campaignTitle": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "hospitalId": {
+            "type": "integer"
+          },
+          "hospitalName": {
+            "type": "string"
+          },
+          "hospitalOpen": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "lockedKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reviewNote": {
+            "type": "string"
+          },
+          "schema": {},
+          "status": {
+            "type": "string"
+          },
+          "submissionId": {
+            "type": "integer"
+          },
+          "submissionStatus": {
+            "type": "string"
+          },
+          "templateCode": {
+            "type": "string"
+          },
+          "templateId": {
+            "type": "integer"
+          },
+          "templateTitle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "campaignId",
+          "status",
+          "templateId"
+        ],
+        "type": "object"
+      },
+      "SurveyAssignmentResponse": {
+        "properties": {
+          "assignment": {
+            "$ref": "#/components/schemas/SurveyAssignmentInfo"
+          }
+        },
+        "required": [
+          "assignment"
+        ],
+        "type": "object"
+      },
+      "SaveSurveyAnswersRequest": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "hospitalId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "type": "object"
+      },
+      "SurveySubmissionResponse": {
+        "properties": {
+          "nextAssignmentId": {
+            "type": "integer"
+          },
+          "submission": {
+            "$ref": "#/components/schemas/SurveySubmissionInfo"
+          }
+        },
+        "required": [
+          "submission"
+        ],
+        "type": "object"
+      },
+      "SurveySubmissionInfo": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "assigneeEmail": {
+            "type": "string"
+          },
+          "assigneeName": {
+            "type": "string"
+          },
+          "assignmentId": {
+            "type": "integer"
+          },
+          "campaignTitle": {
+            "type": "string"
+          },
+          "collectorName": {
+            "type": "string"
+          },
+          "hospitalId": {
+            "type": "integer"
+          },
+          "hospitalName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "reviewNote": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string"
+          },
+          "schema": {},
+          "status": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assignmentId",
+          "answers",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SurveyHospitalPrefillResponse": {
+        "properties": {
+          "ambiguous": {
+            "type": "boolean"
+          },
+          "answers": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "hospitalId": {
+            "type": "integer"
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/HospitalSearchOption"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "matched"
+        ],
+        "type": "object"
+      },
+      "HospitalSearchOption": {
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "district": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "level": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ListSurveyCampaignsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyCampaignInfo"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "SurveyCampaignInfo": {
+        "properties": {
+          "approvedCount": {
+            "type": "integer"
+          },
+          "assigneeNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "assignmentCount": {
+            "type": "integer"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyAssignmentBrief"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "defaults": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "description": {
+            "type": "string"
+          },
+          "distributionMode": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "lockedKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "openSlotCount": {
+            "type": "integer"
+          },
+          "pendingReviewCount": {
+            "type": "integer"
+          },
+          "progressStatus": {
+            "type": "string"
+          },
+          "rejectedCount": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "templateCode": {
+            "type": "string"
+          },
+          "templateId": {
+            "type": "integer"
+          },
+          "templateTitle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "templateId",
+          "title",
+          "status",
+          "assignmentCount",
+          "approvedCount",
+          "pendingReviewCount",
+          "rejectedCount",
+          "openSlotCount"
+        ],
+        "type": "object"
+      },
+      "SurveyAssignmentBrief": {
+        "properties": {
+          "assigneeEmail": {
+            "type": "string"
+          },
+          "assigneeId": {
+            "type": "integer"
+          },
+          "assigneeName": {
+            "type": "string"
+          },
+          "hospitalId": {
+            "type": "integer"
+          },
+          "hospitalName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submissionId": {
+            "type": "integer"
+          },
+          "submissionStatus": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assigneeId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "CreateSurveyCampaignRequest": {
+        "properties": {
+          "assigneeId": {
+            "type": "integer"
+          },
+          "assigneeIds": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "defaults": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "description": {
+            "type": "string"
+          },
+          "distributionMode": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "hospitalIds": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "lockedKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "templateId": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "templateId",
+          "title"
+        ],
+        "type": "object"
+      },
+      "SurveyCampaignResponse": {
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/SurveyCampaignInfo"
+          }
+        },
+        "required": [
+          "campaign"
+        ],
+        "type": "object"
+      },
+      "OkResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ListCollectorProgressResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectorProgressItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CollectorProgressItem": {
+        "properties": {
+          "approvedCount": {
+            "type": "integer"
+          },
+          "assignedCount": {
+            "type": "integer"
+          },
+          "campaigns": {
+            "items": {
+              "$ref": "#/components/schemas/CollectorProgressCampaign"
+            },
+            "type": "array"
+          },
+          "email": {
+            "type": "string"
+          },
+          "inProgressCount": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "openSlotCount": {
+            "type": "integer"
+          },
+          "pendingReviewCount": {
+            "type": "integer"
+          },
+          "rejectedCount": {
+            "type": "integer"
+          },
+          "submittedCount": {
+            "type": "integer"
+          },
+          "userId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "userId",
+          "name",
+          "assignedCount",
+          "submittedCount",
+          "pendingReviewCount",
+          "approvedCount",
+          "rejectedCount",
+          "inProgressCount",
+          "openSlotCount",
+          "campaigns"
+        ],
+        "type": "object"
+      },
+      "CollectorProgressCampaign": {
+        "properties": {
+          "approvedCount": {
+            "type": "integer"
+          },
+          "assignedCount": {
+            "type": "integer"
+          },
+          "campaignId": {
+            "type": "integer"
+          },
+          "campaignStatus": {
+            "type": "string"
+          },
+          "campaignTitle": {
+            "type": "string"
+          },
+          "inProgressCount": {
+            "type": "integer"
+          },
+          "openSlotCount": {
+            "type": "integer"
+          },
+          "pendingReviewCount": {
+            "type": "integer"
+          },
+          "rejectedCount": {
+            "type": "integer"
+          },
+          "submittedCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaignId",
+          "campaignTitle",
+          "assignedCount",
+          "submittedCount",
+          "pendingReviewCount",
+          "approvedCount",
+          "rejectedCount",
+          "inProgressCount",
+          "openSlotCount"
+        ],
+        "type": "object"
+      },
+      "ListCollectorProgressExportResponse": {
+        "properties": {
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/CollectorProgressDetail"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectorProgressItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "details"
+        ],
+        "type": "object"
+      },
+      "CollectorProgressDetail": {
+        "properties": {
+          "assignmentId": {
+            "type": "integer"
+          },
+          "campaignId": {
+            "type": "integer"
+          },
+          "campaignTitle": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "hospitalName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "string"
+          },
+          "reviewStatus": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string"
+          },
+          "templateTitle": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "userId",
+          "name",
+          "campaignId",
+          "campaignTitle",
+          "progress",
+          "reviewStatus"
+        ],
+        "type": "object"
+      },
+      "ListSurveySubmissionsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SurveySubmissionInfo"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "UpdateSurveySubmissionAnswersRequest": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "hospitalId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "type": "object"
+      },
+      "ReviewSurveySubmissionRequest": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "hospitalId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ApproveSurveyPreviewResponse": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovePreviewChange"
+            },
+            "type": "array"
+          },
+          "hospital": {
+            "$ref": "#/components/schemas/ApprovePreviewHospital"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requiresConfirm": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "requiresConfirm",
+          "hospital",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "ApprovePreviewChange": {
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "label",
+          "before",
+          "after"
+        ],
+        "type": "object"
+      },
+      "ApprovePreviewHospital": {
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "UnapproveSurveySubmissionResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "publishRollback": {
+            "type": "string"
+          },
+          "submission": {
+            "$ref": "#/components/schemas/SurveySubmissionInfo"
+          }
+        },
+        "required": [
+          "submission",
+          "publishRollback"
+        ],
+        "type": "object"
+      },
+      "ListSurveyTemplatesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyTemplateInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SurveyTemplateInfo": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "schema": {},
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "schema",
+          "version",
+          "status"
+        ],
+        "type": "object"
+      },
+      "CreateSurveyTemplateRequest": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "schema": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title"
+        ],
+        "type": "object"
+      },
+      "SurveyTemplateResponse": {
+        "properties": {
+          "template": {
+            "$ref": "#/components/schemas/SurveyTemplateInfo"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "type": "object"
+      },
+      "UpdateSurveyTemplateRequest": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "schema": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Mindray API / surveys",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/collectable-fields": {
+      "get": {
+        "operationId": "ListCollectableFields",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCollectableFieldsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/survey-assignments": {
+      "get": {
+        "operationId": "ListMySurveyAssignments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMySurveyAssignmentsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/survey-assignments/{id}": {
+      "get": {
+        "operationId": "GetMySurveyAssignment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyAssignmentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/survey-assignments/{id}/draft": {
+      "put": {
+        "operationId": "SaveSurveyDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSurveyAnswersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveySubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/survey-assignments/{id}/hospital-prefill": {
+      "get": {
+        "operationId": "HospitalPrefill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hospitalId",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "province",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyHospitalPrefillResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/survey-assignments/{id}/submit": {
+      "post": {
+        "operationId": "SubmitSurveyAssignment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSurveyAnswersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveySubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/surveys/campaigns": {
+      "get": {
+        "operationId": "ListSurveyCampaigns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSurveyCampaignsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      },
+      "post": {
+        "operationId": "CreateSurveyCampaign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSurveyCampaignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyCampaignResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/campaigns/{id}": {
+      "delete": {
+        "operationId": "DeleteSurveyCampaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      },
+      "get": {
+        "operationId": "GetSurveyCampaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyCampaignResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/campaigns/{id}/close": {
+      "post": {
+        "operationId": "CloseSurveyCampaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyCampaignResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/collector-progress": {
+      "get": {
+        "operationId": "ListCollectorProgress",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCollectorProgressResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/collector-progress/export": {
+      "get": {
+        "operationId": "ListCollectorProgressExport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCollectorProgressExportResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/submissions": {
+      "get": {
+        "operationId": "ListSurveySubmissions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSurveySubmissionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/submissions/{id}/answers": {
+      "put": {
+        "operationId": "UpdateSurveySubmissionAnswers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSurveySubmissionAnswersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveySubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/submissions/{id}/approve": {
+      "post": {
+        "operationId": "ApproveSurveySubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSurveySubmissionRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveySubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/submissions/{id}/approve-preview": {
+      "post": {
+        "operationId": "PreviewApproveSurveySubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSurveySubmissionRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveSurveyPreviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/submissions/{id}/reject": {
+      "post": {
+        "operationId": "RejectSurveySubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSurveySubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveySubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/submissions/{id}/unapprove": {
+      "post": {
+        "operationId": "UnapproveSurveySubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnapproveSurveySubmissionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/templates": {
+      "get": {
+        "operationId": "ListSurveyTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSurveyTemplatesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      },
+      "post": {
+        "operationId": "CreateSurveyTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSurveyTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyTemplateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/templates/{id}": {
+      "delete": {
+        "operationId": "DeleteSurveyTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "enum": [
+                "1",
+                "0",
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyTemplateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      },
+      "get": {
+        "operationId": "GetSurveyTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyTemplateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      },
+      "put": {
+        "operationId": "UpdateSurveyTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSurveyTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyTemplateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    }
+  }
+}

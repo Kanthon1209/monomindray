@@ -4,6 +4,7 @@
 *.mdc text eol=lf
 Taskfile.yml text eol=lf
 contracts/openapi.json text eol=lf
+contracts/modules/*.json text eol=lf
 apps/frontend/generated/* text eol=lf
 *.ps1 text eol=crlf
 *.xlsx binary
