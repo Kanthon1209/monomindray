@@ -1,7 +1,13 @@
 "use client";
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RotateCcw, RefreshCw } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { RotateCcw, RefreshCw, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FilterOptions } from "@/lib/types";
 
@@ -38,26 +44,14 @@ export function FilterBar({
   levelOptions,
 }: FilterBarProps) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-      <div className="flex w-full items-center justify-between gap-3 lg:w-auto">
-        <h1 className="text-lg font-semibold tracking-tight">安徽客户看板</h1>
-        <div className="flex items-center gap-1 lg:hidden">
-          <Button size="sm" variant="ghost" onClick={onReset}>
-            <RotateCcw />
-            重置
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="刷新数据"
-            onClick={onRefresh}
-            disabled={loading}
-          >
-            <RefreshCw className={loading ? "animate-spin" : ""} />
-          </Button>
-        </div>
-      </div>
-      <div className="grid min-w-0 w-full grid-cols-4 gap-1.5 lg:flex lg:w-auto lg:items-center">
+    <header className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-2 rounded-xl border bg-card p-2 shadow-xs @min-[730px]:grid-cols-[auto_1fr_auto]">
+      <h1 className="flex items-center gap-2 pl-1 text-base font-semibold tracking-tight xl:text-lg">
+        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+          <LayoutDashboard className="size-4" />
+        </span>
+        安徽客户看板
+      </h1>
+      <div className="col-span-full grid min-w-0 grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1 @min-[460px]:grid-cols-4 @max-[730px]:order-last @min-[730px]:col-span-1 @min-[730px]:ml-auto @min-[730px]:w-full @min-[730px]:max-w-[40rem] @min-[730px]:grid-cols-[0.8fr_1fr_1fr_1.25fr]">
         <FilterSelect
           label="大区"
           value={filters.region}
@@ -91,12 +85,13 @@ export function FilterBar({
             ...modelOptions.map((x) => ({ label: x, value: x })),
           ]}
         />
-        <Button className="hidden lg:inline-flex" size="sm" variant="ghost" onClick={onReset}>
+      </div>
+      <div className="flex items-center gap-1">
+        <Button size="sm" variant="ghost" onClick={onReset} title="重置全部筛选">
           <RotateCcw />
           重置
         </Button>
         <Button
-          className="hidden lg:inline-flex"
           size="icon-sm"
           variant="outline"
           aria-label="刷新数据"
@@ -107,10 +102,9 @@ export function FilterBar({
           <RefreshCw className={loading ? "animate-spin" : ""} />
         </Button>
       </div>
-    </div>
+    </header>
   );
 }
-
 function FilterSelect({
   label,
   value,
@@ -123,12 +117,12 @@ function FilterSelect({
   options: { label: string; value: string }[];
 }) {
   return (
-    <div className="min-w-0 lg:w-26 xl:w-30">
+    <div className="min-w-0">
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger
           aria-label={label}
-          title={label}
-          className="w-full gap-1 bg-background px-2 text-xs shadow-xs sm:text-sm"
+          title={options.find((o) => o.value === value)?.label || label}
+          className={`h-8 w-full gap-1 px-2 text-xs shadow-none transition-colors sm:text-sm [&>span]:truncate ${value === "all" ? "border-transparent hover:bg-background" : "border-primary/20 bg-background font-medium text-primary shadow-xs"}`}
         >
           <SelectValue />
         </SelectTrigger>

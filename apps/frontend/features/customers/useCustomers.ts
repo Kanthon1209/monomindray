@@ -119,12 +119,21 @@ export function useCustomers() {
     };
   }, [load, keyword]);
 
+  const editSession = useRef(0);
+  const [profileLoading, setProfileLoading] = useState(false);
   const loadDevices = useCallback(async (hospitalId: string) => {
+    const session = editSession.current;
     setDevicesLoading(true);
-    const res = await listDevices(hospitalId);
-    if (res.error) setError(res.error);
-    setDevices(res.items);
-    setDevicesLoading(false);
+    try {
+      const res = await listDevices(hospitalId);
+      if (session !== editSession.current) return;
+      if (res.error) setError(res.error);
+      setDevices(res.items);
+    } catch {
+      if (session === editSession.current) setError("设备加载失败");
+    } finally {
+      if (session === editSession.current) setDevicesLoading(false);
+    }
   }, []);
 
   const loadPool = useCallback(async (kw: string) => {
@@ -200,33 +209,44 @@ export function useCustomers() {
       pendingIssues: h.attributes?.pending_issues || "",
     });
     setDialogOpen(true);
-    setDevicesLoading(true);
-    const detail = await getHospital(h.id);
-    if (detail.hospital) {
-      const full = detail.hospital;
-      setForm({
-        kind: kindFromType(full.type),
-        name: full.name,
-        province: full.province,
-        city: full.city,
-        district: full.district || "",
-        level: full.level,
-        type: full.type,
-        status: full.status,
-        address: full.address || "",
-        remark: full.remark || "",
-        customerStage: full.attributes?.customer_stage || "",
-        pendingIssues: full.attributes?.pending_issues || "",
-      });
-    } else if (detail.error) {
-      setError(detail.error);
+    const session = ++editSession.current;
+    setProfileLoading(true);
+    void loadDevices(h.id);
+    try {
+      const detail = await getHospital(h.id);
+      if (session !== editSession.current) return;
+      if (detail.hospital) {
+        const full = detail.hospital;
+        setForm({
+          kind: kindFromType(full.type),
+          name: full.name,
+          province: full.province,
+          city: full.city,
+          district: full.district || "",
+          level: full.level,
+          type: full.type,
+          status: full.status,
+          address: full.address || "",
+          remark: full.remark || "",
+          customerStage: full.attributes?.customer_stage || "",
+          pendingIssues: full.attributes?.pending_issues || "",
+        });
+      } else if (detail.error) {
+        setError(detail.error);
+      }
+    } catch {
+      if (session === editSession.current) setError("客户详情加载失败");
+    } finally {
+      if (session === editSession.current) setProfileLoading(false);
     }
-    await loadDevices(h.id);
   };
 
   const closeDialog = (open: boolean) => {
     setDialogOpen(open);
     if (!open) {
+      editSession.current++;
+      setProfileLoading(false);
+      setDevicesLoading(false);
       setEditingId(null);
       setForm(emptyForm);
       setDevices([]);
@@ -401,6 +421,7 @@ export function useCustomers() {
     pca,
     districtOptions,
     openAddDevice,
+    profileLoading,
     devicesLoading,
     devices,
     onDeleteDevice,
