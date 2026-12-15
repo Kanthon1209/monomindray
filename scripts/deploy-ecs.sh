@@ -105,4 +105,4 @@ echo DONE
 EOF
 
 rm -f "$tgz"
-step "完成（goose up + services；正式发布请 push main → Actions）"
+step "ECS 同步结束。GitHub Actions 仅手动触发。"
