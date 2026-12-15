@@ -1,0 +1,103 @@
+.mindray-brand {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--sidebar-border);
+  background: var(--background);
+}
+
+.mindray-nav {
+  gap: 0;
+  padding: 8px 12px;
+  background: linear-gradient(var(--background), var(--sidebar));
+}
+
+.mindray-nav [data-sidebar="group"] {
+  padding: 8px 0;
+}
+
+.mindray-nav [data-sidebar="group-label"] {
+  gap: 12px;
+  padding: 0 12px;
+  margin-bottom: 6px;
+  color: var(--muted-foreground);
+  letter-spacing: .08em;
+  font-weight: 500;
+}
+
+.mindray-nav [data-sidebar="group-label"]::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--sidebar-border);
+}
+
+.mindray-nav [data-sidebar="menu-button"] {
+  height: 42px;
+  padding: 0 13px;
+  gap: 12px;
+  border-radius: 10px;
+  font-weight: 500;
+  transition: background-color .16s, color .16s;
+}
+
+.mindray-nav [data-sidebar="menu-button"] > svg:first-child {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.mindray-nav [data-sidebar="menu-button"] > svg:last-child {
+  opacity: .7;
+}
+
+.mindray-nav [data-sidebar="menu-button"][data-active="true"] {
+  background: linear-gradient(110deg, #ce1823, #b60e1a);
+  color: white;
+  box-shadow: 0 3px 8px #a309171c;
+  font-weight: 600;
+}
+
+.mindray-nav [data-sidebar="menu-sub"] {
+  margin: 5px 0 2px 22px;
+  padding: 0 0 0 10px;
+}
+
+.mindray-nav [data-sidebar="menu-sub-button"] {
+  height: 34px;
+  border-radius: 8px;
+  font-size: 13px;
+  gap: 10px;
+}
+
+.mindray-nav [data-sidebar="menu-sub-button"] > svg {
+  color: inherit;
+  width: 15px;
+  height: 15px;
+}
+
+.mindray-nav [data-sidebar="menu-sub-button"][data-active="true"] {
+  font-weight: 600;
+  box-shadow: inset 2px 0 var(--sidebar-primary);
+}
+
+.mindray-account {
+  padding: 12px;
+  background: var(--sidebar);
+}
+
+[data-collapsible="icon"] :is(.mindray-brand, .mindray-nav, .mindray-account) {
+  padding-inline: 8px;
+}
+
+[data-collapsible="icon"] .mindray-nav [data-sidebar="group-label"] {
+  display: none;
+}
+
+[data-collapsible="icon"] .mindray-nav [data-sidebar="menu-button"] {
+  justify-content: center;
+}
+
+[data-collapsible="icon"] .mindray-nav [data-sidebar="menu-button"] > :not(:first-child),
+[data-collapsible="icon"] .mindray-account [data-sidebar="menu-button"] > :not(:first-child),
+[data-collapsible="icon"] .mindray-brand [data-sidebar="menu-button"] > :not(:first-child) {
+  display: none;
+}
