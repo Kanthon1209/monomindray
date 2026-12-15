@@ -1,6 +1,28 @@
 # Mindray
 
-单仓 monorepo：本地开发 → GitHub Actions 构建镜像 → ECS 只拉取运行。
+Go + Next.js 单仓项目。日常发布在本机构建并直接同步 ECS。GitHub Actions 仅支持手动触发。
+
+[文档索引](docs/README.md) · [协作规范](CONTRIBUTING.md) · [AI 约定](AGENTS.md) · [任务看板](docs/planning/BOARD.md) · [变更记录](CHANGELOG.md)
+
+## 统一命令
+
+在仓库根目录使用 Go Task v3。可用 Go 安装，确保 Go 的 bin 目录在 PATH 中。
+
+```sh
+go install github.com/go-task/task/v3/cmd/task@v3.45.4
+task --list
+```
+
+| 命令 | 用途 |
+|---|---|
+| `task setup` | 下载 Go 依赖并按锁文件重装前端依赖 |
+| `task dev` | 使用 deploy/.env 启动本地 Compose 全栈 |
+| `task dev:api` / `task dev:web` | 单独启动本机服务 |
+| `task test` / `task lint` | Go 测试 / Go vet 和 ESLint |
+| `task check` / `task build` | 测试与静态检查 / 本地编译与前端构建 |
+| `task deploy` / `task deploy:api` / `task deploy:web` | 实际更新 ECS，默认执行数据库迁移 |
+
+部署前可用 `task --dry deploy` 核对命令。详细行为见[部署手册](docs/operations/deployment.md)。
 
 ## 目录
 
@@ -45,9 +67,9 @@ cd apps/frontend && npm ci && npm run dev
 - Web: `http://localhost:3000`
 - 经 Caddy: `http://localhost/api/...`、`http://localhost/`
 
-## 开发快同步到 ECS（不提交）
+## 开发快同步到 ECS
 
-本地改完想立刻看公网效果、又不想走 commit / Actions 时，用：
+按约定先在本地提交，再执行脚本。脚本直接打包工作区，不执行 Git 操作。运行前检查工作区是否混入无关改动。
 
 ```powershell
 # Windows（推荐）
@@ -75,7 +97,8 @@ SKIP_MIGRATE=1 ./scripts/deploy-ecs.sh
 ./scripts/goose-up.sh up
 ```
 
-**注意：** 这与正式 CI/CD 并行存在；要让仓库与公网长期一致，仍需 `push main` 走 Actions（Actions 部署同样会跑 goose up）。
+日常同步不会更新远程 Git。只有明确要求时才 push，push 不会自动触发部署。
+
 ## 生产（ECS）
 
 服务器要求：**正式流水线禁止**在 ECS 上跑 `npm ci` / `go build`。开发快同步用 `docker-compose.ecs.yml` 时，`--build` 仅基于本机已编译产物做轻量镜像层。
@@ -95,14 +118,14 @@ cp .env.example .env   # 填真实密钥与 SITE_ADDRESS
 IMAGE_TAG=<sha> docker compose up -d
 ```
 
-之后由 GitHub Actions `ci-cd.yml` 自动：
+手动从 main 运行 GitHub Actions `ci-cd.yml` 时：
 
 ```text
 backend/frontend 检查通过 → 构建并推送 GHCR 镜像
-  → SSH → git pull → compose up postgres → goose up → compose up -d
+  → SSH → git fetch + git reset --hard origin/main → compose up postgres → goose up → compose up -d
 ```
 
-PR 只跑检查，不部署；`push` 到 `main` 才会构建镜像并部署。
+当前仅启用 workflow_dispatch。PR 和 push 均不会触发。手动运行会发布镜像，只有 main 分支执行 ECS 部署。该流程会覆盖服务器工作树，可能替换尚未 push 的本地发布。
 ### GitHub Secrets
 
 | Secret | 含义 |
@@ -117,7 +140,7 @@ PR 只跑检查，不部署；`push` 到 `main` 才会构建镜像并部署。
 - 配置：`deploy/Caddyfile`
 - 生产：改 `SITE_ADDRESS`（域名），开放 80/443，自动 HTTPS
 - 路由：`/api/*` → `api:8080`（保留 `/api` 前缀，与后端 `/api/v1/...` 一致），其余 → `web:3000`
-- 仅 Caddy 对外暴露端口
+- ECS 快同步配置还映射 pgAdmin 的 5050 端口，实际可用性取决于服务状态和网络配置。
 
 ## 镜像
 

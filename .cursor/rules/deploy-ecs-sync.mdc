@@ -1,10 +1,6 @@
 ---
-description: Deploy via ECS sync by default; only git push when user asks
+description: Mindray ECS 同步
 alwaysApply: true
 ---
 
-# Deploy preference
-
-- After finishing code changes, run `scripts/deploy-ecs.ps1` to ECS (see `commit-and-sync.mdc`). Do **not** rely on GitHub Actions.
-- Do **not** `git push` unless the user explicitly says **push** (or asks to sync remote git).
-- Local commits happen automatically after finished work; push stays opt-in.
+遵循仓库根目录 @AGENTS.md 中的ECS 同步约定，执行前读取相关子目录规范。

@@ -53,4 +53,12 @@ scripts/data/*
 
 # Scratch / one-off scripts (use repo-root tmp/, not commit)
 /tmp/
+/.artifacts/
+/deploy/_q.sql
+/deploy/_q[0-9]*.sql
+/coverage/
+/test-results/
+/playwright-report/
+__pycache__/
+*.py[cod]
 apps/backend/*.exe~
