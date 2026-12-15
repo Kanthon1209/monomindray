@@ -3,7 +3,7 @@ import { type DraftState } from "@/features/surveys/review/types";
 import { type Dispatch, type SetStateAction } from "react";
 import { SurveyAnswersForm } from "@/features/surveys/answers/SurveyAnswersForm";
 import { Button } from "@/components/ui/button";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { ClipboardCheck, Loader2, Save, Check, X, Undo2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +52,6 @@ export function ReviewEditor({
   };
 
   const prefix = useId();
-  const [rejecting, setRejecting] = useState(Boolean(rejectNote));
   const fields = item.schema?.fields || [];
   const groups = groupBySection(fields, item.schema?.sections).map(([name]) => name);
   const devices = fields.find((f) => f.type === "repeat" && f.key === "devices");
@@ -89,7 +88,10 @@ export function ReviewEditor({
             </div>
             <DialogDescription className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
               {item.hospitalName && item.campaignTitle && <span>{item.campaignTitle}</span>}
-              <span title={item.assigneeEmail}>采集员 · {item.assigneeName || item.collectorName || "—"}</span>
+              <span className="[overflow-wrap:anywhere]">
+                采集员 · {item.assigneeName || item.collectorName || "—"}
+                {item.assigneeEmail && `（${item.assigneeEmail}）`}
+              </span>
               {item.submittedAt && <span>提交于 {formatAlignedDateTime(item.submittedAt)}</span>}
             </DialogDescription>
           </div>
@@ -135,27 +137,21 @@ export function ReviewEditor({
         <footer className="max-h-[38dvh] shrink-0 space-y-2 overflow-y-auto border-t p-3 sm:px-6 sm:py-4">
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{message}</p>}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {acting && <Loader2 className="size-4 animate-spin" />}
-            {isPending ? rejecting ? (
+            {isPending ? (
               <>
-                <Input
-                  autoFocus
-                  className="min-w-40 flex-1"
-                  aria-label="驳回原因"
-                  placeholder="请填写驳回原因"
-                  value={rejectNote}
-                  disabled={acting}
-                  onChange={(e) => onRejectNoteChange(e.target.value)}
-                />
-                <Button variant="ghost" disabled={acting} onClick={() => setRejecting(false)}>取消</Button>
-                <Button variant="destructive" disabled={acting || !rejectNote.trim()} onClick={onReject}>确认驳回</Button>
-              </>
-            ) : (
-              <>
-                <Button variant="ghost" className="mr-auto text-destructive" disabled={acting} onClick={() => setRejecting(true)}>
-                  <Undo2 />驳回
-                </Button>
+                <div className="mr-auto flex w-full items-center gap-2 sm:w-auto sm:flex-1 sm:max-w-md">
+                  <Input
+                    aria-label="驳回原因"
+                    placeholder="驳回原因（必填）"
+                    value={rejectNote}
+                    onChange={(e) => onRejectNoteChange(e.target.value)}
+                  />
+                  <Button variant="outline" className="text-destructive" disabled={acting} onClick={onReject}>
+                    <Undo2 />驳回
+                  </Button>
+                </div>
                 <Button variant="outline" disabled={acting} onClick={onSave}><Save />保存修改</Button>
                 <Button disabled={acting} onClick={onApprove}><Check />通过</Button>
               </>

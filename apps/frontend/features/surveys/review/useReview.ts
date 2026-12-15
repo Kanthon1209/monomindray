@@ -84,12 +84,11 @@ export function useReview() {
   const toggleExpand = (item: SurveySubmission) => {
     setPanelMessage(null);
     setError(null);
-    if (expandedId === item.id) {
-      setExpandedId(null);
-      return;
-    }
-    ensureDraft(item);
-    setExpandedId(item.id);
+    setExpandedId((cur) => {
+      if (cur === item.id) return null;
+      ensureDraft(item);
+      return item.id;
+    });
   };
 
   const getDraftPayload = (item: SurveySubmission) => {
@@ -196,10 +195,7 @@ export function useReview() {
     const res = await approveSurveySubmission(item.id, approveOpts);
     setActingId(null);
     if (res.error) setError(res.error);
-    else {
-      setExpandedId(null);
-      await load();
-    }
+    else await load();
   };
 
   const onReject = async (item: SurveySubmission) => {
@@ -214,10 +210,7 @@ export function useReview() {
     const res = await rejectSurveySubmission(item.id, note);
     setActingId(null);
     if (res.error) setError(res.error);
-    else {
-      setExpandedId(null);
-      await load();
-    }
+    else await load();
   };
 
   const onUnapprove = async (item: SurveySubmission) => {
