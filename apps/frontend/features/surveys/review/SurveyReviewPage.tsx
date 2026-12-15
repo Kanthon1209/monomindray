@@ -165,7 +165,7 @@ export default function SurveyReviewPage() {
                             <Button
                               size="sm"
                               disabled={actingId === item.id}
-                              onClick={() => onApprove(item, false)}
+                              onClick={() => onApprove(item, expandedId === item.id)}
                             >
                               {actingId === item.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -243,7 +243,7 @@ export default function SurveyReviewPage() {
                         <Button
                           className="min-h-10 w-full"
                           disabled={actingId === item.id}
-                          onClick={() => onApprove(item, false)}
+                          onClick={() => onApprove(item, expandedId === item.id)}
                         >
                           {actingId === item.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
