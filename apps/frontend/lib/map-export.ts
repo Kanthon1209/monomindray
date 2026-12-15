@@ -1,3 +1,8 @@
+import {
+  buildAnalysisReportJpegPages,
+  type AnalysisReportInput,
+} from "@/features/dashboard/analysisReport";
+export type { AnalysisReportInput };
 /** Client-side helpers for dashboard map / analysis exports. */
 
 export type MapImageFormat = "png" | "jpeg";
@@ -34,12 +39,8 @@ export async function copyPngDataUrlToClipboard(dataUrl: string): Promise<void> 
   }
   const blob = dataUrlToBlob(dataUrl);
   const pngBlob =
-    blob.type === "image/png"
-      ? blob
-      : new Blob([await blob.arrayBuffer()], { type: "image/png" });
-  await navigator.clipboard.write([
-    new ClipboardItem({ "image/png": pngBlob }),
-  ]);
+    blob.type === "image/png" ? blob : new Blob([await blob.arrayBuffer()], { type: "image/png" });
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
 }
 
 function pad2(n: number) {
@@ -63,6 +64,7 @@ export function buildImagePdf(
     height: number;
     format: "PNG" | "JPEG";
   }>,
+  a4 = false,
 ): Blob {
   if (pages.length === 0) {
     throw new Error("PDF 至少需要一页");
@@ -113,21 +115,14 @@ export function buildImagePdf(
     kids.push(`${pageObj} 0 R`);
   }
 
-  addObject(
-    1,
-    "<< /Type /Catalog /Pages 2 0 R >>",
-  );
-  addObject(
-    2,
-    `<< /Type /Pages /Count ${pageObjs.length} /Kids [${kids.join(" ")}] >>`,
-  );
+  addObject(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  addObject(2, `<< /Type /Pages /Count ${pageObjs.length} /Kids [${kids.join(" ")}] >>`);
 
   for (const page of pageObjs) {
-    const { width, height, format, bytes, imageObj, contentObj, pageObj } =
-      page;
-    // Fit image to A4-ish page keeping aspect ratio; use image pixel size as page size (pt≈px).
-    const pageW = width;
-    const pageH = height;
+    const { width, height, format, bytes, imageObj, contentObj, pageObj } = page;
+    // Reports use A4 points. Map exports keep the original dimensions.
+    const pageW = a4 ? 595 : width;
+    const pageH = a4 ? 842 : height;
 
     if (format === "JPEG") {
       addObject(imageObj, [
@@ -165,9 +160,7 @@ export function buildImagePdf(
   for (let i = 1; i < nextObj; i += 1) {
     push(`${String(offsets[i] ?? 0).padStart(10, "0")} 00000 n \n`);
   }
-  push(
-    `trailer\n<< /Size ${nextObj} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`,
-  );
+  push(`trailer\n<< /Size ${nextObj} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
 
   // Concatenate
   const out = new Uint8Array(size);
@@ -206,176 +199,17 @@ export async function jpegBytesFromDataUrl(
   }
 }
 
-export async function downloadMapPdfFromDataUrl(
-  dataUrl: string,
-  filename: string,
-) {
+export async function downloadMapPdfFromDataUrl(dataUrl: string, filename: string) {
   const page = await jpegBytesFromDataUrl(dataUrl);
-  const pdf = buildImagePdf([
-    { ...page, format: "JPEG" },
-  ]);
+  const pdf = buildImagePdf([{ ...page, format: "JPEG" }]);
   downloadBlob(pdf, filename);
 }
 
-export interface AnalysisReportInput {
-  generatedAt: string;
-  filters: Array<{ label: string; value: string }>;
-  cityCounts: Array<{ name: string; value: number }>;
-  hospitals: Array<{ name: string; city: string; customerLevel: string }>;
-}
-
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-): string[] {
-  if (!text) return [""];
-  const lines: string[] = [];
-  let current = "";
-  for (const ch of text) {
-    const next = current + ch;
-    if (ctx.measureText(next).width > maxWidth && current) {
-      lines.push(current);
-      current = ch;
-    } else {
-      current = next;
-    }
-  }
-  if (current) lines.push(current);
-  return lines.length ? lines : [""];
-}
-
-/** Draw analysis report pages onto canvases (Chinese via system fonts), return JPEG pages. */
-export async function buildAnalysisReportJpegPages(
-  input: AnalysisReportInput,
-): Promise<Array<{ bytes: Uint8Array; width: number; height: number }>> {
-  const pageW = 1240;
-  const pageH = 1754; // ~A4 @ 150dpi
-  const margin = 64;
-  const contentW = pageW - margin * 2;
-  const lineH = 28;
-  const pages: HTMLCanvasElement[] = [];
-
-  let canvas = document.createElement("canvas");
-  canvas.width = pageW;
-  canvas.height = pageH;
-  let ctx = canvas.getContext("2d")!;
-  const resetPage = () => {
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, pageW, pageH);
-  };
-  resetPage();
-  let y = margin;
-
-  const newPage = () => {
-    pages.push(canvas);
-    canvas = document.createElement("canvas");
-    canvas.width = pageW;
-    canvas.height = pageH;
-    ctx = canvas.getContext("2d")!;
-    resetPage();
-    y = margin;
-  };
-
-  const ensureSpace = (need: number) => {
-    if (y + need > pageH - margin) newPage();
-  };
-
-  const drawLines = (
-    lines: string[],
-    font: string,
-    color: string,
-    extraGap = 0,
-  ) => {
-    ctx.font = font;
-    ctx.fillStyle = color;
-    for (const line of lines) {
-      ensureSpace(lineH + extraGap);
-      ctx.fillText(line, margin, y);
-      y += lineH + extraGap;
-    }
-  };
-
-  // Title
-  drawLines(["分析报告"], "bold 36px sans-serif", "#0f172a", 8);
-  drawLines(
-    [`生成时间：${input.generatedAt}`],
-    "18px sans-serif",
-    "#64748b",
-    12,
-  );
-
-  drawLines(["当前筛选"], "bold 24px sans-serif", "#0f172a", 6);
-  for (const f of input.filters) {
-    drawLines(
-      wrapText(ctx, `· ${f.label}：${f.value}`, contentW),
-      "18px sans-serif",
-      "#1e293b",
-      2,
-    );
-  }
-  y += 12;
-
-  drawLines(["各地市档案客户数"], "bold 24px sans-serif", "#0f172a", 6);
-  if (input.cityCounts.length === 0) {
-    drawLines(["（无数据）"], "18px sans-serif", "#64748b", 2);
-  } else {
-    for (const c of input.cityCounts) {
-      drawLines(
-        [`· ${c.name}：${c.value}`],
-        "18px sans-serif",
-        "#1e293b",
-        2,
-      );
-    }
-  }
-  y += 12;
-
-  drawLines(
-    [`医院列表（当前右侧面板，共 ${input.hospitals.length} 家）`],
-    "bold 24px sans-serif",
-    "#0f172a",
-    6,
-  );
-  drawLines(
-    ["名称 / 城市 / 客户等级"],
-    "bold 16px sans-serif",
-    "#475569",
-    4,
-  );
-
-  if (input.hospitals.length === 0) {
-    drawLines(["（无医院）"], "18px sans-serif", "#64748b", 2);
-  } else {
-    for (const h of input.hospitals) {
-      const level = h.customerLevel?.trim() ? h.customerLevel : "未设置";
-      const row = `${h.name} ｜ ${h.city || "—"} ｜ ${level}`;
-      drawLines(wrapText(ctx, row, contentW), "16px sans-serif", "#1e293b", 2);
-    }
-  }
-
-  pages.push(canvas);
-
-  const out: Array<{ bytes: Uint8Array; width: number; height: number }> = [];
-  for (const pageCanvas of pages) {
-    const jpegUrl = pageCanvas.toDataURL("image/jpeg", 0.92);
-    const jpegBlob = dataUrlToBlob(jpegUrl);
-    out.push({
-      bytes: new Uint8Array(await jpegBlob.arrayBuffer()),
-      width: pageCanvas.width,
-      height: pageCanvas.height,
-    });
-  }
-  return out;
-}
-
-export async function downloadAnalysisReportPdf(
-  input: AnalysisReportInput,
-  filename: string,
-) {
+export async function downloadAnalysisReportPdf(input: AnalysisReportInput, filename: string) {
   const pages = await buildAnalysisReportJpegPages(input);
   const pdf = buildImagePdf(
     pages.map((p) => ({ ...p, format: "JPEG" as const })),
+    true,
   );
   downloadBlob(pdf, filename);
 }

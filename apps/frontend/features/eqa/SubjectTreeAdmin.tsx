@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  ListTree,
+  Search,
+  ChevronDown,
+  ChevronRight,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 
 import {
   createEqaField,
@@ -10,26 +19,12 @@ import {
   updateEqaField,
   type EqaFieldNode,
 } from "@/features/eqa/api";
-import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { SubjectDialog, type FormState } from "./SubjectDialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+
 import {
   Select,
   SelectContent,
@@ -38,18 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-type FormState = {
-  name: string;
-  code: string;
-  valueType: "group" | "boolean";
-  parentCode: string;
-  sortOrder: string;
-};
-
-const emptyForm = (
-  valueType: FormState["valueType"] = "boolean",
-  parentCode = "",
-): FormState => ({
+const emptyForm = (valueType: FormState["valueType"] = "boolean", parentCode = ""): FormState => ({
   name: "",
   code: "",
   valueType,
@@ -59,6 +43,7 @@ const emptyForm = (
 
 export function EqaSubjectTreeAdmin() {
   const confirmDlg = useConfirmDialog();
+  const [group, setGroup] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<EqaFieldNode[]>([]);
@@ -79,6 +64,7 @@ export function EqaSubjectTreeAdmin() {
       setFields([]);
     } else {
       const items = f.data?.items || [];
+      setGroup((prev) => (items.some((g) => g.code === prev) ? prev : "all"));
       setFields(items);
       const open: Record<string, boolean> = {};
       for (const g of items) open[g.code] = true;
@@ -129,7 +115,7 @@ export function EqaSubjectTreeAdmin() {
   const startEdit = (code: string) => {
     const n = flatFields.find((x) => x.code === code);
     if (!n) {
-      setFieldError(`找不到节点「${code}」，请点刷新后重试`);
+      setFieldError(`找不到科目「${code}」，请点刷新后重试`);
       return;
     }
     setEditingCode(n.code);
@@ -148,7 +134,7 @@ export function EqaSubjectTreeAdmin() {
     e.preventDefault();
     if (!form.name.trim() || !form.code.trim()) return;
     if (form.valueType !== "group" && !form.parentCode.trim()) {
-      setFieldError("科目必须选择父节点（国家/省级）");
+      setFieldError("科目必须选择所属分组");
       return;
     }
     setSaving(true);
@@ -175,7 +161,7 @@ export function EqaSubjectTreeAdmin() {
   const onDelete = async (code: string) => {
     const n = flatFields.find((x) => x.code === code);
     if (!n) {
-      setFieldError(`找不到节点「${code}」，请点刷新后重试`);
+      setFieldError(`找不到科目「${code}」，请点刷新后重试`);
       return;
     }
     const kids = n.children?.length || 0;
@@ -213,261 +199,216 @@ export function EqaSubjectTreeAdmin() {
     return name.toLowerCase().includes(kw) || code.toLowerCase().includes(kw);
   };
 
+  const visible = groups
+    .filter((g) => group === "all" || group === g.code)
+    .map((g) => ({
+      ...g,
+      children: (g.children || []).filter(
+        (c) => matchKw(c.name, c.code) || matchKw(g.name, g.code),
+      ),
+    }))
+    .filter((g) => g.children.length || matchKw(g.name, g.code));
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <header className="flex flex-wrap items-center gap-3">
+        <div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+          <ListTree className="size-5" />
+        </div>
+        <div className="mr-auto">
           <h1 className="text-lg font-semibold">EQA 科目树</h1>
           <p className="text-sm text-muted-foreground">
-            维护国家/省级分组与参评科目字典；被参评引用的科目不可删除。
+            {groups.length} 个分组 · {subjectCount} 个科目
           </p>
         </div>
-        <Button variant="outline" size="icon" onClick={load} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="刷新科目"
+            onClick={load}
+            disabled={loading}
+          >
+            <RefreshCw className={loading ? "animate-spin" : ""} />
+          </Button>
+          <Button variant="outline" onClick={() => openCreate("group")}>
+            新增分组
+          </Button>
+          <Button
+            disabled={!groups.length}
+            onClick={() => openCreate("boolean", group === "all" ? groups[0].code : group)}
+          >
+            <Plus />
+            新增科目
+          </Button>
+        </div>
+      </header>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-44 flex-1">
+          <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <Input
+            type="search"
+            aria-label="搜索科目"
+            className="pl-9"
+            placeholder="搜索分组、科目或编码"
+            value={keyword}
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              setOpenGroups({});
+            }}
+          />
+        </div>
+        <Select
+          value={group}
+          onValueChange={(v) => {
+            setGroup(v);
+            setOpenGroups({});
+          }}
+        >
+          <SelectTrigger aria-label="科目分组">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部分组</SelectItem>
+            {groups.map((g) => (
+              <SelectItem key={g.code} value={g.code}>
+                {g.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {(keyword || group !== "all") && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setKeyword("");
+              setGroup("all");
+            }}
+          >
+            重置
+          </Button>
+        )}
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="space-y-4">
+        {fieldError && !dialogOpen ? (
+          <p className="text-sm text-destructive">{fieldError}</p>
+        ) : null}
+        {loading ? (
+          <div className="flex justify-center py-8 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        ) : groups.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            暂无科目，点击「新增分组」或「新增科目」开始
+          </p>
+        ) : visible.length === 0 ? (
+          <p className="rounded-xl border border-dashed py-16 text-center text-sm text-muted-foreground">
+            未找到匹配科目
+          </p>
+        ) : (
+          visible.map((g) => {
+            const open = openGroups[g.code] !== false;
+            return (
+              <div key={g.code} className="overflow-hidden rounded-xl border bg-card shadow-sm">
+                <div className="flex flex-wrap items-center gap-1 bg-muted/50 px-3 py-2">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    className="flex min-w-32 flex-1 items-center gap-2 text-left text-sm font-semibold"
+                    onClick={() =>
+                      setOpenGroups((s) => ({ ...s, [g.code]: !(s[g.code] !== false) }))
+                    }
+                  >
+                    {open ? (
+                      <ChevronDown className="h-4 w-4" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4" />
+                    )}
+                    {g.name}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {(g.children || []).length} 科
+                    </span>
+                  </button>
+                  <Button size="sm" variant="ghost" onClick={() => startEdit(g.code)}>
+                    编辑
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => openCreate("boolean", g.code)}>
+                    加科目
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`删除${g.name}`}
+                    disabled={!!groups.find((row) => row.code === g.code)?.children?.length}
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => onDelete(g.code)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                {open ? (
+                  <ul className="divide-y border-t">
+                    {g.children.map((c) => (
+                      <li
+                        key={c.code}
+                        className="grid grid-cols-[minmax(0,1fr)_auto_auto] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4rem_auto] items-center gap-x-2 px-3 py-2 hover:bg-muted/30 text-sm"
+                      >
+                        <span className="break-all font-medium" title={c.name}>
+                          {c.name}
+                        </span>
+                        <span
+                          className="hidden lg:block truncate font-mono text-xs text-muted-foreground"
+                          title={c.code}
+                        >
+                          {c.code}
+                        </span>
+                        <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                          {(c.usageCount || 0) > 0 ? `${c.usageCount} 次` : ""}
+                        </span>
+                        <div className="flex shrink-0 justify-end gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => startEdit(c.code)}>
+                            编辑
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`删除${c.name}`}
+                            disabled={!!c.usageCount}
+                            title={c.usageCount ? "已被参评记录引用" : "删除"}
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={() => onDelete(c.code)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                    {g.children.length === 0 ? (
+                      <li className="px-3 py-2 text-xs text-muted-foreground">
+                        暂无科目，点击「加科目」添加
+                      </li>
+                    ) : null}
+                  </ul>
+                ) : null}
+              </div>
+            );
+          })
+        )}
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">科目目录</CardTitle>
-              <CardDescription>当前科目 {subjectCount} 个</CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                className="w-full sm:w-[200px]"
-                placeholder="筛选名称/编码"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-              />
-              <Button variant="outline" size="sm" onClick={() => openCreate("group")}>
-                <Plus className="mr-1 h-4 w-4" />
-                新增分组
-              </Button>
-              <Button size="sm" onClick={() => openCreate("boolean", "scope.national")}>
-                <Plus className="mr-1 h-4 w-4" />
-                新增科目
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {fieldError && !dialogOpen ? (
-            <p className="text-sm text-destructive">{fieldError}</p>
-          ) : null}
-          {loading ? (
-            <div className="flex justify-center py-8 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
-          ) : groups.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              暂无科目，点击「新增分组」或「新增科目」开始
-            </p>
-          ) : (
-            groups.map((g) => {
-              const kids = (g.children || []).filter(
-                (c) => matchKw(c.name, c.code) || matchKw(g.name, g.code),
-              );
-              if (keyword.trim() && !matchKw(g.name, g.code) && kids.length === 0) return null;
-              const open = openGroups[g.code] !== false;
-              return (
-                <div key={g.code} className="rounded-lg border">
-                  <div className="flex items-center gap-2 px-3 py-2">
-                    <button
-                      type="button"
-                      className="flex flex-1 items-center gap-2 text-left text-sm font-semibold"
-                      onClick={() =>
-                        setOpenGroups((s) => ({ ...s, [g.code]: !(s[g.code] !== false) }))
-                      }
-                    >
-                      {open ? (
-                        <ChevronDown className="h-4 w-4" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4" />
-                      )}
-                      {g.name}
-                      <Badge variant="outline" className="font-normal">
-                        分组
-                      </Badge>
-                      <span className="text-xs font-normal text-muted-foreground">{g.code}</span>
-                      <span className="text-xs font-normal text-muted-foreground">
-                        {(g.children || []).length} 科
-                      </span>
-                    </button>
-                    <Button size="sm" variant="ghost" onClick={() => startEdit(g.code)}>
-                      编辑
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => openCreate("boolean", g.code)}>
-                      加科目
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      onClick={() => onDelete(g.code)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  {open ? (
-                    <ul className="divide-y border-t">
-                      {(g.children || [])
-                        .filter((c) => matchKw(c.name, c.code))
-                        .map((c) => (
-                          <li
-                            key={c.code}
-                            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_3rem_auto] items-center gap-x-3 px-3 py-1.5 text-sm"
-                          >
-                            <span className="truncate font-medium" title={c.name}>
-                              {c.name}
-                            </span>
-                            <span
-                              className="truncate font-mono text-xs text-muted-foreground"
-                              title={c.code}
-                            >
-                              {c.code}
-                            </span>
-                            <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                              {(c.usageCount || 0) > 0 ? `${c.usageCount} 次` : ""}
-                            </span>
-                            <div className="flex shrink-0 justify-end gap-1">
-                              <Button size="sm" variant="ghost" onClick={() => startEdit(c.code)}>
-                                编辑
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-destructive"
-                                onClick={() => onDelete(c.code)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </li>
-                        ))}
-                      {(g.children || []).filter((c) => matchKw(c.name, c.code)).length === 0 ? (
-                        <li className="px-3 py-2 text-xs text-muted-foreground">
-                          暂无科目，点击「加科目」添加
-                        </li>
-                      ) : null}
-                    </ul>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
-
-      <Dialog open={dialogOpen} onOpenChange={closeDialog}>
-        <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-10">
-            <DialogTitle>
-              {editingCode
-                ? `编辑${form.valueType === "group" ? "分组" : "科目"}`
-                : `新增${form.valueType === "group" ? "分组" : "科目"}`}
-            </DialogTitle>
-            <DialogDescription>
-              {form.valueType === "group"
-                ? "分组是顶层节点，例如国家室间质评、省级室间质评。"
-                : "科目挂在分组下，勾选科目即算参与该级 EQA。编码创建后不可改。"}
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={onSubmit}
-            className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pt-4"
-          >
-            {fieldError ? <p className="text-sm text-destructive">{fieldError}</p> : null}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>类型 *</Label>
-                <Select
-                  value={form.valueType}
-                  onValueChange={(v) => {
-                    const valueType = v as FormState["valueType"];
-                    setForm((f) => ({
-                      ...f,
-                      valueType,
-                      parentCode: valueType === "group" ? "" : f.parentCode || "scope.national",
-                    }));
-                  }}
-                  disabled={!!editingCode}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="group">分组</SelectItem>
-                    <SelectItem value="boolean">科目</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {form.valueType !== "group" ? (
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>父分组 *</Label>
-                  <Select
-                    value={form.parentCode || undefined}
-                    onValueChange={(v) => setForm((f) => ({ ...f, parentCode: v }))}
-                    disabled={!!editingCode}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="选择父分组" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {groups.map((g) => (
-                        <SelectItem key={g.code} value={g.code}>
-                          {g.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ) : null}
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>名称 *</Label>
-                <Input
-                  required
-                  value={form.name}
-                  placeholder={form.valueType === "group" ? "如 国家室间质评" : "如 常规化学A"}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>编码 *</Label>
-                <Input
-                  required
-                  value={form.code}
-                  placeholder={
-                    form.valueType === "group" ? "scope.national" : "national.chem_a"
-                  }
-                  onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
-                  disabled={!!editingCode}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>排序</Label>
-                <Input
-                  type="number"
-                  value={form.sortOrder}
-                  onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
-                />
-              </div>
-            </div>
-            <DialogFooter className="sticky bottom-0 z-10 -mx-5 gap-2 border-t bg-background px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-end [&>button]:w-full sm:[&>button]:w-auto">
-              <Button type="button" variant="outline" onClick={() => closeDialog(false)} disabled={saving}>
-                取消
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {editingCode ? "保存修改" : `新增${form.valueType === "group" ? "分组" : "科目"}`}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <SubjectDialog
+        {...{
+          dialogOpen,
+          closeDialog,
+          saving,
+          editingCode,
+          form,
+          setForm,
+          fieldError,
+          groups,
+          onSubmit,
+        }}
+      />
       {confirmDlg.dialog}
     </>
   );

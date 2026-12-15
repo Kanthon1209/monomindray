@@ -7,7 +7,7 @@
 | 登录与认证 | ../lib/auth | handler/loginhandler、logic/loginlogic |
 | 用户管理 | users/UsersPage、PasswordResetsPage、AccountList、../lib/users-admin | handler/adminuserhandler、logic/adminuserlogic |
 | 密码重置 | ../lib/password-reset | handler/passwordresethandler、logic/passwordresetlogic |
-| 地图看板 | ../app/components/ChinaMap、HospitalPanel、HospitalDetailSheet、hospitals/api | handler/hospitals、logic/hospitallogic |
+| 地图看板、分析报告 | dashboard/analysisReport、 ../app/components/ChinaMap、HospitalPanel、HospitalDetailSheet、hospitals/api | handler/hospitals、logic/hospitallogic |
 | 模板列表、增删改 | surveys/templates/TemplateList、templateActions | logic/survey_templates |
 | 字段映射、模板校验 | surveys/templates/fieldMapping、schemaRules、fieldActions | logic/survey_validation |
 | 模板分组、拖拽排序 | surveys/templates/TemplateEditor、sectionActions | logic/survey_templates |
@@ -21,13 +21,13 @@
 | 审批差异 | surveys/review/ApproveOverwriteDialog | logic/survey_approve_preview、survey_preview_* |
 | 写回医院与设备 | surveys/review/api | logic/survey_publish_plan、survey_publish_hospital、survey_publish_devices |
 | 撤销审批 | surveys/review/useReview | logic/survey_unapprove、survey_snapshot、survey_restore |
-| 客户管理页 | customers/useCustomers、CustomerDialog、AddDeviceDialog | logic/hospitallogic、devicelogic |
+| 客户管理页 | customers/CustomersPage、useCustomers、CustomerDialog、AddDeviceDialog | logic/hospitallogic、devicelogic |
 | 客户阶段、屏蔽未提交和测试 | customers/customer-stage-panel、StageSettings | 前端筛选 |
 | 医院、联系人 | hospitals/api、customers/api | handler/hospitals、customers |
 | 设备管理 | devices/DevicesPage、DeviceList、DeviceStatusBadge、api | logic/devicelogic |
 | 设备必填项与展示 | devices/deviceBlock、DeviceBlockField | logic/devicelogic、survey_device_validation |
 | 检测项目 | assays/AssayProjectsPage、api、AssayTreeField | logic/assayprojectlogic |
-| EQA 字典、参评、看板 | eqa/api、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |
+| EQA 字典、参评、看板 | eqa/api、EqaDashboardPage、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |
 | EQA 问卷回写 | eqa/ParticipationField | logic/eqa_writeback、eqa_hospital |
 
 ## 跨模块修改
