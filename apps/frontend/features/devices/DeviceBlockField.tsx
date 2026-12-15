@@ -19,7 +19,7 @@ import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useState, useMemo, useEffect } from "react";
 import { type AssayTreeNode, fetchAssayTree } from "@/features/assays/api";
 import { fetchDeviceBrandSuggestions } from "@/features/devices/api";
-import { ChevronDown, ChevronUp, Trash2, Plus } from "lucide-react";
+import { ChevronDown, ChevronUp, Cpu, Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ComboboxInput } from "@/components/ui/combobox-input";
@@ -209,13 +209,17 @@ export function DeviceBlockField({
                 key={index}
                 type="button"
                 onClick={() => toggleExpanded(index)}
-                className="flex w-full items-center gap-2 rounded-md border bg-muted/20 px-3 py-2.5 text-left transition-colors hover:bg-muted/40"
+                aria-expanded={false}
+                className="group flex w-full items-center gap-3 rounded-xl border bg-card px-3 py-3 text-left shadow-sm transition-colors hover:border-primary/30 hover:bg-primary/[0.03] focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
               >
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <Cpu className="size-5" />
+                </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
+                  <div className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">
                     {deviceSummaryLine(row, lines)}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  <div className="mt-1 text-xs tabular-nums text-muted-foreground">
                     设备 #{index + 1}
                     {(row.reagentBrand || "").trim()
                       ? ` · 试剂 ${(row.reagentBrand || "").trim()}`
@@ -225,22 +229,24 @@ export function DeviceBlockField({
                       : ""}
                   </div>
                 </div>
-                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
               </button>
             );
           }
 
           return (
-            <div key={index} className="space-y-3 rounded-md border border-dashed p-3">
-              <div className="flex items-center justify-between gap-2">
+            <div key={index} className="space-y-4 rounded-xl border border-primary/25 bg-card p-3 shadow-sm sm:p-4">
+              <div className="flex items-center justify-between gap-2 border-b pb-3">
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  aria-expanded={filled || disabled ? true : undefined}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left text-primary"
                   onClick={() => {
                     if (filled || disabled) toggleExpanded(index);
                   }}
                 >
-                  <p className="text-sm font-medium">设备 #{index + 1}</p>
+                  <Cpu className="size-4 shrink-0" />
+                  <span className="text-sm font-semibold">设备 #{index + 1}</span>
                   {filled || disabled ? (
                     <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
                   ) : null}
@@ -250,6 +256,8 @@ export function DeviceBlockField({
                     type="button"
                     size="sm"
                     variant="ghost"
+                    aria-label={`删除设备 #${index + 1}`}
+                    className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     onClick={async () => {
                       const ok = await confirmDlg.ask({
                         title: "删除设备",
@@ -649,7 +657,7 @@ export function DeviceBlockField({
             type="button"
             size="sm"
             variant="outline"
-            className="w-full sm:w-auto"
+            className="w-full rounded-xl border-dashed text-primary hover:bg-primary/5 hover:text-primary"
             onClick={addDevice}
           >
             <Plus className="mr-1 h-4 w-4" />
