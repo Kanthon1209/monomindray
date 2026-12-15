@@ -33,26 +33,6 @@ function normalizeCityName(name: string): string {
   return n.endsWith("市") ? n : `${n}市`;
 }
 
-/** Cities drawn on the Anhui map, including those with no archive customers. */
-const ANHUI_CITY_NAMES = [
-  "安庆市",
-  "蚌埠市",
-  "亳州市",
-  "池州市",
-  "滁州市",
-  "阜阳市",
-  "合肥市",
-  "淮北市",
-  "淮南市",
-  "黄山市",
-  "六安市",
-  "马鞍山市",
-  "宿州市",
-  "铜陵市",
-  "芜湖市",
-  "宣城市",
-];
-
 export default function DashboardPage() {
   const isDesktop = useIsDesktop();
   const [filters, setFilters] = useState<FilterOptions>(defaultFilters);
@@ -155,8 +135,8 @@ export default function DashboardPage() {
 
   const cities = useMemo(
     () =>
-      Array.from(new Set(baseline.map((h) => normalizeCityName(h.city)).filter(Boolean))).sort((a, b) =>
-        a.localeCompare(b, "zh-CN"),
+      Array.from(new Set(baseline.map((h) => normalizeCityName(h.city)).filter(Boolean))).sort(
+        (a, b) => a.localeCompare(b, "zh-CN"),
       ),
     [baseline],
   );
@@ -228,9 +208,12 @@ export default function DashboardPage() {
 
   const selectedStageLabel = selectedStageKey ? customerStageLabel(selectedStageKey) : null;
   const regionLabel =
-    ({ all: "安徽全省", wanbei: "皖北", wanzhong: "皖中", wannan: "皖南" } as Record<string, string>)[
-      filters.region
-    ] || filters.region;
+    (
+      { all: "安徽全省", wanbei: "皖北", wanzhong: "皖中", wannan: "皖南" } as Record<
+        string,
+        string
+      >
+    )[filters.region] || filters.region;
 
   const analysisReport = useMemo<AnalysisReportInput>(() => {
     const filterRows: AnalysisReportInput["filters"] = [
@@ -252,26 +235,19 @@ export default function DashboardPage() {
       },
     ];
 
-    const generatedAt = formatShanghaiDateTime(new Date().toISOString()) + "（北京时间）";
-
-    const counts = new Map<string, number>();
-    for (const h of stageFilteredListHospitals) {
-      const city = normalizeCityName(h.city);
-      if (city) counts.set(city, (counts.get(city) ?? 0) + 1);
-    }
-    const cityNames = new Set([...ANHUI_CITY_NAMES, ...counts.keys()]);
-    const cityCounts = Array.from(cityNames)
-      .sort((a, b) => a.localeCompare(b, "zh-CN"))
-      .map((name) => ({ name, value: counts.get(name) || 0 }));
-
     return {
-      generatedAt,
+      get generatedAt() {
+        return formatShanghaiDateTime(new Date().toISOString()) + "（北京时间）";
+      },
       filters: filterRows,
-      cityCounts,
+
       hospitals: stageFilteredListHospitals.map((h) => ({
         name: resolveArchiveField(h, "customerName") || h.name,
         city: normalizeCityName(h.city) || h.city || "",
         customerLevel: resolveArchiveField(h, "customerLevel").trim(),
+        stage: customerStageLabel(resolveCustomerStageKey(h)),
+        devices: h.deviceCount,
+        models: h.deviceModels || [],
       })),
     };
   }, [

@@ -6,7 +6,7 @@ import {
   emptyDeviceForm,
   kindFromType,
 } from "@/features/customers/formOptions";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import {
   type ChinaPcaData,
   loadChinaPca,
@@ -60,7 +60,12 @@ export function useCustomers() {
   }, []);
   const [items, setItems] = useState<Hospital[]>([]);
   const [total, setTotal] = useState(0);
-  const [keyword, setKeyword] = useState("");
+  const [keyword, setSearch] = useState("");
+  const requestId = useRef(0);
+  const setKeyword = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
   const [page, setPage] = useState(1);
   const pageSize = 50;
   const [loading, setLoading] = useState(true);
@@ -83,27 +88,36 @@ export function useCustomers() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    // sort=updated: newest edits/creates first so 客户管理新建 immediately visible
-    const res = await listHospitals({
-      keyword: keyword.trim() || undefined,
-      sort: "updated",
-      page,
-      pageSize,
-    });
-    if (res.error) setError(res.error);
-    setItems(res.items);
-    setTotal(res.total);
-    setLoading(false);
-  }, [keyword, page, pageSize]);
-
+    const id = ++requestId.current;
+    try {
+      // sort=updated: newest edits/creates first so 客户管理新建 immediately visible
+      const res = await listHospitals({
+        keyword: keyword.trim() || undefined,
+        sort: "updated",
+        page,
+        pageSize,
+      });
+      if (id !== requestId.current) return;
+      if (res.error) setError(res.error);
+      else if (page > 1 && !res.items.length) {
+        setPage(Math.max(1, Math.ceil(res.total / pageSize)));
+        return;
+      }
+      setItems(res.items);
+      setTotal(res.total);
+    } catch {
+      if (id === requestId.current) setError("客户加载失败，请重试");
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, [keyword, page, pageSize, setPage]);
   useEffect(() => {
-    load();
-  }, [load]);
-
-  // Reset to first page when search changes
-  useEffect(() => {
-    setPage(1);
-  }, [keyword]);
+    requestId.current++;
+    const timer = setTimeout(load, keyword ? 250 : 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [load, keyword]);
 
   const loadDevices = useCallback(async (hospitalId: string) => {
     setDevicesLoading(true);

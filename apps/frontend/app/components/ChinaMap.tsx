@@ -1022,7 +1022,10 @@ export function AnhuiMap({
     })();
   }, [requireChart, showFeedback]);
 
+  const [exporting, setExporting] = useState(false);
   const handleExportAnalysisReport = useCallback(() => {
+    if (exporting) return;
+    setExporting(true);
     void (async () => {
       try {
         const report = analysisReportRef.current;
@@ -1030,9 +1033,11 @@ export function AnhuiMap({
         await downloadAnalysisReportPdf(report, stampFilename("分析报告", "pdf"));
       } catch (err) {
         showFeedback(err instanceof Error ? err.message : "分析报告导出失败");
+      } finally {
+        setExporting(false);
       }
     })();
-  }, [showFeedback]);
+  }, [showFeedback, exporting]);
 
   // Shortcuts only while the map panel is hovered or focused (avoid stealing browser globals).
   useEffect(() => {
@@ -1113,11 +1118,12 @@ export function AnhuiMap({
           <button
             type="button"
             className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-muted"
+            disabled={exporting}
             onClick={handleExportAnalysisReport}
             title="导出分析报告 PDF"
           >
             <FileDown size={15} />
-            导出报告
+            {exporting ? "生成中…" : "导出报告"}
           </button>
         </div>
       </div>
