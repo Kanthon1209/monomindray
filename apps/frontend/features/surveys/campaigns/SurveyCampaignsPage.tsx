@@ -1,7 +1,6 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import {
   Send,
-  X,
   Plus,
   Loader2,
   Download,
@@ -24,6 +23,13 @@ import {
 import { CampaignProgressPanel } from "../progress/campaign-progress-panel";
 import { Suspense } from "react";
 import { useCampaigns } from "./useCampaigns";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { CampaignForm } from "./CampaignForm";
 import { CampaignTable } from "./CampaignTable";
 
@@ -69,18 +75,9 @@ function SurveyCampaignsPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {tab === "overview" ? (
-                <Button className="min-h-10 shrink-0" onClick={() => setShowForm((v) => !v)}>
-                  {showForm ? (
-                    <>
-                      <X className="mr-1 h-4 w-4" />
-                      取消
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="mr-1 h-4 w-4" />
-                      新建发放
-                    </>
-                  )}
+                <Button className="min-h-10 shrink-0" onClick={() => setShowForm(true)}>
+                  <Plus className="mr-1 h-4 w-4" />
+                  新建发放
                 </Button>
               ) : null}
               <DropdownMenu>
@@ -178,7 +175,8 @@ function SurveyCampaignsPage() {
               </div>
               <Button
                 variant="outline"
-                size="icon" aria-label="刷新列表"
+                size="icon"
+                aria-label="刷新列表"
                 onClick={() => {
                   if (tab === "progress") setProgressNonce((n) => n + 1);
                   else void load();
@@ -196,14 +194,30 @@ function SurveyCampaignsPage() {
             <CampaignProgressPanel refreshNonce={progressNonce} />
           ) : (
             <>
-              {showForm ? <CampaignForm state={state} /> : null}
-
               <CampaignTable state={state} />
             </>
           )}
         </CardContent>
       </Card>
       {confirmDlg.dialog}
+      <Dialog
+        open={showForm}
+        onOpenChange={(open) => {
+          if (!state.saving) setShowForm(open);
+        }}
+      >
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] sm:max-w-[min(48rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="shrink-0 border-b px-6 py-5 pr-10">
+            <DialogTitle>新建问卷发放</DialogTitle>
+            <DialogDescription>
+              配置发放方式、模板和接收对象，创建后即可开始采集。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex min-h-0 flex-col">
+            <CampaignForm state={state} />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

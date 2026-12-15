@@ -11,6 +11,10 @@ export type StatusFilter = "all" | "pending" | "approved" | "rejected";
 
 export function statusBadge(status?: string) {
   switch (status) {
+    case "used":
+      return <Badge variant="outline">已使用</Badge>;
+    case "expired":
+      return <Badge variant="outline">已过期</Badge>;
     case "approved":
       return <Badge variant="success">已通过</Badge>;
     case "rejected":
@@ -48,7 +52,7 @@ export function roleLabel(role?: string) {
   return role === "admin" ? "管理员" : "采集员";
 }
 
-export function useAdminUsers(status: StatusFilter) {
+export function useAdminUsers(status: StatusFilter, enabled: boolean) {
   const [items, setItems] = useState<User[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -56,30 +60,36 @@ export function useAdminUsers(status: StatusFilter) {
   const [error, setError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
+    if (!enabled) return;
     const token = getAuthToken();
     if (!token) return;
     setLoading(true);
     setError(null);
     try {
-      const resp = await request("ListUsers", {
-        query: { status: status === "all" ? undefined : status, page: 1, pageSize: 50 },
-        token,
-      });
-      if (!resp.ok) {
-        setError(await readError(resp));
-        setItems([]);
-        setTotal(0);
-        return;
+      const users: User[] = [];
+      for (let page = 1; ; page++) {
+        const resp = await request("ListUsers", {
+          query: { status: status === "all" ? undefined : status, page, pageSize: 100 },
+          token,
+        });
+        if (!resp.ok) {
+          setError(await readError(resp));
+          setItems([]);
+          setTotal(0);
+          return;
+        }
+        const data = await resp.json();
+        users.push(...(data.items || []).map(mapUser));
+        if (!data.items?.length || users.length >= data.total) break;
       }
-      const data = await resp.json();
-      setItems((data.items || []).map(mapUser));
-      setTotal(data.total || 0);
+      setItems(users);
+      setTotal(users.length);
     } catch {
       setError("加载用户列表失败");
     } finally {
       setLoading(false);
     }
-  }, [status]);
+  }, [status, enabled]);
 
   useEffect(() => {
     loadUsers();
