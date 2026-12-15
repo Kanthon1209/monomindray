@@ -141,159 +141,161 @@ export function CreateDeviceDialog({
           </div>
         </DialogHeader>
         <form onSubmit={onCreate} className="flex min-h-0 flex-col">
-          <fieldset
-            disabled={saving}
-            className="min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain p-5 [&_label]:text-xs [&_label]:text-muted-foreground [&_input]:shadow-none [&_button]:shadow-none"
-          >
-            <h3 className="text-sm font-semibold">设备信息</h3>
-            <div className="grid gap-3 sm:grid-cols-2 [&>div]:min-w-0">
-              <div className="space-y-2 sm:col-span-2">
-                <Label>
-                  医院 <span className="text-primary">*</span>
-                </Label>
-                <Select
-                  value={form.hospitalId}
-                  onValueChange={(v) => setForm((f) => ({ ...f, hospitalId: v }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="选择医院" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {hospitals.map((h) => (
-                      <SelectItem key={h.id} value={h.id}>
-                        {h.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+          <div className="min-h-0 overflow-y-auto overscroll-contain">
+            <fieldset
+              disabled={saving}
+              className="min-w-0 space-y-4 p-5 [&_label]:text-xs [&_label]:text-muted-foreground [&_input]:shadow-none [&_button]:shadow-none"
+            >
+              <h3 className="text-sm font-semibold">设备信息</h3>
+              <div className="grid gap-3 sm:grid-cols-2 [&>div]:min-w-0">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>
+                    医院 <span className="text-primary">*</span>
+                  </Label>
+                  <Select
+                    value={form.hospitalId}
+                    onValueChange={(v) => setForm((f) => ({ ...f, hospitalId: v }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="选择医院" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {hospitals.map((h) => (
+                        <SelectItem key={h.id} value={h.id}>
+                          {h.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>所属公司</Label>
+                  <ComboboxInput
+                    value={form.brand}
+                    options={brandOptions}
+                    placeholder="输入或选择公司（可自定义）"
+                    onChange={(v) => setForm((f) => ({ ...f, brand: v }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>产线</Label>
+                  <Select
+                    value={form.category}
+                    onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>
+                    机型 <span className="text-primary">*</span>
+                  </Label>
+                  <Input
+                    value={form.model}
+                    onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>序列号</Label>
+                  <Input
+                    value={form.serialNo}
+                    onChange={(e) => setForm((f) => ({ ...f, serialNo: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <h3 className="border-t pt-4 text-sm font-semibold">装机信息</h3>
+              <div className="grid gap-3 sm:grid-cols-3 [&>div]:min-w-0">
+                <div className="space-y-2">
+                  <Label>安装日期</Label>
+                  <DateMaskInput
+                    label="安装日期"
+                    value={form.installedAt}
+                    onChange={(next) => setForm((f) => ({ ...f, installedAt: next }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>到期时间</Label>
+                  <DateMaskInput
+                    label="到期时间"
+                    value={form.enabledAt}
+                    onChange={(next) => setForm((f) => ({ ...f, enabledAt: next }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>使用位置</Label>
+                  <Select
+                    value={form.usageLocation || undefined}
+                    onValueChange={(v) => setForm((f) => ({ ...f, usageLocation: v }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="选择使用位置" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DEVICE_USAGE_LOCATION_OPTIONS.map((opt) => (
+                        <SelectItem key={opt} value={opt}>
+                          {opt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <h3 className="border-t pt-4 text-sm font-semibold">使用与联系信息</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>试剂品牌</Label>
+                  <Input
+                    value={form.reagentBrand}
+                    onChange={(e) => setForm((f) => ({ ...f, reagentBrand: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>月样本量</Label>
+                  <Input
+                    value={form.monthlySampleVolume}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        monthlySampleVolume: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>科室负责人</Label>
+                  <Input
+                    value={form.deptHead}
+                    onChange={(e) => setForm((f) => ({ ...f, deptHead: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>渠道CSA</Label>
+                  <Input
+                    value={form.channelCsa}
+                    onChange={(e) => setForm((f) => ({ ...f, channelCsa: e.target.value }))}
+                  />
+                </div>
               </div>
               <div className="space-y-2">
-                <Label>所属公司</Label>
-                <ComboboxInput
-                  value={form.brand}
-                  options={brandOptions}
-                  placeholder="输入或选择公司（可自定义）"
-                  onChange={(v) => setForm((f) => ({ ...f, brand: v }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>产线</Label>
-                <Select
-                  value={form.category}
-                  onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c) => (
-                      <SelectItem key={c.value} value={c.value}>
-                        {c.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>
-                  机型 <span className="text-primary">*</span>
-                </Label>
+                <Label>备注</Label>
                 <Input
-                  value={form.model}
-                  onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
-                  required
+                  value={form.remark}
+                  onChange={(e) => setForm((f) => ({ ...f, remark: e.target.value }))}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>序列号</Label>
-                <Input
-                  value={form.serialNo}
-                  onChange={(e) => setForm((f) => ({ ...f, serialNo: e.target.value }))}
-                />
-              </div>
-            </div>
-            <h3 className="border-t pt-4 text-sm font-semibold">装机信息</h3>
-            <div className="grid gap-3 sm:grid-cols-3 [&>div]:min-w-0">
-              <div className="space-y-2">
-                <Label>安装日期</Label>
-                <DateMaskInput
-                  label="安装日期"
-                  value={form.installedAt}
-                  onChange={(next) => setForm((f) => ({ ...f, installedAt: next }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>到期时间</Label>
-                <DateMaskInput
-                  label="到期时间"
-                  value={form.enabledAt}
-                  onChange={(next) => setForm((f) => ({ ...f, enabledAt: next }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>使用位置</Label>
-                <Select
-                  value={form.usageLocation || undefined}
-                  onValueChange={(v) => setForm((f) => ({ ...f, usageLocation: v }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="选择使用位置" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DEVICE_USAGE_LOCATION_OPTIONS.map((opt) => (
-                      <SelectItem key={opt} value={opt}>
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <h3 className="border-t pt-4 text-sm font-semibold">使用与联系信息</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>试剂品牌</Label>
-                <Input
-                  value={form.reagentBrand}
-                  onChange={(e) => setForm((f) => ({ ...f, reagentBrand: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>月样本量</Label>
-                <Input
-                  value={form.monthlySampleVolume}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      monthlySampleVolume: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>科室负责人</Label>
-                <Input
-                  value={form.deptHead}
-                  onChange={(e) => setForm((f) => ({ ...f, deptHead: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>渠道CSA</Label>
-                <Input
-                  value={form.channelCsa}
-                  onChange={(e) => setForm((f) => ({ ...f, channelCsa: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>备注</Label>
-              <Input
-                value={form.remark}
-                onChange={(e) => setForm((f) => ({ ...f, remark: e.target.value }))}
-              />
-            </div>
-          </fieldset>
-          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end border-t bg-muted/25 px-5 py-3">
+            </fieldset>
+          </div>
+          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end border-t bg-card px-5 py-3">
             {formError && (
               <p role="alert" className="mr-auto text-sm text-destructive">
                 {formError}
