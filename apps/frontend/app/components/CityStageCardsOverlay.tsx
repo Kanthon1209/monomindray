@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronRight, GripHorizontal, MapPin, X } from "lucide-react";
 
 import { CUSTOMER_STAGE_OPTIONS, resolveArchiveField } from "@/lib/hospital-archive";
 import { useShowUnsetStageCustomers } from "@/lib/display-prefs";
@@ -1131,7 +1131,7 @@ export function SingleCityStageCardOverlay({
             <path
               d={leader.d}
               fill="none"
-              stroke="#475569"
+              stroke="#be3441" strokeDasharray="4 4"
               strokeWidth={1.4}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -1147,7 +1147,7 @@ export function SingleCityStageCardOverlay({
         role="dialog"
         aria-label={`${city.name} · 客户阶段分布`}
         className={cn(
-          "pointer-events-auto absolute flex max-h-[min(70%,480px)] w-[min(320px,calc(100%-16px))] flex-col overflow-hidden rounded-lg border bg-background/95 shadow-lg ring-1 ring-black/5 backdrop-blur-sm",
+          "pointer-events-auto absolute flex max-h-[min(76%,390px)] w-[min(296px,calc(100%-16px))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-[0_12px_36px_-8px_rgba(15,23,42,0.24)] motion-safe:animate-in motion-safe:fade-in duration-150",
         )}
         style={{
           left: pos?.left ?? 0,
@@ -1158,7 +1158,7 @@ export function SingleCityStageCardOverlay({
       >
         <div
           className={cn(
-            "shrink-0 cursor-grab touch-none select-none border-b px-3 py-2.5",
+            "shrink-0 cursor-grab touch-none select-none bg-linear-to-b from-primary/5 to-transparent px-3.5 pt-3 pb-2",
             dragging && "cursor-grabbing",
           )}
           onPointerDown={onHeaderPointerDown}
@@ -1167,30 +1167,20 @@ export function SingleCityStageCardOverlay({
           onPointerCancel={endDrag}
           title="拖动标题栏可移动卡片"
         >
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">
-              {city.name} · 客户阶段分布
-            </h3>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="text-xs tabular-nums text-muted-foreground">
-                <b className="text-foreground">{city.total}</b> 家
-              </span>
-              <button
-                type="button"
-                aria-label="关闭卡片"
-                title="关闭卡片"
-                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={handleClose}
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
+          <div className="flex items-center gap-2">
+            <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+              <MapPin className="size-4" />
+            </span>
+            <h3 className="truncate text-base font-semibold">{city.name}</h3>
+            <span className="text-xs tabular-nums text-muted-foreground">{city.total} 家客户</span>
+            <GripHorizontal className="ml-auto size-4 text-muted-foreground/50" />
+            <button type="button" aria-label="关闭卡片" title="关闭卡片" onClick={handleClose}
+              className="grid size-7 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">
+              <X className="size-4" />
+            </button>
           </div>
-          <div
-            className="relative mt-3 mb-0.5"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            <div className="flex h-1.5 w-full items-end overflow-visible rounded-full bg-muted">
+          <div className="relative mt-3" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="flex h-2 w-full items-end overflow-visible rounded-full bg-muted">
               {barTotal > 0
                 ? city.stages
                     .filter((s) => s.customers.length > 0)
@@ -1240,8 +1230,8 @@ export function SingleCityStageCardOverlay({
                               // Hover thickens around the bar's vertical
                               // center (origin-center) with no upward lift, so
                               // clicking a segment never makes it jump up.
-                              "block h-1.5 w-full origin-center rounded-sm transition-[transform,opacity,filter] duration-200 ease-out",
-                              isHovered && "scale-y-[1.6] brightness-110",
+                              "block h-2 w-full origin-center rounded-xs transition-[transform,opacity,filter] duration-200 ease-out",
+                              isHovered && "scale-y-[1.3] brightness-110",
                             )}
                             style={{
                               backgroundColor: s.color,
@@ -1253,78 +1243,46 @@ export function SingleCityStageCardOverlay({
                     })
                 : null}
             </div>
-            {selectedStage ? (
-              <div className="mt-2 flex items-center">
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 rounded-full border border-[#c4161c]/30 bg-[#c4161c]/10 px-2 py-0.5 text-[10px] font-medium text-[#c4161c]"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setLocalStageKey(null);
-                    onSelectedStageChange?.(null);
-                  }}
-                  title="清除阶段筛选"
-                >
-                  已选：{selectedStage.label} · {selectedStage.customers.length}{" "}
-                  家
-                  <X className="size-3" />
-                </button>
-              </div>
-            ) : null}
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
-          {city.total === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">
-              暂无客户
-            </div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-2.5 pb-2.5 text-xs">
+          {barTotal === 0 ? (
+            <div className="py-5 text-center text-muted-foreground">暂无客户</div>
           ) : (
-            city.stages
-              .filter((s) => s.customers.length > 0)
-              .map((s) => {
-                const stageSelected = localStageKey === s.key;
-                return (
-                  <div key={s.key} className="mb-3 last:mb-0">
-                    <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-foreground">
-                      <span
-                        className="inline-block size-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: s.color }}
-                      />
-                      <span>{s.label}</span>
-                      <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
-                        {s.customers.length} 家
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pl-3.5">
-                      {s.customers.map((c) => (
-                        <button
-                          key={`${s.key}-${c.id}`}
-                          type="button"
-                          className={cn(
-                            "truncate rounded-sm px-0.5 text-left text-[11px] leading-5 transition-colors",
-                            stageSelected
-                              ? "bg-[#c4161c]/10 font-medium text-[#c4161c]"
-                              : "text-muted-foreground",
-                            onCustomerClick &&
-                              "cursor-pointer hover:underline",
-                            onCustomerClick &&
-                              !stageSelected &&
-                              "hover:text-foreground",
-                          )}
-                          title={c.name}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onCustomerClick?.(c.id);
-                          }}
-                        >
-                          {c.name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })
+            <>
+              <div className="grid grid-cols-2 gap-1">
+                {city.stages.filter((s) => s.customers.length).map((s) => (
+                  <button key={s.key} type="button" aria-pressed={selectedStage === s}
+                    onClick={() => toggleStage(s.key)}
+                    className="flex items-center gap-1.5 rounded-lg bg-muted/50 px-2 py-1.5 hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/25">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="truncate">{s.label}</span>
+                    <b className="ml-auto font-semibold tabular-nums">{s.customers.length}</b>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t px-1 pt-2 pb-1 text-muted-foreground">
+                <span>{selectedStage?.label ?? "全部客户"} · {selectedStage?.customers.length ?? barTotal} 家</span>
+                {selectedStage && (
+                  <button type="button" onClick={() => toggleStage(selectedStage.key)}
+                    className="flex items-center gap-1 text-primary hover:underline">
+                    清除筛选 <X className="size-3" />
+                  </button>
+                )}
+              </div>
+              {(selectedStage ? [selectedStage] : city.stages).map((s) =>
+                s.customers.map((c) => (
+                  <button key={c.id} type="button" title={c.name} onClick={() => onCustomerClick?.(c.id)}
+                    className="group flex w-full items-center gap-2 rounded-lg px-1.5 py-2 text-left hover:bg-primary/5 hover:text-primary">
+                    <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="sr-only">{s.label}</span>
+                    <span className="truncate">{c.name}</span>
+                    <ChevronRight className="ml-auto size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-primary" />
+                  </button>
+                )),
+              )}
+            </>
           )}
         </div>
       </div>
