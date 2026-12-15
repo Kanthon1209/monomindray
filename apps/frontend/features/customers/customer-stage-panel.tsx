@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import "./customer-stages.css";
+import { matchesStageSettings, StageSettings, useStageSettings } from "./StageSettings";
 
 const stages = [...CUSTOMER_STAGE_OPTIONS, "未填写", "其他"];
 const hues = ["#e36351", "#d68a12", "#088db5", "#079779", "#8190a6", "#9261cd"];
@@ -131,6 +132,7 @@ export function CustomerStagePanel({
   const [error, setError] = useState("");
 
   const { user } = useAuth();
+  const settings = useStageSettings(user?.id);
   const storageKey = "customer-stage-view:" + user?.id;
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
@@ -200,9 +202,10 @@ export function CustomerStagePanel({
       items.filter(
         (h) =>
           (!province || province === provinceOf(h)) &&
-          (!city || city === cityOf(h)),
+          (!city || city === cityOf(h)) &&
+          matchesStageSettings(h, settings.filters),
       ),
-    [items, province, city],
+    [items, province, city, settings.filters],
   );
   const { groups, regions, maximum } = useMemo(
     () => groupCustomers(scoped),
@@ -252,7 +255,7 @@ export function CustomerStagePanel({
   return (
     <div className="customer-stages space-y-4">
       <div className="flex flex-wrap gap-3 items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <MapPin size={16} className="text-muted-foreground" />
           <select
             aria-label="省份"
@@ -281,6 +284,10 @@ export function CustomerStagePanel({
               <option key={c}>{c}</option>
             ))}
           </select>
+          <StageSettings filters={settings.filters} onChange={(next) => {
+            settings.update(next);
+            choose();
+          }} />
         </div>
         <div className="flex items-center gap-1">
           <div className="flex rounded-lg bg-muted p-1">
@@ -327,6 +334,7 @@ export function CustomerStagePanel({
           </button>
         </div>
       </div>
+      {settings.saveError && <p role="alert" className="text-sm text-destructive">屏蔽设置仅本次有效，浏览器无法保存</p>}
       {storageError && (
         <p role="alert" className="text-sm text-destructive">
           当前浏览器无法保存默认视图

@@ -22,6 +22,7 @@
 | 写回医院与设备 | surveys/review/api | logic/survey_publish_plan、survey_publish_hospital、survey_publish_devices |
 | 撤销审批 | surveys/review/useReview | logic/survey_unapprove、survey_snapshot、survey_restore |
 | 客户管理页 | customers/useCustomers、CustomerDialog、AddDeviceDialog | logic/hospitallogic、devicelogic |
+| 客户阶段、屏蔽未提交和测试 | customers/customer-stage-panel、StageSettings | 前端筛选 |
 | 医院、联系人 | hospitals/api、customers/api | handler/hospitals、customers |
 | 设备必填项与展示 | devices/deviceBlock、DeviceBlockField | logic/devicelogic、survey_device_validation |
 | 检测项目 | assays/api、AssayTreeField | logic/assayprojectlogic |
