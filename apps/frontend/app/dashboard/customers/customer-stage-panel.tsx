@@ -1,97 +1,114 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil } from "lucide-react";
-
+import { memo, useEffect, useMemo, useState } from "react";
+import {
+  Building2,
+  ChartNoAxesColumnIncreasing,
+  CircleCheck,
+  Grid3x3,
+  Orbit,
+  Search,
+  Star,
+  X,
+  ArrowUpRight,
+  RefreshCw,
+  Layers3,
+  Heart,
+  Award,
+  MapPin,
+} from "lucide-react";
 import { listHospitals } from "@/lib/business";
 import { CUSTOMER_STAGE_OPTIONS } from "@/lib/hospital-archive";
 import type { Hospital } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DesktopTable,
-  MobileCardItem,
-  MobileCardList,
-} from "@/components/mobile-data-list";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import "./customer-stages.css";
 
-const FETCH_PAGE_SIZE = 5000;
-const MAX_PAGES = 50;
-
-const UNSET_KEY = "__unset__";
-const OTHER_KEY = "__other__";
-const ALL_KEY = "__all__";
-
-/** Ordinal palette for the four preset stages (progresses from early to late stage). */
-const STAGE_BAR_CLASS: Record<string, string> = {
-  覆盖不满足: "bg-rose-400",
-  覆盖满足: "bg-amber-400",
-  客户满意: "bg-sky-500",
-  客户认可: "bg-emerald-500",
-  [UNSET_KEY]: "bg-muted-foreground/30",
-  [OTHER_KEY]: "bg-violet-400",
+const stages = [...CUSTOMER_STAGE_OPTIONS, "未填写", "其他"];
+const hues = ["#e36351", "#d68a12", "#088db5", "#079779", "#8190a6", "#9261cd"];
+const icons = [Building2, Layers3, Heart, Award];
+const views = ["成长阶梯", "客户粒子", "区域矩阵"];
+const viewIcons = [ChartNoAxesColumnIncreasing, Orbit, Grid3x3];
+const stage = (h: Hospital) => {
+  const v = h.attributes?.customer_stage?.trim();
+  if (!v) return 4;
+  const i = stages.indexOf(v);
+  return i < 0 ? 5 : i;
 };
+const percent = (n: number, total: number) =>
+  (total ? (100 * n) / total : 0).toFixed(1) + "%";
+const distinct = (values: string[]) =>
+  Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, "zh"));
 
-type StageBucket = {
-  key: string;
-  label: string;
-  items: Hospital[];
-};
+const provinceOf = (h: Hospital) => h.province?.trim() || "未填写省份";
+const cityOf = (h: Hospital) => h.city?.trim() || "未填写城市";
+const regionOf = (h: Hospital) => provinceOf(h) + " · " + cityOf(h);
 
-function stageOf(h: Hospital): string {
-  return (h.attributes?.customer_stage || "").trim();
-}
-
-function bucketKeyOf(h: Hospital): string {
-  const stage = stageOf(h);
-  if (!stage) return UNSET_KEY;
-  if ((CUSTOMER_STAGE_OPTIONS as readonly string[]).includes(stage)) return stage;
-  return OTHER_KEY;
-}
-
-async function fetchAllHospitals(): Promise<{
-  items: Hospital[];
-  total: number;
-  error?: string;
-}> {
-  const all: Hospital[] = [];
-  let total = 0;
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await listHospitals({ page, pageSize: FETCH_PAGE_SIZE });
-    if (res.error) return { items: all, total, error: res.error };
-    all.push(...res.items);
-    total = res.total;
-    if (res.items.length < FETCH_PAGE_SIZE || all.length >= total) break;
+function groupCustomers(customers: Hospital[]) {
+  const groups = stages.map((): Hospital[] => []);
+  const rows = new Map<string, number[]>();
+  let maximum = 1;
+  for (const h of customers) {
+    const index = stage(h);
+    groups[index].push(h);
+    const key = regionOf(h);
+    const row = rows.get(key) ?? stages.map(() => 0);
+    row[index]++;
+    maximum = Math.max(maximum, row[index]);
+    rows.set(key, row);
   }
-  // Guard against duplicates if rows shift between pages.
-  const seen = new Set<string>();
-  const items = all.filter((h) => {
-    if (seen.has(h.id)) return false;
-    seen.add(h.id);
-    return true;
-  });
-  return { items, total: Math.max(total, items.length) };
+  return {
+    groups,
+    maximum,
+    regions: [...rows].sort(([a], [b]) => a.localeCompare(b, "zh")),
+  };
 }
 
-function percent(n: number, total: number): string {
-  if (total <= 0) return "0%";
-  const p = (n / total) * 100;
-  return `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
-}
-
-function stageBadge(h: Hospital) {
-  const stage = stageOf(h);
-  if (!stage) return <Badge variant="outline">未填写</Badge>;
-  return <Badge variant="secondary">{stage}</Badge>;
-}
+const ParticleCloud = memo(function ParticleCloud({
+  g,
+  i,
+  setHover,
+  onEditCustomer,
+}: {
+  g: Hospital[];
+  i: number;
+  setHover: (h: Hospital | null) => void;
+  onEditCustomer: (h: Hospital) => void;
+}) {
+  return (
+    <svg viewBox="-105 -105 210 210" aria-label={stages[i]}>
+      <circle
+        r="97"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity=".32"
+        strokeDasharray="2 5"
+      />
+      {g.map((h, k) => {
+        // Golden angle keeps neighbouring dots apart as each group grows.
+        const a = k * Math.PI * (3 - Math.sqrt(5)),
+          r = Math.sqrt((k + 0.5) / Math.max(55, g.length)) * 88;
+        return (
+          <circle
+            key={h.id}
+            className="particle"
+            cx={r * Math.cos(a)}
+            cy={r * Math.sin(a)}
+            r={Math.min(6, 62 / Math.sqrt(g.length))}
+            fill="currentColor"
+            style={{ animationDelay: (k % 20) * 22 + "ms" }}
+            onPointerEnter={() => setHover(h)}
+            onPointerLeave={() => setHover(null)}
+            onClick={() => onEditCustomer(h)}
+          >
+            <title>{h.name}</title>
+          </circle>
+        );
+      })}
+    </svg>
+  );
+});
 
 export function CustomerStagePanel({
   refreshNonce,
@@ -101,231 +118,539 @@ export function CustomerStagePanel({
   onEditCustomer: (h: Hospital) => void;
 }) {
   const [items, setItems] = useState<Hospital[]>([]);
-  const [total, setTotal] = useState(0);
+  const [view, setView] = useState(0);
+  const [preferred, setPreferred] = useState(0);
+  const [province, setProvince] = useState("");
+  const [city, setCity] = useState("");
+  const [selected, setSelected] = useState(-1);
+  const [region, setRegion] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [hover, setHover] = useState<Hospital | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string>(ALL_KEY);
+  const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await fetchAllHospitals();
-    if (res.error) setError(res.error);
-    setItems(res.items);
-    setTotal(res.total);
-    setLoading(false);
-  }, []);
-
+  const { user } = useAuth();
+  const storageKey = "customer-stage-view:" + user?.id;
+  const [storageError, setStorageError] = useState(false);
   useEffect(() => {
+    try {
+      const saved = views.indexOf(localStorage.getItem(storageKey) ?? "");
+      setPreferred(Math.max(saved, 0));
+      setView(Math.max(saved, 0));
+    } catch {
+      setStorageError(true);
+    }
+  }, [storageKey]);
+  function saveView() {
+    try {
+      localStorage.setItem(storageKey, views[view]);
+      setPreferred(view);
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }
+  useEffect(() => {
+    let current = true;
+    async function load() {
+      setLoading(true);
+      setError("");
+      const records = new Map<string, Hospital>();
+      const pageSize = 5000;
+      for (let page = 1; current; page++) {
+        const result = await listHospitals({ page, pageSize });
+        if (!current) return;
+        if (result.error) {
+          setError(result.error);
+          break;
+        }
+        const before = records.size;
+        for (const h of result.items) records.set(h.id, h);
+        if (records.size >= result.total) {
+          setItems([...records.values()]);
+          setHover(null);
+          setPage(0);
+          break;
+        }
+        if (records.size === before) {
+          setError("客户列表未加载完整，请刷新后重试。");
+          break;
+        }
+      }
+      setLoading(false);
+    }
     void load();
-  }, [load, refreshNonce]);
-
-  const buckets = useMemo<StageBucket[]>(() => {
-    const byKey = new Map<string, Hospital[]>();
-    for (const h of items) {
-      const key = bucketKeyOf(h);
-      const list = byKey.get(key);
-      if (list) list.push(h);
-      else byKey.set(key, [h]);
-    }
-    const out: StageBucket[] = CUSTOMER_STAGE_OPTIONS.map((stage) => ({
-      key: stage,
-      label: stage,
-      items: byKey.get(stage) || [],
-    }));
-    out.push({ key: UNSET_KEY, label: "未填写", items: byKey.get(UNSET_KEY) || [] });
-    const other = byKey.get(OTHER_KEY);
-    if (other && other.length > 0) {
-      out.push({ key: OTHER_KEY, label: "其他（非预设值）", items: other });
-    }
-    return out;
-  }, [items]);
-
-  const loadedTotal = items.length;
-
-  const listItems = useMemo(() => {
-    if (selected === ALL_KEY) {
-      const order = new Map(buckets.map((b, i) => [b.key, i]));
-      return [...items].sort((a, b) => {
-        const d = (order.get(bucketKeyOf(a)) ?? 99) - (order.get(bucketKeyOf(b)) ?? 99);
-        if (d !== 0) return d;
-        return (
-          a.province.localeCompare(b.province, "zh") ||
-          a.city.localeCompare(b.city, "zh") ||
-          a.name.localeCompare(b.name, "zh")
-        );
-      });
-    }
-    return buckets.find((b) => b.key === selected)?.items || [];
-  }, [selected, buckets, items]);
-
-  const selectedLabel =
-    selected === ALL_KEY
-      ? "全部客户"
-      : buckets.find((b) => b.key === selected)?.label || "全部客户";
-
-  if (loading && items.length === 0) {
+    return () => {
+      current = false;
+    };
+  }, [refreshNonce]);
+  const provinces = useMemo(() => distinct(items.map(provinceOf)), [items]);
+  const cities = useMemo(
+    () =>
+      distinct(
+        items
+          .filter((h) => !province || province === provinceOf(h))
+          .map(cityOf),
+      ),
+    [items, province],
+  );
+  const scoped = useMemo(
+    () =>
+      items.filter(
+        (h) =>
+          (!province || province === provinceOf(h)) &&
+          (!city || city === cityOf(h)),
+      ),
+    [items, province, city],
+  );
+  const { groups, regions, maximum } = useMemo(
+    () => groupCustomers(scoped),
+    [scoped],
+  );
+  const n = scoped.length,
+    counts = groups.map((g) => g.length);
+  const metrics = [
+    n,
+    counts[1] + counts[2] + counts[3],
+    counts[2] + counts[3],
+    counts[3],
+  ];
+  const filtered = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return (selected < 0 ? scoped : groups[selected]).filter(
+      (h) =>
+        (!region || regionOf(h) === region) &&
+        (!keyword ||
+          (h.name + " " + cityOf(h)).toLowerCase().includes(keyword)),
+    );
+  }, [query, selected, scoped, groups, region]);
+  function choose(i = -1, r = "") {
+    const clear = selected === i && region === r;
+    setSelected(clear ? -1 : i);
+    setRegion(clear ? "" : r);
+    setPage(0);
+    setQuery("");
+    setHover(null);
+  }
+  const detail = () =>
+    document
+      .getElementById("customers-list")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (error)
     return (
-      <div className="flex h-40 items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      <p role="alert" className="text-destructive">
+        {error}
+      </p>
+    );
+  if (loading)
+    return (
+      <div className="flex justify-center p-16">
+        <RefreshCw className="animate-spin" />
       </div>
     );
-  }
-
   return (
-    <div className="space-y-4">
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-
-      <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-        <span>
-          共 <span className="font-medium text-foreground">{loadedTotal}</span> 家客户
-        </span>
-        {total > loadedTotal ? <span>（另有 {total - loadedTotal} 家未能加载）</span> : null}
-        <span>· 阶段取自客户档案「客户所在阶段」</span>
+    <div className="customer-stages space-y-4">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
+        <div className="flex items-center gap-2">
+          <MapPin size={16} className="text-muted-foreground" />
+          <select
+            aria-label="省份"
+            value={province}
+            onChange={(e) => {
+              setProvince(e.target.value);
+              setCity("");
+              choose();
+            }}
+          >
+            <option value="">全国</option>
+            {provinces.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+          <select
+            aria-label="城市"
+            value={city}
+            onChange={(e) => {
+              setCity(e.target.value);
+              choose();
+            }}
+          >
+            <option value="">全部城市</option>
+            {cities.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="flex rounded-lg bg-muted p-1">
+            {views.map((name, i) => {
+              const Icon = viewIcons[i];
+              return (
+                <button
+                  key={name}
+                  aria-pressed={view === i}
+                  onClick={() => {
+                    if (view === i) return;
+                    setView(i);
+                    setHover(null);
+                    if (region) choose();
+                  }}
+                  className={cn(
+                    "flex items-center gap-1.5 px-1 sm:px-3 py-2 text-xs sm:text-sm rounded-md transition",
+                    view === i
+                      ? "bg-background shadow-sm font-semibold"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Icon size={16} className="hidden sm:block" />
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            title={preferred === view ? "默认视图" : "设为默认"}
+            aria-label="设为默认视图"
+            aria-pressed={preferred === view}
+            className="p-1"
+            onClick={saveView}
+          >
+            <Star
+              size={18}
+              className={
+                preferred === view
+                  ? "fill-amber-400 text-amber-400"
+                  : "text-muted-foreground"
+              }
+            />
+          </button>
+        </div>
       </div>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {buckets.map((b) => {
-          const active = selected === b.key;
-          return (
-            <button
-              key={b.key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSelected(active ? ALL_KEY : b.key)}
-              className={cn(
-                "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors hover:bg-muted/50",
-                active && "border-foreground/40 bg-muted/60 ring-1 ring-foreground/20",
-              )}
-            >
-              <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span
-                  className={cn("h-2.5 w-2.5 shrink-0 rounded-full", STAGE_BAR_CLASS[b.key])}
-                />
-                {b.label}
-              </span>
-              <span className="text-2xl font-semibold tabular-nums">
-                {b.items.length}
-                <span className="ml-1 text-sm font-normal text-muted-foreground">家</span>
-              </span>
-              <span className="text-xs text-muted-foreground">
-                占比 {percent(b.items.length, loadedTotal)}
-              </span>
-            </button>
-          );
-        })}
+      {storageError && (
+        <p role="alert" className="text-sm text-destructive">
+          当前浏览器无法保存默认视图
+        </p>
+      )}
+      <div className="grid grid-cols-2 lg:grid-cols-4 rounded-2xl border overflow-hidden">
+        {["客户总数", "覆盖满足及以上", "满意及以上", "客户认可率"].map(
+          (label, i) => {
+            const Icon = icons[i],
+              color = i ? hues[i] : "#576780";
+            return (
+              <div key={label} className="metric p-4 xl:px-6">
+                <div className="flex justify-between items-center text-muted-foreground text-xs sm:text-sm">
+                  {label}
+                  <Icon size={17} style={{ color }} />
+                </div>
+                <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                  <strong className="text-xl sm:text-2xl xl:text-3xl tracking-tight">
+                    {i ? percent(metrics[i], n) : n}
+                  </strong>
+                  <span className="text-muted-foreground text-xs">
+                    {i ? metrics[i] + " 家" : "家"}
+                  </span>
+                </div>
+                <div className="mt-3 flex gap-0.5 rounded-full overflow-hidden h-1.5 bg-muted">
+                  {i ? (
+                    <span
+                      style={{
+                        background: color,
+                        width: percent(metrics[i], n),
+                      }}
+                    />
+                  ) : (
+                    counts.map(
+                      (c, j) =>
+                        c > 0 && (
+                          <span
+                            key={j}
+                            style={{ background: hues[j], flex: c }}
+                          />
+                        ),
+                    )
+                  )}
+                </div>
+              </div>
+            );
+          },
+        )}
       </div>
-
-      <div
-        className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
-        role="img"
-        aria-label="客户阶段分布"
-      >
-        {loadedTotal > 0
-          ? buckets
-              .filter((b) => b.items.length > 0)
-              .map((b) => (
-                <div
-                  key={b.key}
-                  className={cn("h-full", STAGE_BAR_CLASS[b.key])}
-                  style={{ width: `${(b.items.length / loadedTotal) * 100}%` }}
-                  title={`${b.label}：${b.items.length} 家`}
-                />
-              ))
-          : null}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-medium">
-          {selectedLabel}
-          <span className="ml-2 font-normal text-muted-foreground">
-            {listItems.length} 家
+      <section className="rounded-2xl border overflow-hidden">
+        <div className="px-4 sm:px-6 pt-5 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold text-base">
+            {view === 2 ? "各城市客户分布" : "客户阶段分布"}
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {view === 0
+              ? "阶梯高度代表阶段顺序，点击可筛选"
+              : view === 1
+                ? "每个点代表一家客户，点击查看档案"
+                : "颜色越深，客户越多。点击数字查看名单"}
           </span>
         </div>
-        {selected !== ALL_KEY ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(ALL_KEY)}>
-            显示全部
-          </Button>
-        ) : null}
-      </div>
-
-      <DesktopTable>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>客户</TableHead>
-              <TableHead>省份 / 城市</TableHead>
-              <TableHead>客户所在阶段</TableHead>
-              <TableHead className="text-right">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {listItems.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  {loadedTotal === 0 ? "暂无客户" : "该阶段暂无客户"}
-                </TableCell>
-              </TableRow>
-            ) : (
-              listItems.map((h) => (
-                <TableRow
-                  key={h.id}
-                  className="cursor-pointer"
-                  onClick={() => onEditCustomer(h)}
-                >
-                  <TableCell>
-                    <div className="font-medium">{h.name}</div>
-                    <div className="text-xs text-muted-foreground">{h.type}</div>
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {h.province} · {h.city}
-                  </TableCell>
-                  <TableCell>{stageBadge(h)}</TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditCustomer(h);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                      编辑
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </DesktopTable>
-
-      <MobileCardList>
-        {listItems.length === 0 ? (
-          <li className="flex h-24 items-center justify-center text-sm text-muted-foreground">
-            {loadedTotal === 0 ? "暂无客户" : "该阶段暂无客户"}
-          </li>
-        ) : (
-          listItems.map((h) => (
-            <MobileCardItem key={h.id}>
+        {view === 0 && (
+          <div className="steps" key={province + city}>
+            {groups.slice(0, 4).map((g, i) => (
               <button
-                type="button"
-                className="flex min-h-10 w-full flex-col gap-1.5 text-left"
-                onClick={() => onEditCustomer(h)}
+                key={i}
+                onClick={() => choose(i)}
+                aria-pressed={selected === i}
+                className="stair"
+                style={
+                  {
+                    "--tone": hues[i],
+                    "--i": i,
+                    opacity: selected < 0 || selected === i ? 1 : 0.45,
+                  } as React.CSSProperties
+                }
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-medium">{h.name}</span>
-                  {stageBadge(h)}
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  {h.province} · {h.city}
+                <span className="step-label">{stages[i]}</span>
+                <span className="step-count">
+                  {g.length}
+                  <small> 家</small>
+                </span>
+                <span className="face">
+                  <b>{percent(g.length, n)}</b>
+                  <span>0{i + 1}</span>
                 </span>
               </button>
-            </MobileCardItem>
-          ))
+            ))}
+          </div>
         )}
-      </MobileCardList>
+        {view === 1 && (
+          <>
+            <div
+              className="clusters"
+              style={
+                {
+                  "--columns": groups.filter((g, i) => i < 4 || g.length > 0)
+                    .length,
+                } as React.CSSProperties
+              }
+              key={province + city}
+            >
+              {groups.map(
+                (g, i) =>
+                  (i < 4 || g.length > 0) && (
+                    <div
+                      className="cluster"
+                      key={i}
+                      style={
+                        {
+                          "--tone": hues[i],
+                          opacity: selected < 0 || selected === i ? 1 : 0.38,
+                        } as React.CSSProperties
+                      }
+                    >
+                      <ParticleCloud
+                        g={g}
+                        i={i}
+                        setHover={setHover}
+                        onEditCustomer={onEditCustomer}
+                      />
+                      <button
+                        className="font-semibold text-sm text-foreground"
+                        aria-pressed={selected === i}
+                        onClick={() => choose(i)}
+                      >
+                        {stages[i]} · {g.length} 家
+                      </button>
+                    </div>
+                  ),
+              )}
+            </div>
+            <div className="text-center min-h-8 text-sm">
+              {hover ? (
+                <strong>
+                  {hover.province} · {hover.name}　{stages[stage(hover)]}
+                </strong>
+              ) : (
+                <span className="text-muted-foreground text-xs">
+                  悬停查看客户名称，点击阶段名称筛选
+                </span>
+              )}
+            </div>
+          </>
+        )}
+        {view === 2 && (
+          <div className="overflow-auto max-h-80 m-3">
+            <table className="w-full text-center border-separate border-spacing-1 text-sm whitespace-nowrap">
+              <thead className="sticky top-0 bg-card">
+                <tr>
+                  {[
+                    "省份 / 城市",
+                    ...stages.slice(0, counts[5] ? 6 : 5),
+                    "合计",
+                  ].map((s) => (
+                    <th className="py-2 px-2 font-medium" key={s}>
+                      {s}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {regions.map(([c, row]) => {
+                  return (
+                    <tr key={c}>
+                      <th className="text-left px-3 font-normal">{c}</th>
+                      {row.slice(0, counts[5] ? 6 : 5).map((num, i) => (
+                        <td key={i}>
+                          <button
+                            className={cn(
+                              "w-full py-2 px-3 rounded-md hover:ring-1",
+                              selected === i &&
+                                region === c &&
+                                "ring-2 font-bold",
+                            )}
+                            aria-label={c + stages[i] + num + "家"}
+                            style={{
+                              background:
+                                "color-mix(in srgb, " +
+                                hues[i] +
+                                " " +
+                                (num ? 7 + 49 * Math.sqrt(num / maximum) : 0) +
+                                "%, transparent)",
+                            }}
+                            onClick={() => choose(i, c)}
+                          >
+                            {num || "–"}
+                          </button>
+                        </td>
+                      ))}
+                      <td>
+                        <button
+                          className="font-semibold p-2"
+                          onClick={() => choose(-1, c)}
+                        >
+                          {row.reduce((a, b) => a + b, 0)}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="px-4 py-3 flex flex-wrap items-center gap-2 border-t text-xs">
+          {groups.map(
+            (g, i) =>
+              (i < 5 || g.length > 0) && (
+                <button
+                  key={i}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-muted",
+                    selected === i &&
+                      !region &&
+                      "bg-muted font-bold ring-1 ring-border",
+                  )}
+                  onClick={() => choose(i)}
+                >
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ background: hues[i] }}
+                  />
+                  {stages[i]} {g.length}
+                </button>
+              ),
+          )}
+          <button
+            onClick={detail}
+            className="ml-auto flex items-center gap-1 font-medium text-primary"
+          >
+            查看 {filtered.length} 家 <ArrowUpRight size={14} />
+          </button>
+        </div>
+      </section>
+      <div
+        id="customers-list"
+        className="flex items-center gap-3 flex-wrap pt-1 scroll-mt-16"
+      >
+        <h2 className="font-semibold">
+          客户明细{" "}
+          <span className="text-muted-foreground font-normal text-sm">
+            {filtered.length} 家
+          </span>
+        </h2>
+        {(selected >= 0 || region) && (
+          <button
+            className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs bg-muted"
+            onClick={() => choose()}
+          >
+            {region} {stages[selected]} <X size={14} />
+          </button>
+        )}
+        <label className="flex gap-2 px-3 py-2 items-center ml-auto border rounded-lg text-sm">
+          <Search size={15} />
+          <input
+            value={query}
+            onChange={(e) => {
+              setPage(0);
+              setQuery(e.target.value);
+            }}
+            className="w-36"
+            aria-label="搜索客户或城市"
+            placeholder="搜索客户或城市"
+          />
+        </label>
+      </div>
+      <div className="border rounded-xl overflow-hidden text-sm">
+        {filtered.slice(page * 8, page * 8 + 8).map((h) => (
+          <button
+            key={h.id}
+            onClick={() => onEditCustomer(h)}
+            className="flex w-full text-left items-center px-4 py-3 gap-2 border-b last:border-none hover:bg-muted/50"
+          >
+            <span className="flex-1 min-w-0 break-all font-medium">
+              {h.name}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {h.type} <span className="sm:hidden">{regionOf(h)}</span>
+              </span>
+            </span>
+            <span className="text-muted-foreground hidden sm:block w-1/3">
+              {regionOf(h)}
+            </span>
+            <span className="flex items-center gap-2 w-24 break-all">
+              <span
+                className="size-2 rounded-full"
+                style={{ background: hues[stage(h)] }}
+              />
+              {h.attributes?.customer_stage?.trim() || "未填写"}
+            </span>
+            <ArrowUpRight size={15} />
+          </button>
+        ))}
+        {!filtered.length && (
+          <p className="p-8 text-center text-muted-foreground">
+            没有匹配的客户
+          </p>
+        )}
+      </div>
+      <div className="flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-3">
+        <span className="flex gap-1 items-center">
+          <CircleCheck size={14} /> 占比以所选地区全部客户为基数
+        </span>
+        <div className="flex items-center gap-3">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!page}
+            onClick={() => setPage(page - 1)}
+          >
+            上一页
+          </Button>
+          {page + 1} / {Math.max(1, Math.ceil(filtered.length / 8))}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={(page + 1) * 8 >= filtered.length}
+            onClick={() => setPage(page + 1)}
+          >
+            下一页
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

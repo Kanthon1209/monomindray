@@ -531,7 +531,7 @@ function CustomersPage() {
                 <CardTitle>客户管理</CardTitle>
                 <CardDescription>
                   {tab === "stages"
-                    ? "查看客户所处阶段分布：覆盖不满足、覆盖满足、客户满意、客户认可。点击阶段可查看对应客户。"
+                    ? "按地区查看客户阶段与明细，点击星标可设置默认视图。"
                     : `维护医院与机构客户，以及装机设备。全国共 ${total} 家（数据看板默认仅安徽省，数量会少于此处属正常）。`}
                 </CardDescription>
               </div>
