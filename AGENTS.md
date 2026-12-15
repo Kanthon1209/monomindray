@@ -5,7 +5,7 @@
 ## 开始工作
 
 - 先看 `git status --short`。用 `task where -- 审核` 或在[模块索引](docs/architecture/modules.md)搜索关键词。先定位符号、调用点和相关行，再按需扩展。只在接续任务时查[看板](docs/planning/BOARD.md)对应行。
-- 默认不整读生成物、锁文件、原始数据、历史迁移或长日志。查 API 先搜操作名。输出只保留相关片段、首个错误和验证结论。
+- 默认不整读生成物、锁文件、原始数据、历史迁移或长日志。查接口用 `task api:list -- 关键词` 和 `task api:show -- 操作名`，跨接口再看 contracts/modules 对应文件。输出只保留相关片段、首个错误和验证结论。
 
 ## 模块边界
 

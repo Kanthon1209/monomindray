@@ -60,16 +60,32 @@ tasks:
       - task: test
       - task: lint
 
+  api:list:
+    desc: 按模块、操作名或路径列出接口
+    env:
+      MINDRAY_API_QUERY: '{{.CLI_ARGS}}'
+    cmds:
+      - node contracts/modules.mjs list
+
+  api:show:
+    desc: 查看单个操作及相关类型，如 task api:show -- GetHospital
+    env:
+      MINDRAY_API_QUERY: '{{.CLI_ARGS}}'
+    cmds:
+      - node contracts/modules.mjs show
+
   api:generate:
     desc: 从 Go 路由生成 OpenAPI、前端类型和请求路径
     cmds:
       - cd contracts/generator && go run .
+      - node contracts/modules.mjs generate
       - cd apps/frontend && node scripts/contract.mjs
 
   api:check:
     desc: 检查 API 契约漂移和前端类型，不重写产物
     cmds:
       - cd contracts/generator && go test ./... && go run . -check
+      - node contracts/modules.mjs check
       - cd apps/frontend && node scripts/contract.mjs --check
       - npm --prefix apps/frontend run typecheck
 
