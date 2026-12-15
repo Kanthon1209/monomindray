@@ -10,7 +10,6 @@ import {
   TableBody,
   TableCell,
 } from "@/components/ui/table";
-import { Fragment } from "react";
 import { formatAlignedDateTime } from "@/lib/users-admin";
 import { Badge } from "@/components/ui/badge";
 import { ReviewEditor } from "@/features/surveys/review/ReviewEditor";
@@ -45,6 +44,7 @@ export default function SurveyReviewPage() {
   } = state;
   if (!user || user.role !== "admin") return null;
 
+  const selected = items.find((item) => item.id === expandedId);
   const isPending = tab === "pending";
   const emptyLabel = isPending ? "暂无待审答卷" : "暂无已通过记录";
 
@@ -134,99 +134,68 @@ export default function SurveyReviewPage() {
                   </TableRow>
                 ) : (
                   items.map((item) => (
-                    <Fragment key={item.id}>
-                      <TableRow>
-                        <TableCell className="[overflow-wrap:anywhere]">
-                          <div className="font-medium">{item.hospitalName || "—"}</div>
-                          <div className="mt-1 text-xs text-muted-foreground">{item.campaignTitle || "—"}</div>
-                        </TableCell>
-                        <TableCell className="w-[18%] [overflow-wrap:anywhere]">
-                          <div>{item.assigneeName || item.collectorName || "—"}</div>
-                          <div className="mt-1 text-xs text-muted-foreground">{item.assigneeEmail}</div>
-                        </TableCell>
-                        <TableCell className="w-px whitespace-nowrap text-xs tabular-nums">
-                          {isPending ? null : "提交 "}{formatAlignedDateTime(item.submittedAt)}
-                          {!isPending && (
-                            <div className="mt-1 text-muted-foreground">审核 {formatAlignedDateTime(item.reviewedAt)}</div>
-                          )}
-                        </TableCell>
-                        <TableCell className="w-px whitespace-nowrap">
+                    <TableRow key={item.id}>
+                      <TableCell className="[overflow-wrap:anywhere]">
+                        <div className="font-medium">{item.hospitalName || "—"}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">{item.campaignTitle || "—"}</div>
+                      </TableCell>
+                      <TableCell className="w-[18%] [overflow-wrap:anywhere]">
+                        <div>{item.assigneeName || item.collectorName || "—"}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">{item.assigneeEmail}</div>
+                      </TableCell>
+                      <TableCell className="w-px whitespace-nowrap text-xs tabular-nums">
+                        {isPending ? null : "提交 "}{formatAlignedDateTime(item.submittedAt)}
+                        {!isPending && (
+                          <div className="mt-1 text-muted-foreground">审核 {formatAlignedDateTime(item.reviewedAt)}</div>
+                        )}
+                      </TableCell>
+                      <TableCell className="w-px whitespace-nowrap">
+                        {isPending ? (
+                          <Badge variant="warning">待审核</Badge>
+                        ) : (
+                          <Badge variant="success">已通过</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="w-px text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => toggleExpand(item)}>
+                            {isPending ? "审阅" : "查看"}
+                          </Button>
                           {isPending ? (
-                            <Badge variant="warning">待审核</Badge>
-                          ) : (
-                            <Badge variant="success">已通过</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="w-px text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button variant="ghost" size="sm" onClick={() => toggleExpand(item)}>
-                              {expandedId === item.id ? "收起" : isPending ? "审阅" : "查看"}
+                            <Button
+                              size="sm"
+                              disabled={actingId === item.id}
+                              onClick={() => onApprove(item, false)}
+                            >
+                              {actingId === item.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>
+                                  <Check className="mr-1 h-4 w-4" />
+                                  通过
+                                </>
+                              )}
                             </Button>
-                            {isPending ? (
-                              <Button
-                                size="sm"
-                                disabled={actingId === item.id}
-                                onClick={() => onApprove(item, expandedId === item.id)}
-                              >
-                                {actingId === item.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <>
-                                    <Check className="mr-1 h-4 w-4" />
-                                    通过
-                                  </>
-                                )}
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="outline" className="text-destructive"
-                                size="sm"
-                                disabled={actingId === item.id}
-                                onClick={() => onUnapprove(item)}
-                              >
-                                {actingId === item.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <>
-                                    <Undo2 className="mr-1 h-4 w-4" />
-                                    撤销
-                                  </>
-                                )}
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                      {expandedId === item.id ? (
-                        <TableRow>
-                          <TableCell colSpan={5} className="bg-muted/30">
-                            <ReviewEditor
-                              item={item}
-                              isPending={isPending}
-                              acting={actingId === item.id}
-                              rejectNote={rejectNotes[item.id] || ""}
-                              onRejectNoteChange={(value) =>
-                                setRejectNotes((prev) => ({ ...prev, [item.id]: value }))
-                              }
-                              draft={drafts[item.id] || initDraft(item)}
-                              onDraftChange={(update) =>
-                                setDrafts((prev) => {
-                                  const cur = prev[item.id] || initDraft(item);
-                                  const next = typeof update === "function" ? update(cur) : update;
-                                  return { ...prev, [item.id]: next };
-                                })
-                              }
-                              error={error}
-                              message={panelMessage}
-                              onSave={() => onSave(item)}
-                              onApprove={() => onApprove(item, true)}
-                              onReject={() => onReject(item)}
-                              onUnapprove={() => onUnapprove(item)}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ) : null}
-                    </Fragment>
+                          ) : (
+                            <Button
+                              variant="outline" className="text-destructive"
+                              size="sm"
+                              disabled={actingId === item.id}
+                              onClick={() => onUnapprove(item)}
+                            >
+                              {actingId === item.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <>
+                                  <Undo2 className="mr-1 h-4 w-4" />
+                                  撤销
+                                </>
+                              )}
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
               </TableBody>
@@ -244,7 +213,6 @@ export default function SurveyReviewPage() {
               </li>
             ) : (
               items.map((item) => {
-                const open = expandedId === item.id;
                 return (
                   <MobileCardItem key={item.id}>
                     <div className="font-medium">{item.hospitalName || "—"}</div>
@@ -269,13 +237,13 @@ export default function SurveyReviewPage() {
                         className="min-h-10 w-full"
                         onClick={() => toggleExpand(item)}
                       >
-                        {open ? "收起" : isPending ? "审阅" : "查看"}
+                        {isPending ? "审阅" : "查看"}
                       </Button>
                       {isPending ? (
                         <Button
                           className="min-h-10 w-full"
                           disabled={actingId === item.id}
-                          onClick={() => onApprove(item, open)}
+                          onClick={() => onApprove(item, false)}
                         >
                           {actingId === item.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -304,33 +272,6 @@ export default function SurveyReviewPage() {
                         </Button>
                       )}
                     </div>
-                    {open ? (
-                      <div className="rounded-md bg-muted/30 p-3">
-                        <ReviewEditor
-                          item={item}
-                          isPending={isPending}
-                          acting={actingId === item.id}
-                          rejectNote={rejectNotes[item.id] || ""}
-                          onRejectNoteChange={(value) =>
-                            setRejectNotes((prev) => ({ ...prev, [item.id]: value }))
-                          }
-                          draft={drafts[item.id] || initDraft(item)}
-                          onDraftChange={(update) =>
-                            setDrafts((prev) => {
-                              const cur = prev[item.id] || initDraft(item);
-                              const next = typeof update === "function" ? update(cur) : update;
-                              return { ...prev, [item.id]: next };
-                            })
-                          }
-                          error={error}
-                          message={panelMessage}
-                          onSave={() => onSave(item)}
-                          onApprove={() => onApprove(item, true)}
-                          onReject={() => onReject(item)}
-                          onUnapprove={() => onUnapprove(item)}
-                        />
-                      </div>
-                    ) : null}
                   </MobileCardItem>
                 );
               })
@@ -338,6 +279,33 @@ export default function SurveyReviewPage() {
           </MobileCardList>
         </CardContent>
       </Card>
+      {selected && (
+        <ReviewEditor
+          key={selected.id}
+          item={selected}
+          onClose={() => toggleExpand(selected)}
+          isPending={isPending}
+          acting={actingId === selected.id}
+          rejectNote={rejectNotes[selected.id] || ""}
+          onRejectNoteChange={(value) =>
+            setRejectNotes((prev) => ({ ...prev, [selected.id]: value }))
+          }
+          draft={drafts[selected.id] || initDraft(selected)}
+          onDraftChange={(update) =>
+            setDrafts((prev) => {
+              const cur = prev[selected.id] || initDraft(selected);
+              const next = typeof update === "function" ? update(cur) : update;
+              return { ...prev, [selected.id]: next };
+            })
+          }
+          error={error}
+          message={panelMessage}
+          onSave={() => onSave(selected)}
+          onApprove={() => onApprove(selected, true)}
+          onReject={() => onReject(selected)}
+          onUnapprove={() => onUnapprove(selected)}
+        />
+      )}
       {confirm.dialog}
       {overwriteConfirm.dialog}
     </div>

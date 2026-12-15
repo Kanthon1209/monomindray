@@ -8,7 +8,7 @@ import { useSurveyAnswers } from "./useSurveyAnswers";
 import { createScalarRenderer } from "./scalarRenderer";
 import type { SurveyAnswersFormProps } from "./useSurveyAnswers";
 
-export function SurveyAnswersForm(props: SurveyAnswersFormProps) {
+export function SurveyAnswersForm(props: SurveyAnswersFormProps & { sectionIdPrefix?: string }) {
   const state = useSurveyAnswers(props);
   const {
     className,
@@ -31,7 +31,7 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps) {
   const renderScalar = createScalarRenderer(state);
   return (
     <div className={className ? `space-y-5 ${className}` : "space-y-5"}>
-      {sections.map(([section, fields]) => {
+      {sections.map(([section, fields], index) => {
         const eqaFields = fields.filter((f) => f.type === "eqa_block");
         const assayFields = fields.filter((f) => f.type === "assay_block");
         const deviceFields = fields.filter((f) => f.type === "device_block");
@@ -44,7 +44,11 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps) {
             Math.ceil(scalarFields.length * 0.6);
         const sectionOpen = !collapsedSections[section];
         return (
-          <div key={section} className="rounded-lg border">
+          <div
+            key={section}
+            id={props.sectionIdPrefix ? `${props.sectionIdPrefix}-${index}` : undefined}
+            className="rounded-lg border"
+          >
             <button
               type="button"
               onClick={() =>
@@ -190,7 +194,10 @@ export function SurveyAnswersForm(props: SurveyAnswersFormProps) {
       })}
 
       {devicesField ? (
-        <div className="rounded-lg border">
+        <div
+          id={props.sectionIdPrefix ? `${props.sectionIdPrefix}-${sections.length}` : undefined}
+          className="rounded-lg border"
+        >
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
             <button
               type="button"
