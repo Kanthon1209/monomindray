@@ -1,6 +1,0 @@
----
-description: Mindray ECS 同步
-alwaysApply: true
----
-
-遵循仓库根目录 @AGENTS.md 中的ECS 同步约定，执行前读取相关子目录规范。

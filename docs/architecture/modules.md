@@ -4,9 +4,13 @@
 
 | 要改什么 | 前端入口 | 后端入口 |
 |---|---|---|
+| 登录与认证 | ../lib/auth | handler/loginhandler、logic/loginlogic |
+| 用户管理 | ../lib/users-admin | handler/adminuserhandler、logic/adminuserlogic |
+| 密码重置 | ../lib/password-reset | handler/passwordresethandler、logic/passwordresetlogic |
+| 地图看板 | ../app/components/ChinaMap、hospitals/api | handler/hospitals、logic/hospitallogic |
 | 模板列表、增删改 | surveys/templates/TemplateList、templateActions | logic/survey_templates |
 | 字段映射、模板校验 | surveys/templates/fieldMapping、schemaRules、fieldActions | logic/survey_validation |
-| 分组、拖拽排序 | surveys/templates/TemplateEditor、sectionActions | logic/survey_templates |
+| 模板分组、拖拽排序 | surveys/templates/TemplateEditor、sectionActions | logic/survey_templates |
 | 设备与 EQA 题块 | surveys/templates/BlockDialog、blockActions、specialBlocks | logic/survey_device_validation |
 | 问卷发放、关闭 | surveys/campaigns/useCampaigns、CampaignForm、CampaignTable | logic/survey_campaigns、model/survey_campaigns |
 | 采集进度与导出 | surveys/progress/campaign-progress-panel、survey-progress-export | logic/survey_progress、model/survey_progress |

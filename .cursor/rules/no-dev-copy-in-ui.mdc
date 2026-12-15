@@ -1,6 +1,0 @@
----
-description: Mindray 产品文案
-alwaysApply: true
----
-
-遵循仓库根目录 @AGENTS.md 中的产品文案约定，执行前读取相关子目录规范。

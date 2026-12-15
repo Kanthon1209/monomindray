@@ -1,3 +1,9 @@
+# 前端
+
+- 遵循根目录 AGENTS.md。路由入口以 100 行以内为目标。业务 UI、状态、规则、请求按职责放在 features 下。参考 features/surveys/templates，简单功能按需建文件。
+- 只将跨领域复用的基础组件放在 components，共用工具放 lib。避免整目录聚合导出和互相依赖。
+- 请求复用 lib/api.ts 或 lib/authorized-api.ts，传操作名并引用生成类型。页面模型转换留在对应领域。
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

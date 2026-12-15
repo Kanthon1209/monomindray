@@ -1,6 +1,0 @@
----
-description: Mindray 提交与发布
-alwaysApply: true
----
-
-遵循仓库根目录 @AGENTS.md 中的提交与发布约定，执行前读取相关子目录规范。

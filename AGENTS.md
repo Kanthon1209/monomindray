@@ -1,12 +1,17 @@
 # Mindray 开发约定
 
-本文件是 Codex、Cursor 和其他开发助手共用的项目约定。先读对应子目录的 AGENTS.md。前端还要遵守 [Next.js 版本说明](apps/frontend/AGENTS.md)。
+本文件是所有开发助手的共同入口。只读目标目录链上适用的 AGENTS.md。
 
 ## 开始工作
 
-- 先查 git status 和相关代码。保留用户的未提交修改，只暂存本次任务的文件或变更块。
-- 查阅[文档索引](docs/README.md)和[任务看板](docs/planning/BOARD.md)。按[业务代码索引](docs/architecture/modules.md)定位功能，先读相关模块，按需追踪依赖。看板只记录计划，不自动授权执行下一项。
-- 代码遵循所在模块惯例。改动接口时按[契约指南](contracts/README.md)运行 `task api:generate` 和 `task api:check`，提交生成物。涉及数据库时追加迁移，保留已执行迁移。
+- 先看 `git status --short`。用 `task where -- 审核` 或在[模块索引](docs/architecture/modules.md)搜索关键词。先定位符号、调用点和相关行，再按需扩展。只在接续任务时查[看板](docs/planning/BOARD.md)对应行。
+- 默认不整读生成物、锁文件、原始数据、历史迁移或长日志。查 API 先搜操作名。输出只保留相关片段、首个错误和验证结论。
+
+## 模块边界
+
+- 一个模块负责一个业务动作。先复用已有实现，新增独立职责时就近拆分，避免跨业务大文件、无意义转发和为凑行数切碎代码。
+- 前端页面只组装路由，业务放 apps/frontend/features/<领域>，直接导入所需模块。后端在 apps/backend/internal 现有包内按领域和动作分文件。禁止恢复 lib/business.ts。
+- 接口变更按[契约指南](contracts/README.md)生成并检查，提交生成物。数据库变更追加迁移。新增或移动业务入口时同步更新模块索引。
 
 ## 产品文案
 
@@ -14,7 +19,7 @@
 
 ## 完成工作
 
-1. 按[协作规范](CONTRIBUTING.md)验证变更，报告失败与未运行项目。更新受影响的文档和对应任务。
+1. 按改动范围验证。只暂存本次修改，保留用户改动。运行 `task modules:check`，复核提示和暂存差异。交接时只记录目标、路径、验证结果和剩余问题。
 2. 完成代码或配置修改后自动在本地提交，使用简洁的提交说明，无需询问。
 3. 默认随后通过 scripts/deploy-ecs.ps1 同步 ECS，无需询问。按[部署手册](docs/operations/deployment.md)核对工作区、迁移与服务结果。遇到阻塞如实报告，不能以脚本结束代替上线验证。
 4. 只有用户明确要求 push 或同步远程 Git 时才推送到 origin。禁止向 legacy 远端推送。日常部署不依赖 Actions。

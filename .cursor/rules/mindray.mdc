@@ -1,0 +1,6 @@
+---
+description: Mindray 统一开发约定
+alwaysApply: true
+---
+
+遵循 @AGENTS.md 和目标目录的 AGENTS.md。按业务定位，只加载相关片段。
