@@ -1,110 +1,32 @@
 "use client";
 
-import { API_BASE, getAuthToken, readError } from "@/lib/auth";
+import { type Schema } from "@/lib/api";
+import { apiFetch } from "@/lib/authorized-api";
 
-export type EqaFieldNode = {
-  code: string;
-  name: string;
-  valueType: string;
-  parentCode?: string;
-  enumValues?: string[];
-  sortOrder: number;
-  usageCount?: number;
-  children?: EqaFieldNode[];
-};
-
-export type EqaFieldUpsert = {
-  code?: string;
-  name: string;
-  valueType?: string;
-  parentCode?: string;
-  enumValues?: string[];
-  sortOrder?: number;
-};
-
-export type EqaParticipationItem = {
-  id?: number;
-  fieldCode: string;
-  fieldName?: string;
-  value: boolean;
-};
-
-export type EqaParticipation = {
-  id: number;
-  hospitalId: number;
-  hospitalName?: string;
-  year: number;
-  scope: string;
-  tags: string[];
-  ownerUserId?: number;
-  ownerName?: string;
-  itemCount: number;
-  items?: EqaParticipationItem[];
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-export type EqaDashboard = {
-  year: number;
-  totalParticipations: number;
-  coverageHospitals: number;
-  byScope: { scope: string; count: number }[];
-  topItems: { fieldCode: string; fieldName: string; count: number }[];
-  ownerProgress: {
-    ownerUserId?: number;
-    ownerName: string;
-    participation: number;
-    itemCount: number;
-  }[];
-};
-
-async function eqaFetch<T>(path: string, init?: RequestInit): Promise<{ data?: T; error?: string }> {
-  const token = getAuthToken();
-  if (!token) return { error: "未登录" };
-  try {
-    const resp = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        ...(init?.headers || {}),
-      },
-    });
-    if (!resp.ok) return { error: await readError(resp) };
-    if (resp.status === 204) return { data: undefined as T };
-    return { data: (await resp.json()) as T };
-  } catch {
-    return { error: "网络错误" };
-  }
-}
+export type EqaFieldNode = Schema["EqaFieldNode"];
+export type EqaFieldUpsert = Schema["EqaFieldUpsertRequest"];
+export type EqaParticipationItem = Schema["EqaParticipationItemInfo"];
+export type EqaParticipation = Schema["EqaParticipationInfo"];
+export type EqaDashboard = Schema["EqaDashboardResponse"];
 
 export async function fetchEqaFields() {
-  return eqaFetch<{ items: EqaFieldNode[] }>("/eqa/fields");
+  return apiFetch("ListEqaFields", {});
 }
 
 export async function createEqaField(body: EqaFieldUpsert) {
-  return eqaFetch<{ field: EqaFieldNode }>("/eqa/fields", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  return apiFetch("CreateEqaField", { body });
 }
 
 export async function updateEqaField(code: string, body: EqaFieldUpsert) {
-  return eqaFetch<{ field: EqaFieldNode }>(`/eqa/fields/${encodeURIComponent(code)}`, {
-    method: "PUT",
-    body: JSON.stringify(body),
-  });
+  return apiFetch("UpdateEqaField", { path: { code }, body });
 }
 
 export async function deleteEqaField(code: string) {
-  return eqaFetch<{ ok: boolean }>(`/eqa/fields/${encodeURIComponent(code)}`, {
-    method: "DELETE",
-  });
+  return apiFetch("DeleteEqaField", { path: { code } });
 }
 
 export async function fetchEqaDashboard(year?: number) {
-  const qs = year ? `?year=${year}` : "";
-  return eqaFetch<EqaDashboard>(`/eqa/dashboard${qs}`);
+  return apiFetch("EqaDashboard", { query: { year: year || undefined } });
 }
 
 export async function fetchEqaParticipations(params?: {
@@ -115,20 +37,20 @@ export async function fetchEqaParticipations(params?: {
   page?: number;
   pageSize?: number;
 }) {
-  const qs = new URLSearchParams();
-  if (params?.year) qs.set("year", String(params.year));
-  if (params?.scope) qs.set("scope", params.scope);
-  if (params?.hospitalId) qs.set("hospitalId", String(params.hospitalId));
-  if (params?.fieldCode) qs.set("fieldCode", params.fieldCode);
-  qs.set("page", String(params?.page || 1));
-  qs.set("pageSize", String(params?.pageSize || 50));
-  return eqaFetch<{ total: number; items: EqaParticipation[] }>(
-    `/eqa/participations?${qs.toString()}`,
-  );
+  return apiFetch("ListEqaParticipations", {
+    query: {
+      year: params?.year || undefined,
+      scope: params?.scope,
+      hospitalId: params?.hospitalId || undefined,
+      fieldCode: params?.fieldCode,
+      page: params?.page || 1,
+      pageSize: params?.pageSize || 50,
+    },
+  });
 }
 
 export async function fetchEqaParticipation(id: number | string) {
-  return eqaFetch<{ participation: EqaParticipation }>(`/eqa/participations/${id}`);
+  return apiFetch("GetEqaParticipation", { path: { id } });
 }
 
 /** Group checked EQA subjects under field_registry parents (国家/省级). */
@@ -146,7 +68,10 @@ export function groupEqaItemsByParent(
   walk(fields || []);
   const checked = (items || []).filter((it) => it.value);
   const order: string[] = [];
-  const buckets = new Map<string, { parentCode: string; parentName: string; items: EqaParticipationItem[] }>();
+  const buckets = new Map<
+    string,
+    { parentCode: string; parentName: string; items: EqaParticipationItem[] }
+  >();
   for (const it of checked) {
     const p = parentOf.get(it.fieldCode);
     const key = p?.code || "_";
@@ -163,40 +88,24 @@ export function groupEqaItemsByParent(
   return order.map((k) => buckets.get(k)!);
 }
 
-export async function createEqaParticipation(body: {
-  hospitalId: number;
-  year: number;
-  scope: string;
-  ownerUserId?: number;
-  items?: EqaParticipationItem[];
-}) {
-  return eqaFetch<{ participation: EqaParticipation }>("/eqa/participations", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+export async function createEqaParticipation(body: Schema["CreateEqaParticipationRequest"]) {
+  return apiFetch("CreateEqaParticipation", { body });
 }
 
 export async function updateEqaParticipation(
   id: number,
-  body: Record<string, unknown>,
+  body: Schema["UpdateEqaParticipationRequest"],
 ) {
-  return eqaFetch<{ participation: EqaParticipation }>(`/eqa/participations/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(body),
-  });
+  return apiFetch("UpdateEqaParticipation", { path: { id }, body });
 }
 
 export async function deleteEqaParticipation(id: number) {
-  return eqaFetch<{ ok: boolean }>(`/eqa/participations/${id}`, { method: "DELETE" });
+  return apiFetch("DeleteEqaParticipation", { path: { id } });
 }
 
 export async function ensureEqaSurveyTemplate() {
-  return eqaFetch<{ template: { id: number; code: string; title: string } }>(
-    "/eqa/survey-template/ensure",
-    { method: "POST" },
-  );
+  return apiFetch("EnsureEqaSurveyTemplate", {});
 }
-
 
 /** Derive display label from national/provincial presence for a year. */
 export function deriveEqaLabel(hasNational: boolean, hasProvincial: boolean): string {

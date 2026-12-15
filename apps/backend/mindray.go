@@ -8,6 +8,7 @@ import (
 	"mindray/internal/handler"
 	"mindray/internal/logic"
 	"mindray/internal/svc"
+	"mindray/internal/types"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/rest"
@@ -24,10 +25,7 @@ func main() {
 
 	httpx.SetErrorHandler(func(err error) (int, any) {
 		code := logic.HTTPStatus(err)
-		return code, map[string]any{
-			"code": code,
-			"msg":  err.Error(),
-		}
+		return code, types.ErrorResponse{Code: code, Msg: err.Error()}
 	})
 
 	server := rest.MustNewServer(c.RestConf, rest.WithCors("*"))

@@ -1,8 +1,10 @@
 "use client";
 
+import { request, type Schema } from "@/lib/api";
+
 import { useCallback, useEffect, useState } from "react";
 
-import { API_BASE, getAuthToken, mapUser, readError, type User } from "@/lib/auth";
+import { getAuthToken, mapUser, readError, type User } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 
 export type StatusFilter = "all" | "pending" | "approved" | "rejected";
@@ -59,12 +61,9 @@ export function useAdminUsers(status: StatusFilter) {
     setLoading(true);
     setError(null);
     try {
-      const qs = new URLSearchParams();
-      if (status !== "all") qs.set("status", status);
-      qs.set("page", "1");
-      qs.set("pageSize", "50");
-      const resp = await fetch(`${API_BASE}/admin/users?${qs.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const resp = await request("ListUsers", {
+        query: { status: status === "all" ? undefined : status, page: 1, pageSize: 50 },
+        token,
       });
       if (!resp.ok) {
         setError(await readError(resp));
@@ -92,9 +91,9 @@ export function useAdminUsers(status: StatusFilter) {
     setActingId(id);
     setError(null);
     try {
-      const resp = await fetch(`${API_BASE}/admin/users/${id}/${action}`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+      const resp = await request(action === "approve" ? "ApproveUser" : "RejectUser", {
+        path: { id },
+        token,
       });
       if (!resp.ok) {
         setError(await readError(resp));
@@ -110,17 +109,13 @@ export function useAdminUsers(status: StatusFilter) {
 
   const updateUser = async (
     id: string,
-    payload: { name: string; email: string; role: string; status: string; avatar?: string },
+    payload: Schema["AdminUpdateUserRequest"],
   ): Promise<string | null> => {
     const token = getAuthToken();
     if (!token) return "未登录";
     setActingId(id);
     try {
-      const resp = await fetch(`${API_BASE}/admin/users/${id}`, {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const resp = await request("AdminUpdateUser", { path: { id }, token, body: payload });
       if (!resp.ok) return await readError(resp);
       await loadUsers();
       return null;
@@ -136,10 +131,7 @@ export function useAdminUsers(status: StatusFilter) {
     if (!token) return "未登录";
     setActingId(id);
     try {
-      const resp = await fetch(`${API_BASE}/admin/users/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const resp = await request("AdminDeleteUser", { path: { id }, token });
       if (!resp.ok) return await readError(resp);
       await loadUsers();
       return null;

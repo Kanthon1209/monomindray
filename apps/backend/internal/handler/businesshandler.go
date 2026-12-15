@@ -137,7 +137,7 @@ func DeleteHospitalHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err := logic.NewHospitalLogic(r.Context(), svcCtx).Delete(req.Id); err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			httpx.OkJsonCtx(r.Context(), w, map[string]any{"ok": true})
+			httpx.OkJsonCtx(r.Context(), w, types.OkResponse{Ok: true})
 		}
 	}
 }
@@ -259,7 +259,7 @@ func DeleteDeviceHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err := logic.NewDeviceLogic(r.Context(), svcCtx).Delete(req.Id); err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			httpx.OkJsonCtx(r.Context(), w, map[string]any{"ok": true})
+			httpx.OkJsonCtx(r.Context(), w, types.OkResponse{Ok: true})
 		}
 	}
 }
@@ -327,7 +327,7 @@ func DeleteCustomerHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err := logic.NewCustomerLogic(r.Context(), svcCtx).Delete(req.Id); err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			httpx.OkJsonCtx(r.Context(), w, map[string]any{"ok": true})
+			httpx.OkJsonCtx(r.Context(), w, types.OkResponse{Ok: true})
 		}
 	}
 }

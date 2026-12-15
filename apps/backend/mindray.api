@@ -1,3 +1,5 @@
+// Historical subset only. Do not regenerate handlers from this file.
+// Run task api:generate from the repository root for the live contract.
 syntax = "v1"
 
 type (

@@ -1,4 +1,6 @@
-import { API_BASE, getAuthToken, readError } from "@/lib/auth";
+import { request, type Schema } from "@/lib/api";
+import { apiFetch } from "@/lib/authorized-api";
+import { getAuthToken, readError } from "@/lib/auth";
 import type { Hospital, ProvinceData } from "@/lib/types";
 
 export interface Customer {
@@ -35,33 +37,7 @@ export interface Device {
   itemCodes?: string[];
 }
 
-async function apiFetch<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<{ data?: T; error?: string }> {
-  const token = getAuthToken();
-  if (!token) return { error: "未登录" };
-  try {
-    const resp = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...(options.headers || {}),
-      },
-    });
-    if (!resp.ok) {
-      return { error: await readError(resp) };
-    }
-    if (resp.status === 204) return { data: undefined as T };
-    const data = (await resp.json()) as T;
-    return { data };
-  } catch {
-    return { error: "网络错误，请检查服务是否启动" };
-  }
-}
-
-function mapHospital(raw: any): Hospital {
+function mapHospital(raw: Schema["HospitalInfo"]): Hospital {
   return {
     id: String(raw.id),
     name: raw.name,
@@ -72,9 +48,7 @@ function mapHospital(raw: any): Hospital {
     type: raw.type,
     deviceCount: raw.deviceCount ?? 0,
     deviceModels: raw.deviceModels || [],
-    deviceBrands: Array.isArray(raw.deviceBrands)
-      ? raw.deviceBrands.map(String)
-      : [],
+    deviceBrands: Array.isArray(raw.deviceBrands) ? raw.deviceBrands.map(String) : [],
     status: raw.status,
     address: raw.address || undefined,
     remark: raw.remark || undefined,
@@ -83,7 +57,7 @@ function mapHospital(raw: any): Hospital {
     branchOffice: raw.branchOffice || undefined,
     attributes: raw.attributes || undefined,
     metrics: raw.metrics || undefined,
-    archive: raw.archive || {},
+    archive: (raw.archive || {}) as Hospital["archive"],
     assayNames: Array.isArray(raw.assayNames) ? raw.assayNames.map(String) : [],
     assayCategoryCodes: Array.isArray(raw.assayCategoryCodes)
       ? raw.assayCategoryCodes.map(String)
@@ -91,7 +65,7 @@ function mapHospital(raw: any): Hospital {
   };
 }
 
-function mapCustomer(raw: any): Customer {
+function mapCustomer(raw: Schema["CustomerInfo"]): Customer {
   return {
     id: String(raw.id),
     hospitalId: raw.hospitalId != null ? String(raw.hospitalId) : undefined,
@@ -105,7 +79,7 @@ function mapCustomer(raw: any): Customer {
   };
 }
 
-function mapDevice(raw: any): Device {
+function mapDevice(raw: Schema["DeviceInfo"]): Device {
   return {
     id: String(raw.id),
     hospitalId: String(raw.hospitalId),
@@ -129,16 +103,6 @@ function mapDevice(raw: any): Device {
   };
 }
 
-function qs(params: Record<string, string | number | undefined>) {
-  const sp = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v === undefined || v === "" || v === "all") return;
-    sp.set(k, String(v));
-  });
-  const s = sp.toString();
-  return s ? `?${s}` : "";
-}
-
 export async function fetchDashboardHospitals(params: {
   region?: string;
   province?: string;
@@ -151,8 +115,9 @@ export async function fetchDashboardHospitals(params: {
   keyword?: string;
   assayCategory?: string;
 }) {
-  const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-    `/dashboard/hospitals${qs({
+  const { data, error } = await apiFetch("DashboardHospitals", {
+    omitAll: true,
+    query: {
       region: params.region,
       province: params.province,
       city: params.city,
@@ -163,8 +128,8 @@ export async function fetchDashboardHospitals(params: {
       deviceModel: params.deviceModel,
       keyword: params.keyword,
       assayCategory: params.assayCategory,
-    })}`,
-  );
+    },
+  });
   if (error) return { error, items: [] as Hospital[], total: 0 };
   return {
     items: (data?.items || []).map(mapHospital),
@@ -173,9 +138,10 @@ export async function fetchDashboardHospitals(params: {
 }
 
 export async function fetchProvinceStats(region?: string, assayCategory?: string) {
-  const { data, error } = await apiFetch<{ items: ProvinceData[] }>(
-    `/dashboard/provinces${qs({ region, assayCategory })}`,
-  );
+  const { data, error } = await apiFetch("DashboardProvinces", {
+    omitAll: true,
+    query: { region, assayCategory },
+  });
   if (error) return { error, items: [] as ProvinceData[] };
   return { items: data?.items || [] };
 }
@@ -188,9 +154,7 @@ export async function listHospitals(params: {
   page?: number;
   pageSize?: number;
 }) {
-  const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-    `/hospitals${qs(params)}`,
-  );
+  const { data, error } = await apiFetch("ListHospitals", { omitAll: true, query: params });
   if (error) return { error, items: [] as Hospital[], total: 0 };
   return {
     items: (data?.items || []).map(mapHospital),
@@ -199,53 +163,31 @@ export async function listHospitals(params: {
 }
 
 export async function getHospital(id: string) {
-  const { data, error } = await apiFetch<{ hospital: any }>(`/hospitals/${id}`);
+  const { data, error } = await apiFetch("GetHospital", { path: { id } });
   if (error) return { error };
   return { hospital: mapHospital(data!.hospital) };
 }
 
-export type HospitalUpsertPayload = {
-  name: string;
-  province: string;
-  city: string;
-  district?: string;
-  level: string;
-  type: string;
-  status?: string;
-  address?: string;
-  remark?: string;
-  customerCode?: string;
-  region?: string;
-  branchOffice?: string;
-  attributes?: Record<string, string>;
-};
+export type HospitalUpsertPayload = Schema["HospitalUpsertRequest"];
 
 export async function createHospital(payload: HospitalUpsertPayload) {
-  const { data, error } = await apiFetch<{ hospital: any }>("/hospitals", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  const { data, error } = await apiFetch("CreateHospital", { body: payload });
   if (error) return { error };
   return { hospital: mapHospital(data!.hospital) };
 }
 
 export async function updateHospital(id: string, payload: HospitalUpsertPayload) {
-  const { data, error } = await apiFetch<{ hospital: any }>(`/hospitals/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
+  const { data, error } = await apiFetch("UpdateHospital", { path: { id }, body: payload });
   if (error) return { error };
   return { hospital: mapHospital(data!.hospital) };
 }
 
 export async function deleteHospital(id: string) {
-  return apiFetch(`/hospitals/${id}`, { method: "DELETE" });
+  return apiFetch("DeleteHospital", { path: { id } });
 }
 
 export async function listDevices(hospitalId: string) {
-  const { data, error } = await apiFetch<{ items: any[]; total?: number }>(
-    `/hospitals/${hospitalId}/devices`,
-  );
+  const { data, error } = await apiFetch("ListDevices", { path: { id: hospitalId } });
   if (error) return { error, items: [] as Device[], total: 0 };
   return {
     items: (data?.items || []).map(mapDevice),
@@ -262,8 +204,9 @@ export async function listAllDevices(params?: {
   page?: number;
   pageSize?: number;
 }) {
-  const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-    `/devices${qs({
+  const { data, error } = await apiFetch("ListAllDevices", {
+    omitAll: true,
+    query: {
       hospitalId: params?.hospitalId,
       brand: params?.brand,
       category: params?.category,
@@ -271,8 +214,8 @@ export async function listAllDevices(params?: {
       keyword: params?.keyword,
       page: params?.page ?? 1,
       pageSize: params?.pageSize ?? 50,
-    })}`,
-  );
+    },
+  });
   if (error) return { error, items: [] as Device[], total: 0 };
   return {
     items: (data?.items || []).map(mapDevice),
@@ -280,77 +223,34 @@ export async function listAllDevices(params?: {
   };
 }
 
-export async function createDevice(
-  hospitalId: string,
-  payload: Record<string, string>,
-) {
-  const { data, error } = await apiFetch<{ device: any }>(
-    `/hospitals/${hospitalId}/devices`,
-    { method: "POST", body: JSON.stringify(payload) },
-  );
+export async function createDevice(hospitalId: string, payload: Schema["DeviceUpsertRequest"]) {
+  const { data, error } = await apiFetch("CreateDevice", {
+    path: { id: hospitalId },
+    body: payload,
+  });
   if (error) return { error };
   return { device: mapDevice(data!.device) };
 }
 
-export async function createDeviceGlobal(payload: {
-  hospitalId: number;
-  brand?: string;
-  category: string;
-  assayLineCode?: string;
-  model: string;
-  serialNo?: string;
-  status?: string;
-  installedAt?: string;
-  enabledAt?: string;
-  usageLocation?: string;
-  remark?: string;
-  serviceEvaluation?: string;
-  reagentBrand?: string;
-  monthlySampleVolume?: string;
-  deptHead?: string;
-  channelCsa?: string;
-  itemCodes?: string[];
-}) {
-  const { data, error } = await apiFetch<{ device: any }>("/devices", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+export async function createDeviceGlobal(
+  payload: Schema["DeviceUpsertRequest"] & { hospitalId: number; category: string },
+) {
+  const { data, error } = await apiFetch("CreateDeviceGlobal", { body: payload });
   if (error) return { error };
   return { device: mapDevice(data!.device) };
 }
 
 export async function updateDevice(
   id: string,
-  payload: {
-    hospitalId?: number;
-    brand?: string;
-    category: string;
-    assayLineCode?: string;
-    model: string;
-    serialNo?: string;
-    status?: string;
-    installedAt?: string;
-    enabledAt?: string;
-    usageLocation?: string;
-    remark?: string;
-    serviceEvaluation?: string;
-    reagentBrand?: string;
-    monthlySampleVolume?: string;
-    deptHead?: string;
-    channelCsa?: string;
-    itemCodes?: string[];
-  },
+  payload: Schema["DeviceUpsertRequest"] & { category: string },
 ) {
-  const { data, error } = await apiFetch<{ device: any }>(`/devices/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
+  const { data, error } = await apiFetch("UpdateDevice", { path: { id }, body: payload });
   if (error) return { error };
   return { device: mapDevice(data!.device) };
 }
 
 export async function deleteDevice(id: string) {
-  return apiFetch(`/devices/${id}`, { method: "DELETE" });
+  return apiFetch("DeleteDevice", { path: { id } });
 }
 
 export async function listCustomers(params: {
@@ -359,9 +259,7 @@ export async function listCustomers(params: {
   page?: number;
   pageSize?: number;
 }) {
-  const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-    `/customers${qs(params)}`,
-  );
+  const { data, error } = await apiFetch("ListCustomers", { omitAll: true, query: params });
   if (error) return { error, items: [] as Customer[], total: 0 };
   return {
     items: (data?.items || []).map(mapCustomer),
@@ -369,45 +267,21 @@ export async function listCustomers(params: {
   };
 }
 
-export async function createCustomer(payload: {
-  hospitalId?: number | null;
-  name: string;
-  title?: string;
-  phone?: string;
-  email?: string;
-  remark?: string;
-}) {
-  const { data, error } = await apiFetch<{ customer: any }>("/customers", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+export async function createCustomer(payload: Schema["CustomerUpsertRequest"]) {
+  const { data, error } = await apiFetch("CreateCustomer", { body: payload });
   if (error) return { error };
   return { customer: mapCustomer(data!.customer) };
 }
 
-export async function updateCustomer(
-  id: string,
-  payload: {
-    hospitalId?: number | null;
-    name: string;
-    title?: string;
-    phone?: string;
-    email?: string;
-    remark?: string;
-  },
-) {
-  const { data, error } = await apiFetch<{ customer: any }>(`/customers/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
+export async function updateCustomer(id: string, payload: Schema["CustomerUpsertRequest"]) {
+  const { data, error } = await apiFetch("UpdateCustomer", { path: { id }, body: payload });
   if (error) return { error };
   return { customer: mapCustomer(data!.customer) };
 }
 
 export async function deleteCustomer(id: string) {
-  return apiFetch(`/customers/${id}`, { method: "DELETE" });
+  return apiFetch("DeleteCustomer", { path: { id } });
 }
-
 
 // ---- surveys ----
 
@@ -434,11 +308,11 @@ export interface SurveyField {
   subFieldRequired?: string[];
 }
 
-export interface SurveySchema {
+export type SurveySchema = {
   fields: SurveyField[];
   /** 分组顺序；可包含尚无字段的空组 */
   sections?: string[];
-}
+};
 
 export interface SurveyTemplate {
   id: string;
@@ -587,7 +461,7 @@ function parseSchema(raw: any): SurveySchema {
   return { fields, sections };
 }
 
-function mapTemplate(raw: any): SurveyTemplate {
+function mapTemplate(raw: Schema["SurveyTemplateInfo"]): SurveyTemplate {
   return {
     id: String(raw.id),
     code: raw.code,
@@ -599,7 +473,7 @@ function mapTemplate(raw: any): SurveyTemplate {
   };
 }
 
-function mapCampaign(raw: any): SurveyCampaign {
+function mapCampaign(raw: Schema["SurveyCampaignInfo"]): SurveyCampaign {
   return {
     id: String(raw.id),
     templateId: String(raw.templateId),
@@ -622,7 +496,7 @@ function mapCampaign(raw: any): SurveyCampaign {
     assigneeNames: Array.isArray(raw.assigneeNames)
       ? raw.assigneeNames.filter((n: unknown) => typeof n === "string" && n.trim())
       : undefined,
-    assignments: (raw.assignments || []).map((a: any) => ({
+    assignments: (raw.assignments || []).map((a) => ({
       id: String(a.id),
       assigneeId: String(a.assigneeId),
       assigneeName: a.assigneeName || undefined,
@@ -634,14 +508,10 @@ function mapCampaign(raw: any): SurveyCampaign {
   };
 }
 
-function mapAssignment(raw: any): SurveyAssignment {
-  const hospitalId =
-    raw.hospitalId != null ? String(raw.hospitalId) : undefined;
+function mapAssignment(raw: Schema["SurveyAssignmentInfo"]): SurveyAssignment {
+  const hospitalId = raw.hospitalId != null ? String(raw.hospitalId) : undefined;
   const hospitalOpen =
-    raw.hospitalOpen === true ||
-    hospitalId == null ||
-    hospitalId === "" ||
-    hospitalId === "0";
+    raw.hospitalOpen === true || hospitalId == null || hospitalId === "" || hospitalId === "0";
   return {
     id: String(raw.id),
     campaignId: String(raw.campaignId),
@@ -664,7 +534,7 @@ function mapAssignment(raw: any): SurveyAssignment {
   };
 }
 
-function mapSubmission(raw: any): SurveySubmission {
+function mapSubmission(raw: Schema["SurveySubmissionInfo"]): SurveySubmission {
   return {
     id: String(raw.id),
     assignmentId: String(raw.assignmentId),
@@ -684,39 +554,24 @@ function mapSubmission(raw: any): SurveySubmission {
 }
 
 export async function listSurveyTemplates() {
-  const { data, error } = await apiFetch<{ items: any[] }>("/surveys/templates");
+  const { data, error } = await apiFetch("ListSurveyTemplates", {});
   if (error) return { error, items: [] as SurveyTemplate[] };
   return { items: (data?.items || []).map(mapTemplate) };
 }
 
-export async function createSurveyTemplate(payload: {
-  code: string;
-  title: string;
-  description?: string;
-  schema?: SurveySchema;
-  status?: string;
-}) {
-  const { data, error } = await apiFetch<{ template: any }>("/surveys/templates", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+export async function createSurveyTemplate(
+  payload: Omit<Schema["CreateSurveyTemplateRequest"], "schema"> & { schema?: SurveySchema },
+) {
+  const { data, error } = await apiFetch("CreateSurveyTemplate", { body: payload });
   if (error) return { error };
   return { template: mapTemplate(data!.template) };
 }
 
 export async function updateSurveyTemplate(
   id: string,
-  payload: {
-    title?: string;
-    description?: string;
-    schema: SurveySchema;
-    status?: string;
-  },
+  payload: Omit<Schema["UpdateSurveyTemplateRequest"], "schema"> & { schema: SurveySchema },
 ) {
-  const { data, error } = await apiFetch<{ template: any }>(`/surveys/templates/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
+  const { data, error } = await apiFetch("UpdateSurveyTemplate", { path: { id }, body: payload });
   if (error) return { error };
   return { template: mapTemplate(data!.template) };
 }
@@ -725,14 +580,11 @@ export async function updateSurveyTemplate(
 export async function deleteSurveyTemplate(id: string, force = false) {
   const token = getAuthToken();
   if (!token) return { error: "未登录", needsForce: false as const };
-  const q = force ? "?force=1" : "";
   try {
-    const resp = await fetch(`${API_BASE}/surveys/templates/${id}${q}`, {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+    const resp = await request("DeleteSurveyTemplate", {
+      path: { id },
+      query: { force: force ? "1" : undefined },
+      token,
     });
     if (resp.status === 409) {
       return { error: await readError(resp), needsForce: true as const };
@@ -740,7 +592,7 @@ export async function deleteSurveyTemplate(id: string, force = false) {
     if (!resp.ok) {
       return { error: await readError(resp), needsForce: false as const };
     }
-    const data = (await resp.json()) as { template: any };
+    const data = await resp.json();
     return { template: mapTemplate(data.template), needsForce: false as const };
   } catch {
     return { error: "网络错误，请检查服务是否启动", needsForce: false as const };
@@ -752,9 +604,10 @@ export async function listSurveyCampaigns(params?: { status?: string }) {
   const items: SurveyCampaign[] = [];
   let total = 0;
   for (let page = 1; page <= 100; page += 1) {
-    const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-      `/surveys/campaigns${qs({ status: params?.status, page, pageSize })}`,
-    );
+    const { data, error } = await apiFetch("ListSurveyCampaigns", {
+      omitAll: true,
+      query: { status: params?.status, page, pageSize },
+    });
     if (error) return { error, items: [] as SurveyCampaign[], total: 0 };
     const batch = (data?.items || []).map(mapCampaign);
     total = data?.total || 0;
@@ -765,25 +618,18 @@ export async function listSurveyCampaigns(params?: { status?: string }) {
 }
 
 export async function getSurveyCampaign(id: string) {
-  const { data, error } = await apiFetch<{ campaign: any }>(`/surveys/campaigns/${id}`);
+  const { data, error } = await apiFetch("GetSurveyCampaign", { path: { id } });
   if (error) return { error };
   return { campaign: mapCampaign(data!.campaign) };
 }
 
-export async function createSurveyCampaign(payload: {
-  templateId: number;
-  title: string;
-  description?: string;
-  dueAt?: string;
-  defaults?: Record<string, string>;
-  lockedKeys?: string[];
-  distributionMode?: "hospital" | "collector_open";
-  assigneeId?: number;
-  assigneeIds?: number[];
-  hospitalIds?: number[];
-}) {
+export async function createSurveyCampaign(
+  payload: Schema["CreateSurveyCampaignRequest"] & {
+    distributionMode?: "hospital" | "collector_open";
+  },
+) {
   const mode = payload.distributionMode || "hospital";
-  const body: Record<string, unknown> = {
+  const body: Schema["CreateSurveyCampaignRequest"] = {
     templateId: payload.templateId,
     title: payload.title,
     distributionMode: mode,
@@ -803,43 +649,31 @@ export async function createSurveyCampaign(payload: {
   if (payload.lockedKeys && payload.lockedKeys.length > 0) {
     body.lockedKeys = payload.lockedKeys;
   }
-  const { data, error } = await apiFetch<{ campaign: any }>("/surveys/campaigns", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  const { data, error } = await apiFetch("CreateSurveyCampaign", { body });
   if (error) return { error };
   return { campaign: mapCampaign(data!.campaign) };
 }
 
 export async function closeSurveyCampaign(id: string) {
-  const { data, error } = await apiFetch<{ campaign: any }>(
-    `/surveys/campaigns/${id}/close`,
-    { method: "POST" },
-  );
+  const { data, error } = await apiFetch("CloseSurveyCampaign", { path: { id } });
   if (error) return { error };
   return { campaign: mapCampaign(data!.campaign) };
 }
 
 export async function deleteSurveyCampaign(id: string) {
-  const { error } = await apiFetch<{ ok?: boolean }>(`/surveys/campaigns/${id}`, {
-    method: "DELETE",
-  });
+  const { error } = await apiFetch("DeleteSurveyCampaign", { path: { id } });
   if (error) return { error };
   return { ok: true as const };
 }
 
 export async function listCollectorProgress() {
-  const { data, error } = await apiFetch<{ items: any[] }>(
-    "/surveys/collector-progress",
-  );
+  const { data, error } = await apiFetch("ListCollectorProgress", {});
   if (error) return { error, items: [] as CollectorProgressItem[] };
   return { items: (data?.items || []).map(mapCollectorProgress) };
 }
 
 export async function listCollectorProgressExport() {
-  const { data, error } = await apiFetch<{ items: any[]; details: any[] }>(
-    "/surveys/collector-progress/export",
-  );
+  const { data, error } = await apiFetch("ListCollectorProgressExport", {});
   if (error) {
     return {
       error,
@@ -853,7 +687,9 @@ export async function listCollectorProgressExport() {
   };
 }
 
-function mapCollectorProgressDetail(raw: any): CollectorProgressDetail {
+function mapCollectorProgressDetail(
+  raw: Schema["CollectorProgressDetail"],
+): CollectorProgressDetail {
   return {
     assignmentId: String(raw.assignmentId),
     userId: String(raw.userId),
@@ -870,8 +706,8 @@ function mapCollectorProgressDetail(raw: any): CollectorProgressDetail {
   };
 }
 
-function mapCollectorProgress(raw: any): CollectorProgressItem {
-  const mapCampaign = (c: any): CollectorProgressCampaign => ({
+function mapCollectorProgress(raw: Schema["CollectorProgressItem"]): CollectorProgressItem {
+  const mapCampaign = (c: Schema["CollectorProgressCampaign"]): CollectorProgressCampaign => ({
     campaignId: String(c.campaignId),
     campaignTitle: c.campaignTitle || "",
     campaignStatus: c.campaignStatus || undefined,
@@ -899,9 +735,10 @@ function mapCollectorProgress(raw: any): CollectorProgressItem {
 }
 
 export async function listMySurveyAssignments(params?: { status?: string }) {
-  const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-    `/me/survey-assignments${qs({ status: params?.status, page: 1, pageSize: 100 })}`,
-  );
+  const { data, error } = await apiFetch("ListMySurveyAssignments", {
+    omitAll: true,
+    query: { status: params?.status, page: 1, pageSize: 100 },
+  });
   if (error) return { error, items: [] as SurveyAssignment[], total: 0 };
   return {
     items: (data?.items || []).map(mapAssignment),
@@ -910,41 +747,26 @@ export async function listMySurveyAssignments(params?: { status?: string }) {
 }
 
 export async function getMySurveyAssignment(id: string) {
-  const { data, error } = await apiFetch<{ assignment: any }>(
-    `/me/survey-assignments/${id}`,
-  );
+  const { data, error } = await apiFetch("GetMySurveyAssignment", { path: { id } });
   if (error) return { error };
   return { assignment: mapAssignment(data!.assignment) };
 }
 
-export async function saveSurveyDraft(
-  id: string,
-  payload: { answers: Record<string, any>; hospitalId?: number },
-) {
-  const { data, error } = await apiFetch<{ submission: any }>(
-    `/me/survey-assignments/${id}/draft`,
-    { method: "PUT", body: JSON.stringify(payload) },
-  );
+export async function saveSurveyDraft(id: string, payload: Schema["SaveSurveyAnswersRequest"]) {
+  const { data, error } = await apiFetch("SaveSurveyDraft", { path: { id }, body: payload });
   if (error) return { error };
   return { submission: mapSubmission(data!.submission) };
 }
 
 export async function submitSurveyAssignment(
   id: string,
-  payload: { answers: Record<string, any>; hospitalId?: number },
+  payload: Schema["SaveSurveyAnswersRequest"],
 ) {
-  const { data, error } = await apiFetch<{
-    submission: any;
-    nextAssignmentId?: number;
-  }>(`/me/survey-assignments/${id}/submit`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  const { data, error } = await apiFetch("SubmitSurveyAssignment", { path: { id }, body: payload });
   if (error) return { error };
   return {
     submission: mapSubmission(data!.submission),
-    nextAssignmentId:
-      data?.nextAssignmentId != null ? String(data.nextAssignmentId) : undefined,
+    nextAssignmentId: data?.nextAssignmentId != null ? String(data.nextAssignmentId) : undefined,
   };
 }
 
@@ -953,13 +775,14 @@ export async function listSurveySubmissions(params?: {
   page?: number;
   pageSize?: number;
 }) {
-  const { data, error } = await apiFetch<{ total: number; items: any[] }>(
-    `/surveys/submissions${qs({
+  const { data, error } = await apiFetch("ListSurveySubmissions", {
+    omitAll: true,
+    query: {
       status: params?.status ?? "submitted",
       page: params?.page ?? 1,
       pageSize: params?.pageSize ?? 100,
-    })}`,
-  );
+    },
+  });
   if (error) return { error, items: [] as SurveySubmission[], total: 0 };
   return {
     items: (data?.items || []).map(mapSubmission),
@@ -969,42 +792,28 @@ export async function listSurveySubmissions(params?: {
 
 export async function updateSurveySubmissionAnswers(
   id: string,
-  payload: { answers: Record<string, any>; hospitalId?: number },
+  payload: Schema["SaveSurveyAnswersRequest"],
 ) {
-  const { data, error } = await apiFetch<{ submission: any }>(
-    `/surveys/submissions/${id}/answers`,
-    { method: "PUT", body: JSON.stringify(payload) },
-  );
+  const { data, error } = await apiFetch("UpdateSurveySubmissionAnswers", {
+    path: { id },
+    body: payload,
+  });
   if (error) return { error };
   return { submission: mapSubmission(data!.submission) };
 }
 
-export type ApprovePreviewChange = {
-  group: string;
-  label: string;
-  before: string;
-  after: string;
-};
+export type ApprovePreviewChange = Schema["ApprovePreviewChange"];
 
-export type ApproveSurveyPreview = {
-  action: "create" | "update" | string;
-  requiresConfirm: boolean;
-  message?: string;
-  hospital: { id?: number | string; name: string; province?: string; city?: string };
-  changes: ApprovePreviewChange[];
-};
+export type ApproveSurveyPreview = Schema["ApproveSurveyPreviewResponse"];
 
 export async function previewApproveSurveySubmission(
   id: string,
-  opts?: { note?: string; answers?: Record<string, any>; hospitalId?: number },
+  opts?: Schema["ReviewSurveySubmissionRequest"],
 ) {
-  const body: Record<string, any> = { note: opts?.note || "" };
+  const body: Schema["ReviewSurveySubmissionRequest"] = { note: opts?.note || "" };
   if (opts?.answers) body.answers = opts.answers;
   if (opts?.hospitalId != null) body.hospitalId = opts.hospitalId;
-  const { data, error } = await apiFetch<ApproveSurveyPreview>(
-    `/surveys/submissions/${id}/approve-preview`,
-    { method: "POST", body: JSON.stringify(body) },
-  );
+  const { data, error } = await apiFetch("PreviewApproveSurveySubmission", { path: { id }, body });
   if (error) return { error };
   return {
     preview: {
@@ -1019,34 +828,27 @@ export async function previewApproveSurveySubmission(
 
 export async function approveSurveySubmission(
   id: string,
-  opts?: { note?: string; answers?: Record<string, any>; hospitalId?: number },
+  opts?: Schema["ReviewSurveySubmissionRequest"],
 ) {
-  const body: Record<string, any> = { note: opts?.note || "" };
+  const body: Schema["ReviewSurveySubmissionRequest"] = { note: opts?.note || "" };
   if (opts?.answers) body.answers = opts.answers;
   if (opts?.hospitalId != null) body.hospitalId = opts.hospitalId;
-  const { data, error } = await apiFetch<{ submission: any }>(
-    `/surveys/submissions/${id}/approve`,
-    { method: "POST", body: JSON.stringify(body) },
-  );
+  const { data, error } = await apiFetch("ApproveSurveySubmission", { path: { id }, body });
   if (error) return { error };
   return { submission: mapSubmission(data!.submission) };
 }
 
 export async function rejectSurveySubmission(id: string, note: string) {
-  const { data, error } = await apiFetch<{ submission: any }>(
-    `/surveys/submissions/${id}/reject`,
-    { method: "POST", body: JSON.stringify({ note }) },
-  );
+  const { data, error } = await apiFetch("RejectSurveySubmission", {
+    path: { id },
+    body: { note },
+  });
   if (error) return { error };
   return { submission: mapSubmission(data!.submission) };
 }
 
 export async function unapproveSurveySubmission(id: string) {
-  const { data, error } = await apiFetch<{
-    submission: any;
-    publishRollback?: string;
-    message?: string;
-  }>(`/surveys/submissions/${id}/unapprove`, { method: "POST" });
+  const { data, error } = await apiFetch("UnapproveSurveySubmission", { path: { id } });
   if (error) return { error };
   return {
     submission: data?.submission ? mapSubmission(data.submission) : undefined,
@@ -1076,7 +878,7 @@ export interface AssayProject {
   updatedAt?: string;
 }
 
-function mapAssayProject(raw: any): AssayProject {
+function mapAssayProject(raw: Schema["AssayProjectInfo"]): AssayProject {
   return {
     id: String(raw.id),
     code: raw.code || undefined,
@@ -1105,12 +907,9 @@ export async function listAssayProjects(params?: {
   page?: number;
   pageSize?: number;
 }) {
-  const { data, error } = await apiFetch<{
-    total: number;
-    items: any[];
-    companies: string[];
-  }>(
-    `/assay-projects${qs({
+  const { data, error } = await apiFetch("ListAssayProjects", {
+    omitAll: true,
+    query: {
       keyword: params?.keyword,
       company: params?.company,
       line: params?.line,
@@ -1119,8 +918,8 @@ export async function listAssayProjects(params?: {
       kind: params?.kind,
       page: params?.page ?? 1,
       pageSize: params?.pageSize ?? 100,
-    })}`,
-  );
+    },
+  });
   if (error) {
     return { error, items: [] as AssayProject[], total: 0, companies: [] as string[] };
   }
@@ -1131,53 +930,24 @@ export async function listAssayProjects(params?: {
   };
 }
 
-export async function createAssayProject(payload: {
-  code?: string;
-  name: string;
-  parentCode?: string;
-  kind?: string;
-  sortOrder?: number;
-  lineCategory?: string;
-  company?: string;
-  aliases?: string[];
-  status?: string;
-}) {
-  const { data, error } = await apiFetch<{ project: any }>("/assay-projects", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+export async function createAssayProject(payload: Schema["AssayProjectUpsertRequest"]) {
+  const { data, error } = await apiFetch("CreateAssayProject", { body: payload });
   if (error) return { error };
   return { project: mapAssayProject(data!.project) };
 }
 
-export async function updateAssayProject(
-  id: string,
-  payload: {
-    code?: string;
-    name: string;
-    parentCode?: string;
-    kind?: string;
-    sortOrder?: number;
-    lineCategory?: string;
-    company?: string;
-    aliases?: string[];
-    status?: string;
-  },
-) {
-  const { data, error } = await apiFetch<{ project: any }>(`/assay-projects/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
+export async function updateAssayProject(id: string, payload: Schema["AssayProjectUpsertRequest"]) {
+  const { data, error } = await apiFetch("UpdateAssayProject", { path: { id }, body: payload });
   if (error) return { error };
   return { project: mapAssayProject(data!.project) };
 }
 
 export async function deleteAssayProject(id: string) {
-  return apiFetch<void>(`/assay-projects/${id}`, { method: "DELETE" });
+  return apiFetch("DeleteAssayProject", { path: { id } });
 }
 
 export async function listAssayProjectOptions() {
-  const { data, error } = await apiFetch<{ items: any[] }>("/assay-projects/options");
+  const { data, error } = await apiFetch("ListAssayProjectOptions", {});
   if (error) {
     return {
       error,
@@ -1194,58 +964,25 @@ export async function listAssayProjectOptions() {
   };
 }
 
-export type AssayTreeNode = {
-  code: string;
-  name: string;
-  kind: "line" | "category" | "item" | string;
-  sortOrder?: number;
-  children?: AssayTreeNode[];
-};
+export type AssayTreeNode = Schema["AssayTreeNode"];
 
 export async function fetchAssayTree() {
-  const { data, error } = await apiFetch<{ items: AssayTreeNode[] }>(
-    "/assay-projects/tree",
-  );
+  const { data, error } = await apiFetch("ListAssayTree", {});
   if (error) {
     return { error, items: [] as AssayTreeNode[] };
   }
-  return { items: (data?.items || []) as AssayTreeNode[] };
+  return { items: data?.items || [] };
 }
 
-export type HospitalAssayItem = { code: string; name: string };
-export type HospitalAssayCategory = {
-  code: string;
-  name: string;
-  lineCode?: string;
-  lineName?: string;
-  itemCount: number;
-  items: HospitalAssayItem[];
-};
+export type HospitalAssayItem = Schema["HospitalAssayItem"];
+export type HospitalAssayCategory = Schema["HospitalAssayCategory"];
 
-export type HospitalAssayCompetitorDevice = {
-  deviceId: number;
-  brand: string;
-  model: string;
-  itemCodes?: string[];
-  itemNames?: string[];
-};
+export type HospitalAssayCompetitorDevice = Schema["HospitalAssayCompetitorDevice"];
 
-export type HospitalAssayCompetitorCategory = {
-  code: string;
-  name: string;
-  lineCode?: string;
-  lineName?: string;
-  devices: HospitalAssayCompetitorDevice[];
-};
+export type HospitalAssayCompetitorCategory = Schema["HospitalAssayCompetitorCategory"];
 
 export async function fetchHospitalAssays(hospitalId: string) {
-  const { data, error } = await apiFetch<{
-    codes: string[];
-    names?: string[];
-    categories?: HospitalAssayCategory[];
-    competitors?: HospitalAssayCompetitorCategory[];
-    mindrayLines?: string[];
-  }>(`/hospitals/${hospitalId}/assays`);
+  const { data, error } = await apiFetch("ListHospitalAssays", { path: { id: hospitalId } });
   if (error) {
     return {
       error,
@@ -1259,24 +996,17 @@ export async function fetchHospitalAssays(hospitalId: string) {
   return {
     codes: data?.codes || [],
     names: data?.names || [],
-    categories: (data?.categories || []) as HospitalAssayCategory[],
-    competitors: (data?.competitors || []) as HospitalAssayCompetitorCategory[],
+    categories: data?.categories || [],
+    competitors: data?.competitors || [],
     mindrayLines: (data?.mindrayLines || []) as string[],
   };
 }
 
-export async function replaceHospitalAssays(
-  hospitalId: string,
-  codes: string[],
-  source?: string,
-) {
-  const { data, error } = await apiFetch<{ codes: string[] }>(
-    `/hospitals/${hospitalId}/assays`,
-    {
-      method: "PUT",
-      body: JSON.stringify({ codes, source: source || "own" }),
-    },
-  );
+export async function replaceHospitalAssays(hospitalId: string, codes: string[], source?: string) {
+  const { data, error } = await apiFetch("ReplaceHospitalAssays", {
+    path: { id: hospitalId },
+    body: { codes, source: source || "own" },
+  });
   if (error) return { error, codes: [] as string[] };
   return { codes: data?.codes || [] };
 }
@@ -1293,9 +1023,10 @@ export type HospitalSearchOption = {
 
 /** Collector-safe hospital name typeahead (JWT shared route). */
 export async function searchHospitalsForSurvey(keyword: string, limit = 40) {
-  const { data, error } = await apiFetch<{ items: any[] }>(
-    `/hospitals/search${qs({ keyword: keyword.trim() || undefined, limit })}`,
-  );
+  const { data, error } = await apiFetch("SearchHospitals", {
+    omitAll: true,
+    query: { keyword: keyword.trim() || undefined, limit },
+  });
   if (error) {
     return { error, items: [] as HospitalSearchOption[] };
   }
@@ -1331,20 +1062,16 @@ export async function fetchSurveyHospitalPrefill(
     city?: string;
   },
 ): Promise<SurveyHospitalPrefillResult> {
-  const { data, error } = await apiFetch<{
-    matched?: boolean;
-    ambiguous?: boolean;
-    hospitalId?: number;
-    matches?: any[];
-    answers?: Record<string, any>;
-  }>(
-    `/me/survey-assignments/${assignmentId}/hospital-prefill${qs({
+  const { data, error } = await apiFetch("HospitalPrefill", {
+    path: { id: assignmentId },
+    omitAll: true,
+    query: {
       hospitalId: params.hospitalId,
       name: params.name,
       province: params.province,
       city: params.city,
-    })}`,
-  );
+    },
+  });
   if (error) {
     return { error, matched: false, matches: [], answers: {} };
   }
@@ -1365,12 +1092,12 @@ export async function fetchSurveyHospitalPrefill(
   };
 }
 
-
 /** Device brand typeahead: DISTINCT devices.brand + seed commons (JWT shared). */
 export async function fetchDeviceBrandSuggestions(q = "", limit = 40) {
-  const { data, error } = await apiFetch<{ items: string[] }>(
-    `/devices/brands/suggestions${qs({ q: q.trim() || undefined, limit })}`,
-  );
+  const { data, error } = await apiFetch("SuggestDeviceBrands", {
+    omitAll: true,
+    query: { q: q.trim() || undefined, limit },
+  });
   if (error) {
     return { error, items: [] as string[] };
   }
@@ -1393,16 +1120,26 @@ export type CollectableField = {
   sortOrder?: number;
 };
 
+// Older imports used snake_case names. Keep this compatibility local to the adapter.
+type LegacyField = {
+  storage_target?: string;
+  value_type?: string;
+  enum_values?: string[];
+  options_source?: string;
+  sort_order?: number;
+};
+
 export async function listCollectableFields(domain?: string) {
-  const { data, error } = await apiFetch<{ items: any[] }>(
-    `/collectable-fields${qs({ domain: domain || undefined })}`,
-  );
+  const { data, error } = await apiFetch("ListCollectableFields", {
+    omitAll: true,
+    query: { domain: domain || undefined },
+  });
   if (error) {
     return { error, items: [] as CollectableField[] };
   }
   return {
     items: (data?.items || []).map(
-      (raw): CollectableField => ({
+      (raw: Schema["CollectableFieldInfo"] & LegacyField): CollectableField => ({
         code: String(raw.code || ""),
         domain: String(raw.domain || ""),
         storageTarget: String(raw.storageTarget || raw.storage_target || ""),

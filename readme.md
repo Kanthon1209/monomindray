@@ -19,6 +19,7 @@ task --list
 | `task dev` | 使用 deploy/.env 启动本地 Compose 全栈 |
 | `task dev:api` / `task dev:web` | 单独启动本机服务 |
 | `task test` / `task lint` | Go 测试 / Go vet 和 ESLint |
+| `task api:generate` / `task api:check` | [生成 API 契约与前端类型](contracts/README.md) / 检查差异和类型 |
 | `task check` / `task build` | 测试与静态检查 / 本地编译与前端构建 |
 | `task deploy` / `task deploy:api` / `task deploy:web` | 实际更新 ECS，默认执行数据库迁移 |
 
