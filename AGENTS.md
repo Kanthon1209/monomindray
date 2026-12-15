@@ -5,7 +5,7 @@
 ## 开始工作
 
 - 先查 git status 和相关代码。保留用户的未提交修改，只暂存本次任务的文件或变更块。
-- 查阅[文档索引](docs/README.md)和[任务看板](docs/planning/BOARD.md)。看板只记录计划，不自动授权执行下一项。
+- 查阅[文档索引](docs/README.md)和[任务看板](docs/planning/BOARD.md)。按[业务代码索引](docs/architecture/modules.md)定位功能，先读相关模块，按需追踪依赖。看板只记录计划，不自动授权执行下一项。
 - 代码遵循所在模块惯例。改动接口时按[契约指南](contracts/README.md)运行 `task api:generate` 和 `task api:check`，提交生成物。涉及数据库时追加迁移，保留已执行迁移。
 
 ## 产品文案

@@ -17,8 +17,8 @@ import {
 } from "@/components/ui/table";
 import { HospitalDetailSheet } from "./HospitalDetailSheet";
 import type { Hospital } from "@/lib/types";
-import type { AssayPackage } from "@/lib/assay-packages";
-import { packageChipClass } from "@/lib/assay-packages";
+import type { AssayPackage } from "@/features/assays/packages";
+import { packageChipClass } from "@/features/assays/packages";
 import {
   DASHBOARD_EXTRA_COLUMNS,
   DASHBOARD_PRIMARY_COLUMNS,

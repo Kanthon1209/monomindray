@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/auth";
-import { EqaSubjectTreeAdmin } from "@/components/eqa-subject-tree-admin";
+import { EqaSubjectTreeAdmin } from "@/features/eqa/SubjectTreeAdmin";
 
 export default function EqaSubjectsPage() {
   const { user } = useAuth();

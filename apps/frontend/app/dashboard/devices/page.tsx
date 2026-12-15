@@ -14,9 +14,9 @@ import {
   deleteDevice,
   fetchDeviceBrandSuggestions,
   listAllDevices,
-  listHospitals,
   type Device,
-} from "@/lib/business";
+} from "@/features/devices/api";
+import { listHospitals } from "@/features/hospitals/api";
 import { DEVICE_USAGE_LOCATION_OPTIONS } from "@/lib/hospital-archive";
 import { filterOptions } from "@/lib/mock-data";
 import { Badge } from "@/components/ui/badge";

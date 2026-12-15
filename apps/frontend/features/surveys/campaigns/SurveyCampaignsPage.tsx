@@ -1,0 +1,215 @@
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import {
+  Send,
+  X,
+  Plus,
+  Loader2,
+  Download,
+  ChevronDown,
+  FileText,
+  FileSpreadsheet,
+  FileImage,
+  ClipboardCopy,
+  RefreshCw,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { CampaignProgressPanel } from "../progress/campaign-progress-panel";
+import { Suspense } from "react";
+import { useCampaigns } from "./useCampaigns";
+import { CampaignForm } from "./CampaignForm";
+import { CampaignTable } from "./CampaignTable";
+
+function SurveyCampaignsPage() {
+  const state = useCampaigns();
+  const {
+    user,
+    tab,
+    total,
+    filtersActive,
+    visibleItems,
+    setShowForm,
+    showForm,
+    exporting,
+    onExport,
+    setTab,
+    setProgressNonce,
+    load,
+    loading,
+    error,
+    progressNonce,
+    confirmDlg,
+  } = state;
+  if (!user || user.role !== "admin") return null;
+
+  return (
+    <div className="flex flex-1 flex-col gap-4 overflow-auto p-4 md:p-6">
+      <Card className="border-none shadow-none">
+        <CardHeader className="px-0 pt-0">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+                <Send className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div>
+                <CardTitle>问卷发放</CardTitle>
+                <CardDescription>
+                  {tab === "progress"
+                    ? "按采集员查看收集进度。"
+                    : `支持「按医院锁定」或「发给采集员自选医院（可重复填）」。当前共 ${total} 次发放${filtersActive ? `，已筛选出 ${visibleItems.length} 次` : ""}。`}
+                </CardDescription>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {tab === "overview" ? (
+                <Button className="min-h-10 shrink-0" onClick={() => setShowForm((v) => !v)}>
+                  {showForm ? (
+                    <>
+                      <X className="mr-1 h-4 w-4" />
+                      取消
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="mr-1 h-4 w-4" />
+                      新建发放
+                    </>
+                  )}
+                </Button>
+              ) : null}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-9 shrink-0"
+                    disabled={exporting}
+                  >
+                    {exporting ? (
+                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="mr-1 h-4 w-4" />
+                    )}
+                    导出
+                    <ChevronDown className="ml-1 h-4 w-4 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    导出格式
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={exporting} onSelect={() => void onExport("pdf")}>
+                    <FileText className="text-primary" />
+                    <div className="flex flex-col">
+                      <span>导出 PDF</span>
+                      <span className="text-xs text-muted-foreground">适合打印、转发查看</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={exporting}
+                    onSelect={() => void onExport("pdf-compact")}
+                  >
+                    <FileText className="text-primary" />
+                    <div className="flex flex-col">
+                      <span>PDF 精简版</span>
+                      <span className="text-xs text-muted-foreground">每人一行，看提交进度</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={exporting} onSelect={() => void onExport("excel")}>
+                    <FileSpreadsheet className="text-emerald-700" />
+                    <div className="flex flex-col">
+                      <span>导出 Excel</span>
+                      <span className="text-xs text-muted-foreground">
+                        可筛选、统计的表格（.xlsx）
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={exporting} onSelect={() => void onExport("image")}>
+                    <FileImage className="text-blue-600" />
+                    <div className="flex flex-col">
+                      <span>导出图片</span>
+                      <span className="text-xs text-muted-foreground">
+                        一张长图，方便发到群里（.png）
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={exporting}
+                    onSelect={() => void onExport("clipboard")}
+                  >
+                    <ClipboardCopy className="text-violet-700" />
+                    <div className="flex flex-col">
+                      <span>复制图片</span>
+                      <span className="text-xs text-muted-foreground">
+                        复制到剪贴板，可直接粘贴
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <div className="flex rounded-lg border p-0.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={tab === "overview" ? "secondary" : "ghost"}
+                  className="h-8"
+                  onClick={() => setTab("overview")}
+                >
+                  总览
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={tab === "progress" ? "secondary" : "ghost"}
+                  className="h-8"
+                  onClick={() => setTab("progress")}
+                >
+                  进度
+                </Button>
+              </div>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => {
+                  if (tab === "progress") setProgressNonce((n) => n + 1);
+                  else void load();
+                }}
+                disabled={tab === "overview" && loading}
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4 px-0">
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {tab === "progress" ? (
+            <CampaignProgressPanel refreshNonce={progressNonce} />
+          ) : (
+            <>
+              {showForm ? <CampaignForm state={state} /> : null}
+
+              <CampaignTable state={state} />
+            </>
+          )}
+        </CardContent>
+      </Card>
+      {confirmDlg.dialog}
+    </div>
+  );
+}
+
+export default function SurveyCampaignsPageEntry() {
+  return (
+    <Suspense fallback={null}>
+      <SurveyCampaignsPage />
+    </Suspense>
+  );
+}

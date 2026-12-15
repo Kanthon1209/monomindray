@@ -5,7 +5,7 @@ import { request } from "@/lib/api";
 import { useCallback, useEffect, useState } from "react";
 
 import { getAuthToken } from "@/lib/auth";
-import { listSurveySubmissions } from "@/lib/business";
+import { listSurveySubmissions } from "@/features/surveys/review/api";
 import { listPasswordResetRequests } from "@/lib/password-reset";
 
 export type PendingSection = "users" | "surveys" | "passwordResets";
