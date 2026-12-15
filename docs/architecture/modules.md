@@ -8,7 +8,7 @@
 | 登录与认证 | ../lib/auth | handler/loginhandler、logic/loginlogic |
 | 用户管理 | users/UsersPage、PasswordResetsPage、AccountList、../lib/users-admin | handler/adminuserhandler、logic/adminuserlogic |
 | 密码重置 | ../lib/password-reset | handler/passwordresethandler、logic/passwordresetlogic |
-| 地图看板、分析报告 | dashboard/analysisReport、HospitalFilters、../app/components/FilterBar、ChinaMap、HospitalPanel、HospitalDetailSheet、hospitals/api | handler/hospitals、logic/hospitallogic |
+| 地图看板、分析报告 | dashboard/analysisReport、ChartContextMenu、HospitalFilters、../app/components/FilterBar、ChinaMap、HospitalPanel、HospitalDetailSheet、hospitals/api | handler/hospitals、logic/hospitallogic |
 | 模板列表、增删改 | surveys/templates/TemplateList、templateActions | logic/survey_templates |
 | 字段映射、模板校验 | surveys/templates/fieldMapping、schemaRules、fieldActions | logic/survey_validation |
 | 模板分组、拖拽排序 | surveys/templates/TemplateEditor、sectionActions | logic/survey_templates |

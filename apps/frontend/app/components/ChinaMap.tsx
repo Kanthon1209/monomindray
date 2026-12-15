@@ -13,18 +13,12 @@ import {
   TitleComponent,
 } from "echarts/components";
 import { UniversalTransition } from "echarts/features";
+import { ChartContextMenu } from "@/features/dashboard/ChartContextMenu";
 import { FileDown, X, ChartBar, Map as MapIcon } from "lucide-react";
 import { useShowUnsetStageCustomers } from "@/lib/display-prefs";
 import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import {
   ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import {
@@ -325,7 +319,7 @@ export function AnhuiMap({
   const selectedCityRef = useRef(selectedCity);
   selectedCityRef.current = selectedCity;
   const [cityPixels, setCityPixels] = useState<CityPixel[]>([]);
-  // City cards stay open until each one is closed. Opening another city adds a card.
+  // Keep room for the map when the hospital panel is open.
   const [openCityCards, setOpenCityCards] = useState<string[]>([]);
   const openCityCardsRef = useRef(openCityCards);
   openCityCardsRef.current = openCityCards;
@@ -337,7 +331,7 @@ export function AnhuiMap({
     setCardLayout("beside");
   }, [cityRevision]);
   const [chartShape, setChartShape] = useState<"map" | "bar">("map");
-  const [colorsReady, setColorsReady] = useState(false);
+  const renderedShape = useRef<"map" | "bar" | null>(null);
   const barStageKey = chartShape === "bar" ? selectedStageKey : null;
   const chartShapeRef = useRef(chartShape);
   chartShapeRef.current = chartShape;
@@ -364,15 +358,6 @@ export function AnhuiMap({
       }
     };
   }, []);
-
-  useEffect(() => {
-    if (chartShape !== "bar") {
-      setColorsReady(false);
-      return;
-    }
-    const id = window.setTimeout(() => setColorsReady(true), 1050);
-    return () => window.clearTimeout(id);
-  }, [chartShape]);
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -403,10 +388,11 @@ export function AnhuiMap({
       const alreadyOpen = openCityCardsRef.current.some((city) => normalizeCityName(city) === name);
       if (!alreadyOpen) {
         setOpenCityCards((prev) =>
-          prev.some((city) => normalizeCityName(city) === name) ? prev : [...prev, name],
+          chart.getWidth() < 680 ? [name] : [...prev, name],
         );
-        setFrontCity(name);
+        setCardLayout("beside");
       }
+      setFrontCity(name);
       const selected = normalizeCityName(selectedCityRef.current || "");
       // Reopening a closed card for the city that is already selected should
       // not clear that selection.
@@ -565,13 +551,19 @@ export function AnhuiMap({
         value,
         groupId: name,
       }));
-      const tooltip = {
-        trigger: "item" as const,
+      const tooltipStyle = {
         confine: true,
-        extraCssText: "z-index: 5;",
+        borderWidth: 0,
+        padding: [10, 14],
+        textStyle: { fontSize: 12, color: "#334155" },
+        extraCssText: "z-index:5;border-radius:12px;box-shadow:0 6px 24px #0f172a21;",
+      };
+      const tooltip = {
+        ...tooltipStyle,
+        trigger: "item" as const,
         formatter: (params: { name: string; value?: number }) => {
           const val = params.value ?? 0;
-          return `${params.name}<br/>档案客户：${Number.isFinite(val) ? val : 0}`;
+          return `<b>${echarts.format.encodeHTML(params.name)}</b>　${Number.isFinite(val) ? val : 0} 家客户`;
         },
       };
       const visualMap = {
@@ -618,11 +610,14 @@ export function AnhuiMap({
           name: "客户总数",
           type: "bar" as const,
           universalTransition: true,
-          barWidth: 18,
+          barMaxWidth: 18,
+          barWidth: "54%",
           z: 1,
-          silent: colorsReady,
+          silent: true,
           tooltip: { show: false },
-          itemStyle: { color: unsetColor },
+          showBackground: true,
+          backgroundStyle: { color: "#edf1f680", borderRadius: 5 },
+          itemStyle: { color: "transparent" },
           data: cityNames.map((name) => ({
             name,
             value: barTotal(name),
@@ -677,18 +672,19 @@ export function AnhuiMap({
           name: meta.label,
           type: "bar" as const,
           stack: "filled",
-          barWidth: 18,
+          barMaxWidth: 18,
+          barWidth: "54%",
           barGap: index === 0 ? "-100%" : undefined,
           z: 2,
           universalTransition: false,
-          animationDuration: colorsReady ? 800 : 0,
-          animationDurationUpdate: 800,
+          animationDuration: 420,
+          animationDurationUpdate: 260,
           animationEasing: "cubicOut" as const,
           itemStyle: { color: meta.color },
           emphasis: segmentEmphasis(meta.color),
           data: cityNames.map((name) => ({
             name,
-            value: colorsReady ? counts.get(name)?.get(meta.key) || 0 : 0,
+            value: counts.get(name)?.get(meta.key) || 0,
             itemStyle: segmentStyle(name, meta.key),
           })),
           label: segmentLabel(meta.key === "覆盖满足"),
@@ -703,43 +699,40 @@ export function AnhuiMap({
           name: "未填写",
           type: "bar" as const,
           stack: "filled",
-          barWidth: 18,
+          barMaxWidth: 18,
+          barWidth: "54%",
           z: 2,
           universalTransition: false,
-          animationDuration: colorsReady ? 800 : 0,
-          animationDurationUpdate: 800,
+          animationDuration: 420,
+          animationDurationUpdate: 260,
           animationEasing: "cubicOut" as const,
           itemStyle: { color: unsetColor },
           emphasis: segmentEmphasis(unsetColor),
           data: cityNames.map((name) => ({
             name,
-            value: colorsReady ? unsetCount(name) : 0,
+            value: unsetCount(name),
             itemStyle: segmentStyle(name, "__unset__"),
           })),
           label: segmentLabel(true),
         };
         chart.setOption(
           {
-            animationDurationUpdate: 1000,
+            animationDuration: 420,
+            animationDurationUpdate: 260,
             tooltip: {
+              ...tooltipStyle,
               show: !barCardCity,
               trigger: "axis",
-              axisPointer: { type: "shadow", z: 0 },
-              formatter: (params: Array<{ seriesName: string; value: number; axisValue: string }>) => {
-                const list = Array.isArray(params) ? params : [];
-                const title = list[0]?.axisValue ?? "";
-                const total = barTotal(title);
-                const filled = list
-                  .filter(
-                    (item) =>
-                      item.seriesName !== "客户总数" && item.seriesName !== "未填写" && item.value > 0,
-                  )
-                  .map((item) => `${item.seriesName}　${item.value}`);
-                const filledSum = list
-                  .filter((item) => item.seriesName !== "客户总数" && item.seriesName !== "未填写")
-                  .reduce((sum, item) => sum + (Number(item.value) || 0), 0);
-                const lines = [`${title}　${total} 家`, ...filled];
-                if (includeUnset) lines.push(`未填写　${Math.max(0, total - filledSum)}`);
+              axisPointer: { type: "shadow", z: 0, shadowStyle: { color: "#94a3b815" } },
+              formatter: (params: Array<{ axisValue: string }>) => {
+                const name = params[0]?.axisValue ?? "";
+                const lines = [`<b>${echarts.format.encodeHTML(name)}</b>　　 ${barTotal(name)} 家客户`];
+                for (const stage of CUSTOMER_STAGE_META) {
+                  const count = stage.key === "__unset__"
+                    ? (includeUnset ? unsetCount(name) : 0)
+                    : counts.get(name)?.get(stage.key);
+                  if (count) lines.push(`<span style="color:${stage.color}">●</span> ${stage.label}<b style="float:right">${count}</b>`);
+                }
                 return lines.join("<br/>");
               },
             },
@@ -747,37 +740,48 @@ export function AnhuiMap({
               top: 9,
               left: "center",
               icon: "circle",
-              itemGap: 8,
+              itemGap: 12,
               selectedMode: false,
-              itemWidth: 10,
-              itemHeight: 10,
-              textStyle: { fontSize: 12, color: "#0f172a" },
+              itemWidth: 8,
+              itemHeight: 8,
+              textStyle: { fontSize: 11, color: "#475569" },
               data: [...filledMeta.map((meta) => meta.label), ...(includeUnset ? ["未填写"] : [])],
             },
-            grid: { left: 70, right: 46, top: 54, bottom: 38 },
+            grid: { left: 62, right: 46, top: 64, bottom: 36 },
             xAxis: {
               id: "customers-x",
               type: "value",
-              splitLine: { lineStyle: { color: "#e2e8f0" } },
+              splitNumber: 4,
+              minInterval: 1,
+              axisLabel: { color: "#64748b", fontSize: 11 },
+              splitLine: { lineStyle: { type: "dashed", color: "#e2e8f0" } },
             },
             yAxis: {
               id: "customers-y",
               type: "category",
               inverse: true,
               data: cityNames,
-              axisLabel: { interval: 0, fontSize: 12, color: "#0f172a" },
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: {
+                interval: 0, margin: 12, fontSize: 12,
+                color: (name: string) => name === selected ? "#be123c" : "#334155",
+              },
               axisPointer: { triggerEmphasis: false },
               triggerEvent: true,
             },
             series: [graySeries, ...colorSeries, ...(includeUnset ? [unsetSeries] : [])],
           },
-          { notMerge: !colorsReady, replaceMerge: ["series"] },
+          { notMerge: renderedShape.current !== "bar", replaceMerge: ["series"] },
         );
+        renderedShape.current = "bar";
         return;
       }
+      renderedShape.current = "map";
       chart.setOption(
         {
-          animationDurationUpdate: 1000,
+          animationDuration: 420,
+          animationDurationUpdate: 260,
           tooltip,
           visualMap: {
             ...visualMap,
@@ -870,7 +874,6 @@ export function AnhuiMap({
     selectedFill,
     emphasisFill,
     chartShape,
-    colorsReady,
     barStageKey,
     barCardCity,
     includeUnset,
@@ -1081,25 +1084,31 @@ export function AnhuiMap({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleCopyClipboard, handleDownloadJpg, handleDownloadPdf, handleDownloadPng, handleDownloadSvg]);
 
+  const closeCards = () => {
+    setCardLayout("beside");
+    setOpenCityCards([]);
+    setFrontCity(null);
+    onSelectedStageChange?.(null);
+  };
+  const switchShape = (shape: "map" | "bar") => {
+    if (shape === chartShape) return;
+    setChartShape(shape);
+    closeCards();
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5">
-        <h2 className="text-sm font-semibold">城市分布</h2>
+        <h2 className="text-sm font-semibold">{chartShape === "map" ? "城市分布" : "客户阶段"}</h2>
         <div className="flex items-center gap-2">
-          <div className="flex rounded-lg bg-muted p-0.5">
+          <div className="flex rounded-xl bg-muted p-1">
             {(["map", "bar"] as const).map((shape) => (
               <button
                 key={shape}
                 type="button"
                 aria-pressed={chartShape === shape}
-                className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm"
-                onClick={() => {
-                  if (shape === chartShape) return;
-                  setChartShape(shape);
-                  setOpenCityCards([]);
-                  setFrontCity(null);
-                  onSelectedStageChange?.(null);
-                }}
+                className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs transition-colors text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-primary aria-pressed:shadow-sm"
+                onClick={() => switchShape(shape)}
               >
                 {shape === "map" ? (
                   <>
@@ -1117,7 +1126,7 @@ export function AnhuiMap({
           </div>
           <button
             type="button"
-            className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-muted"
+            className="flex items-center gap-1 rounded-lg border border-primary/15 bg-primary/5 px-2 py-2 text-xs font-medium text-primary hover:bg-primary/10"
             disabled={exporting}
             onClick={handleExportAnalysisReport}
             title="导出分析报告 PDF"
@@ -1207,58 +1216,21 @@ export function AnhuiMap({
             </div>
           </ContextMenuTrigger>
 
-          <ContextMenuContent>
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>导出地图</ContextMenuSubTrigger>
-              <ContextMenuSubContent>
-                <ContextMenuItem onSelect={handleDownloadSvg}>
-                  下载 SVG
-                  <ContextMenuShortcut>⇧⌘S</ContextMenuShortcut>
-                </ContextMenuItem>
-                <ContextMenuItem onSelect={handleDownloadPng}>
-                  下载 PNG
-                  <ContextMenuShortcut>⇧⌘P</ContextMenuShortcut>
-                </ContextMenuItem>
-                <ContextMenuItem onSelect={handleDownloadPdf}>
-                  下载 PDF
-                  <ContextMenuShortcut>⇧⌘D</ContextMenuShortcut>
-                </ContextMenuItem>
-                <ContextMenuItem onSelect={handleDownloadJpg}>
-                  下载 JPG
-                  <ContextMenuShortcut>⇧⌘J</ContextMenuShortcut>
-                </ContextMenuItem>
-              </ContextMenuSubContent>
-            </ContextMenuSub>
-
-            <ContextMenuItem onSelect={handleExportAnalysisReport}>导出分析报告</ContextMenuItem>
-
-            <ContextMenuItem
-              onSelect={() => {
-                setCardLayout("ring");
-                setOpenCityCards([...ANHUI_CITY_NAMES]);
-                setFrontCity(ANHUI_CITY_NAMES[ANHUI_CITY_NAMES.length - 1] ?? null);
-              }}
-            >
-              展开全部满意度
-            </ContextMenuItem>
-            <ContextMenuItem
-              onSelect={() => {
-                setCardLayout("beside");
-                setOpenCityCards([]);
-                setFrontCity(null);
-                onSelectedStageChange?.(null);
-              }}
-            >
-              收起所有满意度
-            </ContextMenuItem>
-
-            <ContextMenuSeparator />
-
-            <ContextMenuItem onSelect={handleCopyClipboard}>
-              复制到剪切板
-              <ContextMenuShortcut>⌘C</ContextMenuShortcut>
-            </ContextMenuItem>
-          </ContextMenuContent>
+          <ChartContextMenu
+            map={chartShape === "map"}
+            hasCards={openCityCards.length > 0}
+            onSwitch={() => switchShape(chartShape === "map" ? "bar" : "map")}
+            onExpand={() => {
+              setCardLayout("ring");
+              setOpenCityCards([...ANHUI_CITY_NAMES]);
+              setFrontCity(ANHUI_CITY_NAMES.at(-1) ?? null);
+            }}
+            onCollapse={closeCards}
+            onCopy={handleCopyClipboard}
+            exporting={exporting}
+            onReport={handleExportAnalysisReport}
+            downloads={{ SVG: handleDownloadSvg, PNG: handleDownloadPng, PDF: handleDownloadPdf, JPG: handleDownloadJpg }}
+          />
         </ContextMenu>
       </div>
     </div>
