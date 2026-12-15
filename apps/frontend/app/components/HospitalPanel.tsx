@@ -170,39 +170,17 @@ export function HospitalPanel({
     return displayValue(raw);
   };
 
-  /** List column: fixed-height chip row; overflow scrolls horizontally on hover. */
-  const renderAssayCategories = (h: Hospital) => {
-    const names = (h.assayNames || []).filter(Boolean);
-    if (!names.length) {
-      return <span className="text-muted-foreground">—</span>;
-    }
+  const renderAssayCategories = (hospital: Hospital) => {
+    const names = (hospital.assayNames || []).filter(Boolean);
+    if (!names.length) return null;
     return (
-      <div
-        className={cn(
-          "flex h-7 max-w-full flex-nowrap items-center gap-1 overflow-x-hidden overflow-y-hidden",
-          "hover:overflow-x-auto",
-        )}
-        title={names.join("、")}
-        onClick={(e) => e.stopPropagation()}
-        onWheel={(e) => {
-          const el = e.currentTarget;
-          if (el.scrollWidth <= el.clientWidth) return;
-          el.scrollLeft += e.deltaY !== 0 ? e.deltaY : e.deltaX;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-      >
-        {names.map((n) => (
-          <Badge
-            key={n}
-            variant="secondary"
-            className="h-6 max-w-[9rem] shrink-0 truncate font-normal"
-            title={n}
-          >
-            {n}
-          </Badge>
+      <span className="flex flex-wrap items-center gap-1" title={names.join("、")}>
+        {names.map((name) => (
+          <span key={name} className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] text-sky-800 dark:text-sky-300">
+            {name}
+          </span>
         ))}
-      </div>
+      </span>
     );
   };
 
@@ -211,8 +189,8 @@ export function HospitalPanel({
       <div className="max-h-[62%] shrink-0 space-y-2.5 overflow-y-auto px-3 py-3 xl:px-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold tracking-tight">医院列表</h2>
-            <Badge variant="secondary">{summary.total}</Badge>
+            <h2 className="text-base font-semibold tracking-tight">医院列表</h2>
+            <Badge variant="secondary" className="rounded-full bg-primary/10 tabular-nums text-primary">{summary.total}</Badge>
             {selectedProvince ? <Badge variant="outline">{selectedProvince}</Badge> : null}
             {selectedStageLabel ? (
               <Badge variant="outline" className="gap-1 border-[#c4161c]/40 font-normal text-[#c4161c]">
@@ -520,8 +498,8 @@ export function HospitalPanel({
 
       <Separator />
 
-      {isMobile ? (
-        <div className="min-h-0 flex-1 overflow-auto md:hidden">
+      {isMobile || !expandedCols ? (
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
           {filtered.length === 0 ? (
             <div className="flex h-40 items-center justify-center px-4 text-sm text-muted-foreground">
               暂无匹配医院
@@ -539,33 +517,31 @@ export function HospitalPanel({
                     <button
                       type="button"
                       className={cn(
-                        "flex w-full items-start gap-3 px-3 py-3.5 text-left transition-colors active:bg-accent",
+                        "group flex w-full items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-primary/[0.035] focus-visible:bg-accent active:bg-accent",
                         active && "bg-muted",
                       )}
                       onClick={() => openDetail(hospital.id)}
                     >
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-[15px] font-medium leading-snug">{name}</span>
+                          <span className="text-sm font-semibold leading-snug [overflow-wrap:anywhere] group-hover:text-primary">{name}</span>
                           {level ? (
-                            <Badge variant="outline" className="shrink-0 font-normal">
+                            <Badge variant="outline" className="shrink-0 border-primary/15 bg-primary/5 font-medium text-primary">
                               {level}
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span>
-                            {hospital.city} ·{" "}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          {hospital.city && <span>{hospital.city}</span>}
+                          <span className="border-l pl-2">
                             {resolveArchiveField(hospital, "customerStage") || "阶段未填"}
                           </span>
-                          {region !== "—" ? <span>{region}</span> : null}
-                          {branch !== "—" ? <span>{branch}</span> : null}
+                          {isMobile && region !== "—" && <span>{region}</span>}
+                          {isMobile && branch !== "—" && <span>{branch}</span>}
+                          {renderAssayCategories(hospital)}
                         </div>
-                        {(hospital.assayNames || []).length ? (
-                          <div className="pt-0.5">{renderAssayCategories(hospital)}</div>
-                        ) : null}
                       </div>
-                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 group-hover:text-primary" />
                     </button>
                   </li>
                 );
@@ -632,7 +608,7 @@ export function HospitalPanel({
                               renderAssayCategories(hospital)
                             ) : key === "customerName" ? (
                               <>
-                                <div className="truncate">{cellValue(hospital, key)}</div>
+                                <div className="whitespace-normal">{cellValue(hospital, key)}</div>
                                 <div className="truncate text-[11px] font-normal text-muted-foreground">
                                   {[
                                     hospital.city,
@@ -666,9 +642,9 @@ export function HospitalPanel({
       )}
       <Separator className="hidden md:block" />
 
-      <div className="hidden shrink-0 items-center px-4 py-3 md:flex">
+      <div className="hidden shrink-0 items-center bg-muted/40 px-4 py-2.5 md:flex">
         <span className="text-xs text-muted-foreground">
-          列表共 {summary.total} 家 · 已记录机型 {summary.withModel} 家
+          已记录机型 {summary.withModel} 家 / 共 {summary.total} 家
         </span>
       </div>
 
