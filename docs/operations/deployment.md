@@ -2,6 +2,12 @@
 
 ## 选择入口
 
+明确要求推送并发布时，在已提交且干净的 main 上运行 `task release`。可用 `task --dry release` 预演。日常 `task deploy` 仍不推送。
+
+release 本机交叉编译 API、执行 npm ci 并构建 Web，复核提交后推送到 origin/main，复用产物部署 API 和 Web，默认执行 Goose 待处理迁移，保持 pgAdmin 状态。随后比对远端提交、API SHA-256 和 Web BUILD_ID，检查登录页、看板与未登录用户接口。自定义站点需设置 MINDRAY_SITE_URL。
+
+步骤失败时停止，已完成的推送和迁移不会撤销。核验失败会自动重试，单独复核可在同一构建目录运行 `node scripts/release.mjs verify <完整提交号>`。
+
 | 入口 | 作用 |
 |---|---|
 | [PowerShell](../../scripts/deploy-ecs.ps1) | Windows 默认路径。all 更新 api、web、pgadmin，重建 pgpass |

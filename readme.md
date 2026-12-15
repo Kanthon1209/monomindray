@@ -27,6 +27,7 @@ task --list
 | `task api:list -- hospitals` / `task api:show -- GetHospital` | 按模块列出接口 / 查看单个操作及引用类型 |
 | `task check` / `task build` | 测试与静态检查 / 本地编译与前端构建 |
 | `task deploy` / `task deploy:api` / `task deploy:web` | 实际更新 ECS，默认执行数据库迁移 |
+| `task release` | 构建、推送 main、迁移、部署 API 和 Web、核验线上版本与访问状态 |
 
 部署前可用 `task --dry deploy` 核对命令。详细行为见[部署手册](docs/operations/deployment.md)。
 

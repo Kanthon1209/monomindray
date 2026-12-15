@@ -10,7 +10,7 @@
   (same as GitHub Actions deploy).
 
 .PARAMETER Target
-  all | api | web (default: all)
+  all | app (api + web only) | api | web (default: all)
 
 .PARAMETER SkipBuild
   Pack and upload existing artifacts only
@@ -32,7 +32,7 @@
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet("all", "api", "web")]
+  [ValidateSet("all", "app", "api", "web")]
   [string]$Target = "all",
 
   [switch]$SkipBuild,
@@ -63,9 +63,10 @@ Assert-Command ssh
 Assert-Command scp
 Assert-Command tar
 
-$needApi = $Target -eq "all" -or $Target -eq "api"
-$needWeb = $Target -eq "all" -or $Target -eq "web"
+$needApi = $Target -ne "web"
+$needWeb = $Target -ne "api"
 $services = switch ($Target) {
+  "app" { "api web" }
   "api" { "api" }
   "web" { "web" }
   default { "api web pgadmin" }
@@ -136,11 +137,11 @@ $packList = @(
   "deploy/Dockerfile.web",
   "deploy/docker-compose.ecs.yml",
   "deploy/Caddyfile",
-  "deploy/pgadmin",
   "apps/backend/migrations",
   "apps/backend/etc",
   "scripts/goose-up.sh"
 )
+if ($Target -ne "app") { $packList += "deploy/pgadmin" }
 if ($needApi) { $packList += "deploy/artifacts/mindray-api" }
 if ($needWeb) {
   $packList += @(
@@ -167,14 +168,20 @@ $remoteLines = @(
   "tar -xzf '$tgzRemote'",
   "rm -f '$tgzRemote'",
   "if [ -f deploy/artifacts/mindray-api ]; then chmod +x deploy/artifacts/mindray-api; fi",
-  "chmod +x scripts/goose-up.sh",
+  "chmod +x scripts/goose-up.sh"
+)
+if ($Target -ne "app") {
+  $remoteLines += @(
   "mkdir -p deploy/pgadmin",
   # Values with commas/spaces in deploy/.env MUST be double-quoted (e.g. SITE_ADDRESS="a, b").
   'set -a; . <(sed ''s/\r$//'' deploy/.env); set +a',
   'printf ''%s\n'' "postgres:5432:${DB_NAME:-mindray}:${DB_USER:-mindray}:${DB_PASSWORD:-mindray_secret}" > deploy/pgadmin/pgpass',
   # pgAdmin runs as uid 5050; PassFile must be readable by that user
   "chown 5050:0 deploy/pgadmin/pgpass || true",
-  "chmod 600 deploy/pgadmin/pgpass",
+  "chmod 600 deploy/pgadmin/pgpass"
+  )
+}
+$remoteLines += @(
   "cd deploy",
   "docker compose -f docker-compose.ecs.yml --env-file .env up -d postgres",
   "sleep 2"
