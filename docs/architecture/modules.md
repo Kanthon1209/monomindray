@@ -5,7 +5,7 @@
 | 要改什么 | 前端入口 | 后端入口 |
 |---|---|---|
 | 登录与认证 | ../lib/auth | handler/loginhandler、logic/loginlogic |
-| 用户管理 | ../lib/users-admin | handler/adminuserhandler、logic/adminuserlogic |
+| 用户管理 | users/UsersPage、PasswordResetsPage、AccountList、../lib/users-admin | handler/adminuserhandler、logic/adminuserlogic |
 | 密码重置 | ../lib/password-reset | handler/passwordresethandler、logic/passwordresetlogic |
 | 地图看板 | ../app/components/ChinaMap、HospitalPanel、HospitalDetailSheet、hospitals/api | handler/hospitals、logic/hospitallogic |
 | 模板列表、增删改 | surveys/templates/TemplateList、templateActions | logic/survey_templates |
@@ -26,7 +26,7 @@
 | 医院、联系人 | hospitals/api、customers/api | handler/hospitals、customers |
 | 设备管理 | devices/DevicesPage、DeviceList、DeviceStatusBadge、api | logic/devicelogic |
 | 设备必填项与展示 | devices/deviceBlock、DeviceBlockField | logic/devicelogic、survey_device_validation |
-| 检测项目 | assays/api、AssayTreeField | logic/assayprojectlogic |
+| 检测项目 | assays/AssayProjectsPage、api、AssayTreeField | logic/assayprojectlogic |
 | EQA 字典、参评、看板 | eqa/api、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |
 | EQA 问卷回写 | eqa/ParticipationField | logic/eqa_writeback、eqa_hospital |
 

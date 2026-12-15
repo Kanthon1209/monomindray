@@ -54,7 +54,12 @@ export function useCampaigns() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setOpen] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const setShowForm = (open: boolean) => {
+    setFormError(null);
+    setOpen(open);
+  };
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -161,61 +166,68 @@ export function useCampaigns() {
 
   const onCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!title.trim() || !templateId) {
-      setError("请填写标题并选择模板");
+      setFormError("请填写标题并选择模板");
       return;
     }
     if (distributionMode === "hospital") {
       if (!assigneeId || selectedHospitals.length === 0) {
-        setError("按医院派发：请选择采集员，并至少选择一家医院");
+        setFormError("按医院派发：请选择采集员，并至少选择一家医院");
         return;
       }
     } else if (selectedCollectorIds.length === 0) {
-      setError("发给采集员：请至少选择一名采集员");
+      setFormError("发给采集员：请至少选择一名采集员");
       return;
     }
     const selectedTpl = templates.find((t) => t.id === templateId);
     const fieldCount = selectedTpl?.schema?.fields?.length ?? 0;
     if (fieldCount === 0) {
-      setError("所选模板没有字段，请先在「问卷模板」中添加字段");
+      setFormError("所选模板没有字段，请先在「问卷模板」中添加字段");
       return;
     }
     setSaving(true);
-    setError(null);
+    setFormError(null);
     let dueAtIso: string | undefined;
     if (dueAt.trim()) {
       const d = new Date(dueAt);
       if (Number.isNaN(d.getTime())) {
         setSaving(false);
-        setError("截止时间格式无效");
+        setFormError("截止时间格式无效");
         return;
       }
       dueAtIso = d.toISOString();
     }
-    const res = await createSurveyCampaign(
-      distributionMode === "hospital"
-        ? {
-            templateId: Number(templateId),
-            title: title.trim(),
-            description: description.trim() || undefined,
-            dueAt: dueAtIso,
-            distributionMode: "hospital",
-            assigneeId: Number(assigneeId),
-            hospitalIds: selectedHospitals.map(Number),
-          }
-        : {
-            templateId: Number(templateId),
-            title: title.trim(),
-            description: description.trim() || undefined,
-            dueAt: dueAtIso,
-            distributionMode: "collector_open",
-            assigneeIds: selectedCollectorIds.map(Number),
-          },
-    );
-    setSaving(false);
-    if (res.error) {
-      setError(res.error);
+    try {
+      const res = await createSurveyCampaign(
+        distributionMode === "hospital"
+          ? {
+              templateId: Number(templateId),
+              title: title.trim(),
+              description: description.trim() || undefined,
+              dueAt: dueAtIso,
+              distributionMode: "hospital",
+              assigneeId: Number(assigneeId),
+              hospitalIds: selectedHospitals.map(Number),
+            }
+          : {
+              templateId: Number(templateId),
+              title: title.trim(),
+              description: description.trim() || undefined,
+              dueAt: dueAtIso,
+              distributionMode: "collector_open",
+              assigneeIds: selectedCollectorIds.map(Number),
+            },
+      );
+      if (res.error) {
+        setFormError(res.error);
+        return;
+      }
+    } catch {
+      setFormError("发放失败，请刷新列表核对后重试");
       return;
+    } finally {
+      setSaving(false);
     }
     setShowForm(false);
     setTitle("");
@@ -367,6 +379,7 @@ export function useCampaigns() {
     filtersActive,
     setShowForm,
     showForm,
+    formError,
     exporting,
     onExport,
     setTab,
