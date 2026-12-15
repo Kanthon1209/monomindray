@@ -5,6 +5,18 @@ tasks:
     cmds:
       - task --list
 
+  where:
+    desc: 按关键词定位业务文件，如 task where -- 审核
+    env:
+      MINDRAY_MODULE_QUERY: '{{.CLI_ARGS}}'
+    cmds:
+      - node scripts/modules.mjs --where
+
+  modules:check:
+    desc: 检查相对 HEAD 的业务源码改动，含新增文件
+    cmds:
+      - node scripts/modules.mjs
+
   setup:
     desc: 下载 Go 模块并按锁文件重装前端依赖
     cmds:
@@ -43,6 +55,7 @@ tasks:
   check:
     desc: 测试与静态检查
     cmds:
+      - task: modules:check
       - task: api:check
       - task: test
       - task: lint

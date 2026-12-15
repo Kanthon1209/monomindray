@@ -4,6 +4,8 @@ Go + Next.js 单仓项目。日常发布在本机构建并直接同步 ECS。Git
 
 [文档索引](docs/README.md) · [协作规范](CONTRIBUTING.md) · [AI 约定](AGENTS.md) · [任务看板](docs/planning/BOARD.md) · [变更记录](CHANGELOG.md)
 
+AI 接手时先读根目录 AGENTS.md，再按任务查[业务入口](docs/architecture/modules.md)。新克隆的仓库按[协作规范](CONTRIBUTING.md)启用提交检查。
+
 ## 统一命令
 
 在仓库根目录使用 Go Task v3。可用 Go 安装，确保 Go 的 bin 目录在 PATH 中。
@@ -15,6 +17,8 @@ task --list
 
 | 命令 | 用途 |
 |---|---|
+| `task where -- 问卷审批` | 只列匹配的业务入口。省略关键词可列出业务名称 |
+| `task modules:check` | 检查改动文件的模块边界和大小 |
 | `task setup` | 下载 Go 依赖并按锁文件重装前端依赖 |
 | `task dev` | 使用 deploy/.env 启动本地 Compose 全栈 |
 | `task dev:api` / `task dev:web` | 单独启动本机服务 |

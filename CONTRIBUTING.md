@@ -2,6 +2,15 @@
 
 从[项目入口](readme.md)准备环境。前端使用 Node 22 和 npm 锁文件，Go 版本见 [go.mod](apps/backend/go.mod)。自动化助手共同遵循 [AGENTS.md](AGENTS.md)。
 
+## AI 接手与模块检查
+
+根目录 AGENTS.md 是共同规则。Cursor、Claude Code、Gemini CLI 和 Copilot 的入口指向它。工具未自动加载时，首条任务补上“先读根目录和目标目录的 AGENTS.md，按业务索引定位，只读取必要代码”。交接只需写目标、改动路径、验证结果和未决项，无需粘贴聊天历史。
+
+- 用 `task where -- 问卷审批` 查入口，再用 `rg -n "onApprove" apps/frontend/features/surveys/review` 定位函数。没有 Task 时用 `node scripts/modules.mjs --where 问卷审批`。
+- `task modules:check` 检查相对 HEAD 的变更和新文件。Git 提交钩子只检查暂存版本。两者都只读前端业务源码和 Go internal 源码，跳过测试和生成目录。
+- 页面入口超过 100 行、其他文件超过 500 行且较上次提交增长时提醒。按独立职责拆分，保留内聚实现。旧的 `apps/frontend/lib/business.ts` 和对 `@/lib/business` 的引用会被拦截。
+- 新克隆的仓库需要 Node.js。先用 `git config --get core.hooksPath` 和 `git rev-parse --git-path hooks` 检查已有钩子。没有自定义钩子时执行 `git config --local core.hooksPath .githooks`。已有钩子时在原 pre-commit 中接入 `node scripts/modules.mjs --staged` 并传递失败状态。仅在此前未配置时可用 `git config --local --unset core.hooksPath` 恢复默认。
+
 ## 变更流程
 
 1. 核对分支、工作区和目标。跨会话工作用[任务看板](docs/planning/BOARD.md)记录范围和验收条件。
