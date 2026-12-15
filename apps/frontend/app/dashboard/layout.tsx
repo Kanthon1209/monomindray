@@ -485,7 +485,7 @@ export default function DashboardLayout({
   return (
     <SidebarProvider className="h-svh overflow-hidden">
       <AppSidebar />
-      <SidebarInset className="min-h-0 overflow-hidden">
+      <SidebarInset className="min-h-0 overflow-hidden bg-muted/30">
         <TopBar />
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {children}

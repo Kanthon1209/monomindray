@@ -1,5 +1,6 @@
 "use client";
 
+import { UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -57,9 +58,9 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
 
   if (success) {
     return (
-      <Card {...props}>
+      <Card className="rounded-2xl shadow-md" {...props}>
         <CardHeader>
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="h-5 w-5" />
           </div>
           <CardTitle>已提交注册</CardTitle>
@@ -75,9 +76,10 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
   }
 
   return (
-    <Card {...props}>
+    <Card className="rounded-2xl shadow-md" {...props}>
       <CardHeader>
-        <CardTitle>创建账户</CardTitle>
+        <div className="mb-2 grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><UserPlus className="size-5" /></div>
+          <CardTitle>创建账户</CardTitle>
         <CardDescription>注册后需管理员审核通过才能登录</CardDescription>
       </CardHeader>
       <CardContent>

@@ -62,7 +62,7 @@ const PANEL_VARS =
   "[--status-card:#f9f8f7] dark:[--status-card:#1c1c1c] [--status-bar-hairline:#0000000f] dark:[--status-bar-hairline:#ffffff1f]";
 
 const COLLECTOR_CARD_CLASS =
-  "bg-[var(--status-card)] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] flex min-w-0 flex-col gap-2 overflow-hidden rounded-3xl p-4";
+  "bg-[var(--status-card)] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border p-4 shadow-sm";
 
 type TickModel = {
   i: number;
@@ -183,12 +183,7 @@ const StatusTickBar = memo(function StatusTickBar({
   counts: StatusCounts;
   ariaLabel?: string;
 }) {
-  const ticks = useMemo(() => buildTicks(counts), [
-    counts.pendingReviewCount,
-    counts.approvedCount,
-    counts.rejectedCount,
-    counts.inProgressCount,
-  ]);
+  const ticks = useMemo(() => buildTicks(counts), [counts]);
   const [hover, setHover] = useState<{
     index: number;
     x: number;
@@ -433,9 +428,9 @@ export function CampaignProgressPanel({ refreshNonce }: { refreshNonce: number }
   }
 
   return (
-    <div className={`p-4 ${PANEL_VARS}`}>
+    <div className={`rounded-xl border bg-card p-4 shadow-sm ${PANEL_VARS}`}>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="显示风格" className="flex rounded-lg bg-muted p-1">
+        <div role="group" aria-label="显示风格" className="flex rounded-xl border bg-muted/60 p-1">
           {(["cards", "pdf"] as const).map((mode) => (
             <Button
               key={mode}
@@ -565,7 +560,7 @@ function ProgressContent({ view, refreshNonce }: { view: View; refreshNonce: num
       ) : report ? (
         <ProgressReport report={report} items={items} onOpen={onOpen} />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="@container grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {items.map((it) => (
             <CollectorCard
               key={it.userId}

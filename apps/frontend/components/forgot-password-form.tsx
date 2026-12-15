@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -47,9 +48,9 @@ export function ForgotPasswordForm({
   if (success) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Card>
+        <Card className="rounded-2xl shadow-md">
           <CardHeader>
-            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-5 w-5" />
             </div>
             <CardTitle>申请已提交</CardTitle>
@@ -67,8 +68,9 @@ export function ForgotPasswordForm({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
+      <Card className="rounded-2xl shadow-md">
         <CardHeader>
+          <div className="mb-2 grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><KeyRound className="size-5" /></div>
           <CardTitle>忘记密码</CardTitle>
           <CardDescription>
             输入注册时的邮箱账号，提交后由管理员审核并生成重置链接（不会自动发邮件）。

@@ -25,12 +25,12 @@ export function SectionDialog({ manager }: { manager: TemplateManager }) {
   return (
     <>
       <Dialog open={sectionDialogOpen} onOpenChange={setSectionDialogOpen}>
-        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
-          <DialogHeader className="border-b px-5 py-4">
+        <DialogContent className="flex min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
             <DialogTitle>{renamingSection ? "重命名分组" : "新建分组"}</DialogTitle>
             <DialogDescription className="sr-only">编辑分组名称</DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 px-5 py-4">
+          <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain px-5 py-4">
             <Label>分组名称</Label>
             <Input
               value={sectionName}
@@ -44,7 +44,7 @@ export function SectionDialog({ manager }: { manager: TemplateManager }) {
               }}
             />
           </div>
-          <DialogFooter className="border-t px-5 py-3">
+          <DialogFooter className="shrink-0 border-t bg-muted/25 px-5 py-3">
             <Button type="button" variant="outline" onClick={() => setSectionDialogOpen(false)}>
               取消
             </Button>

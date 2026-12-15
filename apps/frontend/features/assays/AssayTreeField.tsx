@@ -123,7 +123,7 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
         const lineSelected = lineCodes.filter((c) => selected.has(c)).length;
         const lineOpen = !!openLines[line.code];
         return (
-          <div key={line.code} className="rounded-md border">
+          <div key={line.code} className="rounded-xl border bg-card shadow-sm">
             <button
               type="button"
               className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-muted/40"
@@ -161,7 +161,7 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
                   const catSelected = catCodes.filter((c) => selected.has(c)).length;
                   const catOpen = !!openCats[cat.code];
                   return (
-                    <div key={cat.code} className="rounded border bg-muted/20">
+                    <div key={cat.code} className="rounded-lg border bg-muted/20">
                       <div className="flex items-center justify-between gap-2 px-2 py-1.5">
                         <button
                           type="button"
@@ -202,11 +202,11 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
                           {catItems.map((item) => (
                             <label
                               key={item.code}
-                              className={`flex min-h-9 items-center gap-2 rounded px-1.5 text-sm ${disabled ? "" : "cursor-pointer"}`}
+                              className={`flex min-h-9 items-center gap-2 rounded-lg px-1.5 text-sm has-[:checked]:bg-primary/5 has-[:checked]:text-primary ${disabled ? "" : "cursor-pointer"}`}
                             >
                               <input
                                 type="checkbox"
-                                className="size-4 rounded border"
+                                className="size-4 rounded border accent-primary"
                                 checked={selected.has(item.code)}
                                 disabled={disabled}
                                 onChange={(e) =>

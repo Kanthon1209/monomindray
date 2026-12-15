@@ -195,7 +195,7 @@ function CollapsibleEqaBlock({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 rounded-md border bg-muted/20 px-3 py-2.5 text-left transition-colors hover:bg-muted/40"
+        className="flex w-full items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2.5 text-left transition-colors hover:bg-muted/40"
         aria-expanded={open}
       >
         <div className="min-w-0 flex-1">

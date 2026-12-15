@@ -186,7 +186,7 @@ export function EqaParticipationField({
     const partial = selectedCount > 0 && !allOn;
 
     return (
-      <div className="space-y-3 rounded-md border p-3">
+      <div className="space-y-3 rounded-xl border bg-card p-4 shadow-xs">
         <div className="flex min-h-9 items-center justify-between gap-2">
           <span className="text-sm font-medium">{label}</span>
           <span className="text-xs text-muted-foreground">
@@ -201,10 +201,10 @@ export function EqaParticipationField({
           <p className="text-xs text-muted-foreground">暂无科目数据</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm font-medium">
+            <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 transition-colors hover:border-primary/30 has-[:checked]:border-primary/35 has-[:checked]:bg-primary/5 has-[:checked]:text-primary py-1.5 text-sm font-medium">
               <input
                 type="checkbox"
-                className="size-4 rounded border"
+                className="size-4 rounded border accent-primary"
                 checked={allOn}
                 disabled={disabled}
                 ref={(el) => {
@@ -221,11 +221,11 @@ export function EqaParticipationField({
               return (
                 <label
                   key={s.code}
-                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 transition-colors hover:border-primary/30 has-[:checked]:border-primary/35 has-[:checked]:bg-primary/5 has-[:checked]:text-primary py-1.5 text-sm"
                 >
                   <input
                     type="checkbox"
-                    className="size-4 rounded border"
+                    className="size-4 rounded border accent-primary"
                     checked={checked}
                     disabled={disabled}
                     onChange={(e) => {

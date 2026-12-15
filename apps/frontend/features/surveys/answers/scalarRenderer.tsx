@@ -67,11 +67,11 @@ export function createScalarRenderer({
             return (
               <label
                 key={opt}
-                className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+                className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 transition-colors hover:border-primary/30 has-[:checked]:border-primary/35 has-[:checked]:bg-primary/5 has-[:checked]:text-primary py-1.5 text-sm"
               >
                 <input
                   type="checkbox"
-                  className="size-4 rounded border"
+                  className="size-4 rounded border accent-primary"
                   checked={checked}
                   disabled={disabled}
                   onChange={(e) => {
@@ -125,7 +125,7 @@ export function createScalarRenderer({
         <label className="flex min-h-10 items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="size-4 rounded border"
+            className="size-4 rounded border accent-primary"
             checked={!!value}
             disabled={disabled}
             onChange={(e) => onChange(e.target.checked)}

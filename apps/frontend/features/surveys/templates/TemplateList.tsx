@@ -56,22 +56,22 @@ export default function TemplateList() {
   if (!user || user.role !== "admin") return null;
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-auto p-4 md:p-6">
-      <Card className="border-none shadow-none">
+      <Card className="@container/list gap-5 border-none bg-transparent py-0 shadow-none">
         <CardHeader className="px-0 pt-0">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
-                <LayoutTemplate className="h-5 w-5 text-muted-foreground" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <LayoutTemplate className="size-5 text-primary" />
               </div>
               <div>
                 <CardTitle>模板管理</CardTitle>
-                <CardDescription>当前共 {items.length} 个模板</CardDescription>
+                <CardDescription>共 {items.length} 个模板</CardDescription>
               </div>
             </div>
             <PageToolbar>
               <Button
                 variant="outline"
-                size="icon"
+                size="icon" aria-label="刷新列表"
                 className="h-10 w-10 shrink-0"
                 onClick={load}
                 disabled={loading || saving || creating}
@@ -94,7 +94,7 @@ export default function TemplateList() {
         <CardContent className="space-y-4 px-0">
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-          <DesktopTable>
+          <DesktopTable className="@max-[700px]/list:!hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -189,7 +189,7 @@ export default function TemplateList() {
             </Table>
           </DesktopTable>
 
-          <MobileCardList>
+          <MobileCardList className="@max-[700px]/list:!block">
             {loading ? (
               <li className="flex h-24 items-center justify-center">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -252,7 +252,7 @@ export default function TemplateList() {
                       </Button>
                     </div>
                     {open ? (
-                      <div className="rounded-md bg-muted/30 p-3">
+                      <div className="rounded-xl bg-muted/30 p-3">
                         <TemplateEditor manager={manager} item={item} />
                       </div>
                     ) : null}

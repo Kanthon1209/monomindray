@@ -70,28 +70,28 @@ export default function SurveyTasksPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-auto p-4 md:p-6">
-      <Card className="border-none shadow-none">
+      <Card className="@container/list gap-5 border-none bg-transparent py-0 shadow-none">
         <CardHeader className="px-0 pt-0">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
-                <ClipboardList className="h-5 w-5 text-muted-foreground" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <ClipboardList className="size-5 text-primary" />
               </div>
               <div>
                 <CardTitle>我的问卷</CardTitle>
                 <CardDescription>
-                  管理员分发给你的采集任务。共 {total} 条。
+                  共 {total} 条采集任务
                 </CardDescription>
               </div>
             </div>
-            <Button variant="outline" size="icon" onClick={load} disabled={loading}>
+            <Button variant="outline" size="icon" aria-label="刷新列表" onClick={load} disabled={loading}>
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             </Button>
           </div>
         </CardHeader>
         <CardContent className="px-0">
           {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
-          <DesktopTable>
+          <DesktopTable className="@max-[700px]/list:!hidden">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -140,7 +140,7 @@ export default function SurveyTasksPage() {
             </Table>
           </DesktopTable>
 
-          <MobileCardList>
+          <MobileCardList className="@max-[700px]/list:!block">
             {loading ? (
               <li className="flex h-24 items-center justify-center">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

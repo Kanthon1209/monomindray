@@ -49,7 +49,7 @@ export function TemplateEditor({
   const groups = groupBySection(schema);
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-md border bg-background px-3 py-2.5">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card shadow-xs px-3 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="text-xs text-muted-foreground">模板名称</div>
           <div className="truncate text-sm font-medium">{item.title}</div>
@@ -208,7 +208,7 @@ export function TemplateEditor({
                       void reorderFields(item, from, f.key);
                     }
                   }}
-                  className={`rounded-md border bg-background text-left text-sm transition hover:border-primary/40 hover:bg-accent/40 ${
+                  className={`rounded-xl border bg-card shadow-xs text-left text-sm transition hover:border-primary/40 hover:bg-accent/40 ${
                     dragOverFieldKey === f.key && dragFieldKey !== f.key
                       ? "border-primary ring-1 ring-primary/40"
                       : ""
@@ -273,7 +273,7 @@ export function TemplateEditor({
               ))}
               <button
                 type="button"
-                className="flex min-h-[64px] items-center justify-center rounded-md border border-dashed bg-background/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                className="flex min-h-[64px] items-center justify-center rounded-xl border border-dashed bg-background/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
                 disabled={saving}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -291,7 +291,7 @@ export function TemplateEditor({
             <p className="mb-2 text-sm font-medium text-muted-foreground">新建分组</p>
             <button
               type="button"
-              className="flex min-h-[72px] w-full items-center justify-center rounded-md border border-dashed bg-background/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground sm:min-w-[160px]"
+              className="flex min-h-[72px] w-full items-center justify-center rounded-xl border border-dashed bg-background/60 text-muted-foreground transition hover:border-primary/50 hover:text-foreground sm:min-w-[160px]"
               disabled={saving}
               onClick={(e) => {
                 e.stopPropagation();
@@ -316,7 +316,7 @@ export function TemplateEditor({
                 const hasAssay = fields.some((f) => f.type === "assay_block");
                 const hasDevice = fields.some((f) => f.type === "device_block");
                 const blockBtnClass = (already: boolean) =>
-                  `flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-md border border-dashed bg-background/60 px-4 text-sm transition sm:min-w-[140px] ${
+                  `flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed bg-background/60 px-4 text-sm transition sm:min-w-[140px] ${
                     already || !hasIdentity
                       ? "cursor-not-allowed text-muted-foreground/70 opacity-70"
                       : "text-muted-foreground hover:border-primary/50 hover:text-foreground"
