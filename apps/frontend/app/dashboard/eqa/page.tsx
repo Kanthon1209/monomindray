@@ -17,7 +17,7 @@ import {
   type EqaFieldNode,
   type EqaParticipation,
   type EqaParticipationItem,
-} from "@/lib/eqa";
+} from "@/features/eqa/api";
 import { Badge } from "@/components/ui/badge";
 import { cn, filterChipSelectedClass } from "@/lib/utils";
 import { Button } from "@/components/ui/button";

@@ -1,0 +1,32 @@
+# 业务代码索引
+
+先定位要改的业务动作，再读对应文件。页面地址从 apps/frontend/app 查，业务实现从 [features](../../apps/frontend/features) 查。下表前端路径相对 features，后端路径相对 [internal](../../apps/backend/internal)，省略扩展名。
+
+| 要改什么 | 前端入口 | 后端入口 |
+|---|---|---|
+| 模板列表、增删改 | surveys/templates/TemplateList、templateActions | logic/survey_templates |
+| 字段映射、模板校验 | surveys/templates/fieldMapping、schemaRules、fieldActions | logic/survey_validation |
+| 分组、拖拽排序 | surveys/templates/TemplateEditor、sectionActions | logic/survey_templates |
+| 设备与 EQA 题块 | surveys/templates/BlockDialog、blockActions、specialBlocks | logic/survey_device_validation |
+| 问卷发放、关闭 | surveys/campaigns/useCampaigns、CampaignForm、CampaignTable | logic/survey_campaigns、model/survey_campaigns |
+| 采集进度与导出 | surveys/progress/campaign-progress-panel、survey-progress-export | logic/survey_progress、model/survey_progress |
+| 任务、草稿、提交 | surveys/assignments/SurveyTaskFillPage、api | logic/survey_assignments、model/survey_submissions |
+| 答题表单与校验 | surveys/answers/SurveyAnswersForm、scalarRenderer、validation | logic/survey_validation |
+| 医院预填 | surveys/answers/useSurveyAnswers、mergePrefill | logic/survey_hospital_prefill、survey_prefill_mapping |
+| 答卷审核与驳回 | surveys/review/useReview、ReviewEditor | logic/survey_review、model/survey_review |
+| 审批差异 | surveys/review/ApproveOverwriteDialog | logic/survey_approve_preview、survey_preview_* |
+| 写回医院与设备 | surveys/review/api | logic/survey_publish_plan、survey_publish_hospital、survey_publish_devices |
+| 撤销审批 | surveys/review/useReview | logic/survey_unapprove、survey_snapshot、survey_restore |
+| 客户管理页 | customers/useCustomers、CustomerDialog、AddDeviceDialog | logic/hospitallogic、devicelogic |
+| 医院、联系人 | hospitals/api、customers/api | handler/hospitals、customers |
+| 设备必填项与展示 | devices/deviceBlock、DeviceBlockField | logic/devicelogic、survey_device_validation |
+| 检测项目 | assays/api、AssayTreeField | logic/assayprojectlogic |
+| EQA 字典、参评、看板 | eqa/api、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |
+| EQA 问卷回写 | eqa/ParticipationField | logic/eqa_writeback、eqa_hospital |
+
+## 跨模块修改
+
+- 前端直接从对应业务文件导入。客户管理页操作医院档案时使用 hospitals/api，联系人接口归 customers/api。通用 HTTP 逻辑保留在 lib/api.ts、lib/authorized-api.ts。
+- 问卷模板状态由 useTemplateState 管理，useTemplateManager 组合各组操作。修改某个弹窗时从对应组件及操作文件开始。
+- 后端沿用 handler、logic、model、types 四个包。按业务前缀找文件，包内调用无需额外转发。Go 的结构定义分布在 internal/types 下。
+- 只有请求或响应变化时才需要更新[接口契约](../../contracts/README.md)。定位单个接口时先搜索操作名，通常无需通读生成文件。

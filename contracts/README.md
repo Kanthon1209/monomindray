@@ -1,6 +1,6 @@
 # API 契约
 
-[OpenAPI 3.1](openapi.json) 描述当前 Go HTTP API。由[路由注册](../apps/backend/internal/handler/routes.go)、处理函数和 [Go 类型](../apps/backend/internal/types/types.go) 生成。旧 mindray.api 仅保留历史定义，禁止据此覆盖处理函数。
+[OpenAPI 3.1](openapi.json) 描述当前 Go HTTP API。由[路由注册](../apps/backend/internal/handler/routes.go)、处理函数和 [Go 类型](../apps/backend/internal/types) 生成。旧 mindray.api 仅保留历史定义，禁止据此覆盖处理函数。
 
 ## 改接口时
 

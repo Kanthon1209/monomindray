@@ -14,7 +14,7 @@ import {
   updateAssayProject,
   type AssayProject,
   type AssayTreeNode,
-} from "@/lib/business";
+} from "@/features/assays/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";

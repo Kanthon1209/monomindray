@@ -3,14 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import {
-  fetchAssayTree,
-  fetchHospitalAssays,
-  getHospital,
-  listDevices,
-  type AssayTreeNode,
-  type Device,
-} from "@/lib/business";
+import { fetchAssayTree, fetchHospitalAssays, type AssayTreeNode } from "@/features/assays/api";
+import { getHospital } from "@/features/hospitals/api";
+import { listDevices, type Device } from "@/features/devices/api";
 import {
   deriveEqaLabel,
   deriveEqaTags,
@@ -22,7 +17,7 @@ import {
   type EqaFieldNode,
   type EqaParticipation,
   type EqaParticipationItem,
-} from "@/lib/eqa";
+} from "@/features/eqa/api";
 import {
   displayValue,
   HOSPITAL_ATTRIBUTE_LABELS,

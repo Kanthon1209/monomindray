@@ -1,0 +1,166 @@
+package logic
+
+import (
+	"strings"
+
+	"mindray/internal/authx"
+	"mindray/internal/model"
+	"mindray/internal/types"
+)
+
+func (l *SurveyLogic) ListMyAssignments(req *types.ListMySurveyAssignmentsRequest) (*types.ListMySurveyAssignmentsResponse, error) {
+	uid, err := authx.UserIDFromCtx(l.ctx)
+	if err != nil {
+		return nil, ErrUnauthorized
+	}
+	page, size := req.Page, req.PageSize
+	if page <= 0 {
+		page = 1
+	}
+	if size <= 0 {
+		size = 50
+	}
+	items, total, err := l.svcCtx.SurveyModel.ListAssignments(l.ctx, model.SurveyAssignmentFilter{
+		AssigneeId: uid, Status: req.Status, Limit: size, Offset: (page - 1) * size,
+	})
+	if err != nil {
+		return nil, ErrInternal
+	}
+	out := make([]types.SurveyAssignmentInfo, 0, len(items))
+	for i := range items {
+		out = append(out, toSurveyAssignmentInfo(&items[i], nil, ""))
+	}
+	return &types.ListMySurveyAssignmentsResponse{Total: total, Items: out}, nil
+}
+
+func (l *SurveyLogic) GetMyAssignment(id int64) (*types.SurveyAssignmentResponse, error) {
+	uid, err := authx.UserIDFromCtx(l.ctx)
+	if err != nil {
+		return nil, ErrUnauthorized
+	}
+	a, err := l.svcCtx.SurveyModel.FindAssignmentById(l.ctx, id)
+	if err != nil {
+		return nil, ErrInternal
+	}
+	if a == nil {
+		return nil, NewCodeError(404, "任务不存在")
+	}
+	if a.AssigneeId != uid && authx.RoleFromCtx(l.ctx) != "admin" {
+		return nil, ErrForbidden
+	}
+	var answers map[string]any
+	var note string
+	if sub, err := l.svcCtx.SurveyModel.FindSubmissionByAssignment(l.ctx, id); err != nil {
+		return nil, ErrInternal
+	} else if sub != nil {
+		answers = sub.Answers
+		note = sub.ReviewNote
+	}
+	answers = mergePrefillAnswers(a.Schema, a.CampaignDefaults, answers)
+	locked := assignmentEffectiveLockedKeys(a)
+	answers = applyLockedAnswers(a.Schema, a.CampaignDefaults, locked, answers)
+	answers = forceAssignedHospitalAnswers(a, answers)
+	answers = pruneAnswersToSchema(a.Schema, answers)
+	info := toSurveyAssignmentInfo(a, answers, note)
+	info.LockedKeys = locked
+	return &types.SurveyAssignmentResponse{Assignment: info}, nil
+}
+
+func (l *SurveyLogic) SaveDraft(id int64, req *types.SaveSurveyAnswersRequest) (*types.SurveySubmissionResponse, error) {
+	uid, err := authx.UserIDFromCtx(l.ctx)
+	if err != nil {
+		return nil, ErrUnauthorized
+	}
+	a, err := l.ensureAssignee(id, uid)
+	if err != nil {
+		return nil, err
+	}
+	locked := assignmentEffectiveLockedKeys(a)
+	answers := applyLockedAnswers(a.Schema, a.CampaignDefaults, locked, normalizeAnswers(req.Answers))
+	answers = forceAssignedHospitalAnswers(a, answers)
+	answers = pruneAnswersToSchema(a.Schema, answers)
+	hid, err := l.resolveSubmissionHospitalID(a, req.HospitalId, answers)
+	if err != nil {
+		return nil, err
+	}
+	sub, err := l.svcCtx.SurveyModel.UpsertDraft(l.ctx, id, uid, answers, hid)
+	if err != nil {
+		if strings.Contains(err.Error(), "locked") {
+			return nil, NewCodeError(409, "答卷已提交或已通过，无法再存草稿")
+		}
+		l.Errorf("save draft: %v", err)
+		return nil, ErrInternal
+	}
+	return &types.SurveySubmissionResponse{Submission: toSurveySubmissionInfo(sub)}, nil
+}
+
+func (l *SurveyLogic) Submit(id int64, req *types.SaveSurveyAnswersRequest) (*types.SurveySubmissionResponse, error) {
+	uid, err := authx.UserIDFromCtx(l.ctx)
+	if err != nil {
+		return nil, ErrUnauthorized
+	}
+	a, err := l.ensureAssignee(id, uid)
+	if err != nil {
+		return nil, err
+	}
+	if a.CampaignStatus == "closed" {
+		return nil, NewCodeError(400, "该发放已关闭，无法提交")
+	}
+	locked := assignmentEffectiveLockedKeys(a)
+	answers := applyLockedAnswers(a.Schema, a.CampaignDefaults, locked, normalizeAnswers(req.Answers))
+	answers = forceAssignedHospitalAnswers(a, answers)
+	answers = pruneAnswersToSchema(a.Schema, answers)
+	if err := validateRequiredAnswers(a.Schema, answers); err != nil {
+		return nil, err
+	}
+	openHospital := a.HospitalId == nil || (a.HospitalId != nil && *a.HospitalId <= 0)
+	hid, err := l.resolveSubmissionHospitalID(a, req.HospitalId, answers)
+	if err != nil {
+		return nil, err
+	}
+	if openHospital {
+		ansName := extractHospitalNameFromAnswers(a.Schema, answers)
+		if ansName == "" && (hid == nil || *hid <= 0) {
+			return nil, NewCodeError(400, "请填写医院名称")
+		}
+	}
+	sub, err := l.svcCtx.SurveyModel.Submit(l.ctx, id, uid, answers, hid)
+	if err != nil {
+		if strings.Contains(err.Error(), "locked") {
+			return nil, NewCodeError(409, "答卷已审核通过，无法再次提交")
+		}
+		l.Errorf("submit: %v", err)
+		return nil, ErrInternal
+	}
+
+	resp := &types.SurveySubmissionResponse{Submission: toSurveySubmissionInfo(sub)}
+	// collector_open: after each submit, open a fresh blank task so collector can fill again.
+	if openHospital && a.CampaignStatus == "active" {
+		camp, err := l.svcCtx.SurveyModel.FindCampaignById(l.ctx, a.CampaignId)
+		if err != nil {
+			l.Errorf("find campaign after submit: %v", err)
+		} else if camp != nil && camp.DistributionMode == "collector_open" && camp.Status == "active" {
+			nextID, err := l.svcCtx.SurveyModel.CreateOpenAssignment(l.ctx, a.CampaignId, a.AssigneeId)
+			if err != nil {
+				l.Errorf("spawn next open assignment: %v", err)
+			} else {
+				resp.NextAssignmentId = &nextID
+			}
+		}
+	}
+	return resp, nil
+}
+
+func (l *SurveyLogic) ensureAssignee(assignmentID, uid int64) (*model.SurveyAssignment, error) {
+	a, err := l.svcCtx.SurveyModel.FindAssignmentById(l.ctx, assignmentID)
+	if err != nil {
+		return nil, ErrInternal
+	}
+	if a == nil {
+		return nil, NewCodeError(404, "任务不存在")
+	}
+	if a.AssigneeId != uid {
+		return nil, ErrForbidden
+	}
+	return a, nil
+}

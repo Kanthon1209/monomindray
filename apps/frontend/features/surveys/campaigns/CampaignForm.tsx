@@ -1,0 +1,209 @@
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
+import type { CampaignsState } from "./useCampaigns";
+
+export function CampaignForm({ state }: { state: CampaignsState }) {
+  const {
+    onCreate,
+    distributionMode,
+    setDistributionMode,
+    title,
+    setTitle,
+    templateId,
+    setTemplateId,
+    templates,
+    assigneeId,
+    setAssigneeId,
+    collectors,
+    dueAt,
+    setDueAt,
+    description,
+    setDescription,
+    selectedCollectorIds,
+    setSelectedCollectorIds,
+    selectedHospitals,
+    hospitalKeyword,
+    setHospitalKeyword,
+    filteredHospitals,
+    toggleHospital,
+    hospitalSearching,
+    saving,
+  } = state;
+  return (
+    <>
+      <form onSubmit={onCreate} className="space-y-4 rounded-lg border p-4">
+        <div className="space-y-2">
+          <Label>发放方式</Label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="flex flex-1 cursor-pointer items-start gap-2 rounded-md border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-muted/50">
+              <input
+                type="radio"
+                name="distributionMode"
+                className="mt-1"
+                checked={distributionMode === "hospital"}
+                onChange={() => setDistributionMode("hospital")}
+              />
+              <span>
+                <span className="font-medium">按医院派发</span>
+                <span className="mt-0.5 block text-muted-foreground">
+                  选定医院后锁定客户名，每家一条任务
+                </span>
+              </span>
+            </label>
+            <label className="flex flex-1 cursor-pointer items-start gap-2 rounded-md border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-muted/50">
+              <input
+                type="radio"
+                name="distributionMode"
+                className="mt-1"
+                checked={distributionMode === "collector_open"}
+                onChange={() => setDistributionMode("collector_open")}
+              />
+              <span>
+                <span className="font-medium">发给采集员（自选医院）</span>
+                <span className="mt-0.5 block text-muted-foreground">
+                  不锁客户名；填报时联想数据库已有医院，可重复提交
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label>标题</Label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="例如：2024 化学发光装机盘点"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>模板</Label>
+            <Select value={templateId} onValueChange={setTemplateId}>
+              <SelectTrigger>
+                <SelectValue placeholder="选择模板" />
+              </SelectTrigger>
+              <SelectContent>
+                {templates.map((t) => {
+                  const n = t.schema?.fields?.length ?? 0;
+                  return (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.title}（{t.code} · {n} 字段）
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+          {distributionMode === "hospital" ? (
+            <div className="space-y-2">
+              <Label>采集员</Label>
+              <Select value={assigneeId} onValueChange={setAssigneeId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="选择采集员" />
+                </SelectTrigger>
+                <SelectContent>
+                  {collectors.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name} ({c.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+          <div className="space-y-2">
+            <Label>截止时间（可选）</Label>
+            <Input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label>说明（可选）</Label>
+          <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        {distributionMode === "collector_open" ? (
+          <div className="space-y-2">
+            <Label>采集员（已选 {selectedCollectorIds.length} 人，每人一条可重复填报任务）</Label>
+            <div className="max-h-48 overflow-auto rounded-md border p-2">
+              {collectors.length === 0 ? (
+                <p className="p-2 text-sm text-muted-foreground">暂无已审核的非管理员用户</p>
+              ) : (
+                collectors.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedCollectorIds.includes(c.id)}
+                      onChange={() => {
+                        setSelectedCollectorIds((prev) =>
+                          prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id],
+                        );
+                      }}
+                    />
+                    <span>
+                      {c.name}
+                      <span className="ml-2 text-muted-foreground">{c.email}</span>
+                    </span>
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <Label>医院（已选 {selectedHospitals.length} 家，每家生成一条任务）</Label>
+            <Input
+              placeholder="输入医院名称搜索"
+              value={hospitalKeyword}
+              onChange={(e) => setHospitalKeyword(e.target.value)}
+            />
+            <div className="max-h-48 overflow-auto rounded-md border p-2">
+              {filteredHospitals.map((h) => (
+                <label
+                  key={h.id}
+                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedHospitals.includes(h.id)}
+                    onChange={() => toggleHospital(h)}
+                  />
+                  <span>
+                    {h.name}
+                    <span className="ml-2 text-muted-foreground">
+                      {[h.province, h.city].filter(Boolean).join(" ")}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              {filteredHospitals.length === 0 ? (
+                <p className="p-2 text-sm text-muted-foreground">
+                  {hospitalSearching
+                    ? "搜索中…"
+                    : hospitalKeyword.trim()
+                      ? "无匹配医院"
+                      : "输入关键字搜索已有医院（含客户管理新建）"}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        )}
+        <Button type="submit" disabled={saving}>
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          创建发放
+        </Button>
+      </form>
+    </>
+  );
+}

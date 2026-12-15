@@ -7,7 +7,8 @@ import { FilterBar } from "../components/FilterBar";
 import { AnhuiMap, type AnalysisReportInput } from "../components/ChinaMap";
 import { customerStageLabel, resolveCustomerStageKey } from "../components/CityStageCardsOverlay";
 import { HospitalPanel } from "../components/HospitalPanel";
-import { fetchAssayTree, fetchDashboardHospitals } from "@/lib/business";
+import { fetchAssayTree } from "@/features/assays/api";
+import { fetchDashboardHospitals } from "@/features/hospitals/api";
 import { resolveArchiveField } from "@/lib/hospital-archive";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import { formatShanghaiDateTime } from "@/lib/datetime";
@@ -18,7 +19,7 @@ import {
   packageAccentColor,
   packageThemeColors,
   type AssayPackage,
-} from "@/lib/assay-packages";
+} from "@/features/assays/packages";
 
 const defaultFilters: FilterOptions = {
   region: "all",
