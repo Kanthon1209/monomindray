@@ -43,8 +43,22 @@ tasks:
   check:
     desc: 测试与静态检查
     cmds:
+      - task: api:check
       - task: test
       - task: lint
+
+  api:generate:
+    desc: 从 Go 路由生成 OpenAPI、前端类型和请求路径
+    cmds:
+      - cd contracts/generator && go run .
+      - cd apps/frontend && node scripts/contract.mjs
+
+  api:check:
+    desc: 检查 API 契约漂移和前端类型，不重写产物
+    cmds:
+      - cd contracts/generator && go test ./... && go run . -check
+      - cd apps/frontend && node scripts/contract.mjs --check
+      - npm --prefix apps/frontend run typecheck
 
   build:
     desc: 本地编译检查和前端构建，不上传

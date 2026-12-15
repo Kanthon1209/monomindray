@@ -1,5 +1,7 @@
 "use client";
 
+import { request, type Schema } from "@/lib/api";
+
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 
 export type UserStatus = "pending" | "approved" | "rejected" | string;
@@ -16,9 +18,8 @@ export interface User {
 
 const STORAGE_KEY = "mindray_auth_token";
 const USER_KEY = "mindray_auth_user";
-export const API_BASE = "/api/v1";
 
-export function mapUser(raw: any): User {
+export function mapUser(raw: Schema["UserInfo"]): User {
   return {
     id: String(raw.id),
     name: raw.name,
@@ -32,7 +33,7 @@ export function mapUser(raw: any): User {
 
 export async function readError(resp: Response): Promise<string> {
   try {
-    const data = await resp.json();
+    const data: Partial<Schema["ErrorResponse"]> & { message?: string } = await resp.json();
     return data.msg || data.message || "请求失败";
   } catch {
     return `请求失败 (${resp.status})`;
@@ -81,9 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setToken(savedToken);
           setUser(JSON.parse(storedUser));
           try {
-            const resp = await fetch(`${API_BASE}/user/profile`, {
-              headers: { Authorization: `Bearer ${savedToken}` },
-            });
+            const resp = await request("GetUser", { token: savedToken });
             if (resp.ok) {
               const data = await resp.json();
               if (data.user) {
@@ -111,11 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     try {
-      const resp = await fetch(`${API_BASE}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const resp = await request("Login", { body: { email, password } });
       if (!resp.ok) {
         return { success: false, error: await readError(resp) };
       }
@@ -133,11 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signup = useCallback(async (name: string, email: string, password: string) => {
     try {
-      const resp = await fetch(`${API_BASE}/auth/signup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
-      });
+      const resp = await request("Signup", { body: { name, email, password } });
       if (!resp.ok) {
         return { success: false, error: await readError(resp) };
       }
@@ -152,35 +143,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const updateProfile = useCallback(
-    async (payload: { name: string; email: string; avatar?: string }) => {
-      const savedToken = localStorage.getItem(STORAGE_KEY);
-      if (!savedToken) {
-        return { success: false, error: "未登录" };
+  const updateProfile = useCallback(async (payload: Schema["UpdateUserRequest"]) => {
+    const savedToken = localStorage.getItem(STORAGE_KEY);
+    if (!savedToken) {
+      return { success: false, error: "未登录" };
+    }
+    try {
+      const resp = await request("UpdateUser", { token: savedToken, body: payload });
+      if (!resp.ok) {
+        return { success: false, error: await readError(resp) };
       }
-      try {
-        const resp = await fetch(`${API_BASE}/user/profile`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${savedToken}`,
-          },
-          body: JSON.stringify(payload),
-        });
-        if (!resp.ok) {
-          return { success: false, error: await readError(resp) };
-        }
-        const data = await resp.json();
-        const u = mapUser(data.user);
-        setUser(u);
-        localStorage.setItem(USER_KEY, JSON.stringify(u));
-        return { success: true };
-      } catch {
-        return { success: false, error: "网络错误，请检查服务是否启动" };
-      }
-    },
-    [],
-  );
+      const data = await resp.json();
+      const u = mapUser(data.user);
+      setUser(u);
+      localStorage.setItem(USER_KEY, JSON.stringify(u));
+      return { success: true };
+    } catch {
+      return { success: false, error: "网络错误，请检查服务是否启动" };
+    }
+  }, []);
 
   const logout = useCallback(() => {
     setUser(null);

@@ -1,8 +1,10 @@
 "use client";
 
+import { request } from "@/lib/api";
+
 import { useCallback, useEffect, useState } from "react";
 
-import { API_BASE, getAuthToken } from "@/lib/auth";
+import { getAuthToken } from "@/lib/auth";
 import { listSurveySubmissions } from "@/lib/business";
 import { listPasswordResetRequests } from "@/lib/password-reset";
 
@@ -61,14 +63,7 @@ async function fetchPendingSnapshot(): Promise<Omit<Snapshot, "loaded">> {
   if (!token) return empty;
 
   const usersPromise = (async () => {
-    const qs = new URLSearchParams({
-      status: "pending",
-      page: "1",
-      pageSize: "1",
-    });
-    const resp = await fetch(`${API_BASE}/admin/users?${qs.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const resp = await request("ListUsers", { query: { status: "pending", page: 1, pageSize: 1 }, token });
     if (!resp.ok) return { total: 0, newestId: 0 };
     const data = await resp.json();
     const items = Array.isArray(data.items) ? data.items : [];

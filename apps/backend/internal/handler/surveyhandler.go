@@ -166,7 +166,7 @@ func DeleteSurveyCampaignHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			httpx.OkJsonCtx(r.Context(), w, map[string]any{"ok": true})
+			httpx.OkJsonCtx(r.Context(), w, types.OkResponse{Ok: true})
 		}
 	}
 }

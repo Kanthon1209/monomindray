@@ -1,0 +1,52 @@
+package main
+
+import "testing"
+
+func TestRegisteredRoutes(t *testing.T) {
+	g := load()
+	if len(g.seen) != 78 {
+		t.Fatalf("got %d operations, review coverage when routes change", len(g.seen))
+	}
+	route := func(path, method string) obj {
+		t.Helper()
+		op, ok := g.paths["/api/v1/"+path][method].(obj)
+		if !ok {
+			t.Fatalf("missing %s %s", method, path)
+		}
+		return op
+	}
+	if route("auth/login", "post")["security"] != nil {
+		t.Fatal("login must be public")
+	}
+	if op := route("user/profile", "get"); op["security"] == nil || op["x-admin-only"] != nil {
+		t.Fatal("profile requires login")
+	}
+	if op := route("admin/users/{id}", "put"); op["x-admin-only"] != true || op["security"] == nil {
+		t.Fatal("admin guard missing")
+	}
+	if route("assay-projects/{id}", "delete")["responses"].(obj)["204"] == nil {
+		t.Fatal("expected 204")
+	}
+	if route("surveys/submissions/{id}/approve", "post")["requestBody"].(obj)["required"] != false {
+		t.Fatal("optional review body")
+	}
+	if params := route("surveys/templates/{id}", "delete")["parameters"].([]obj); len(params) != 2 || params[1]["name"] != "force" {
+		t.Fatal(params)
+	}
+	if params := route("me/survey-assignments/{id}/hospital-prefill", "get")["parameters"].([]obj); len(params) != 5 || params[0]["in"] != "path" {
+		t.Fatal(params)
+	}
+	if params := route("auth/password-reset/validate", "get")["parameters"].([]obj); params[0]["required"] != true {
+		t.Fatal(params)
+	}
+	props := func(name string) obj { return g.schemas[name].(obj)["properties"].(obj) }
+	if props("AdminUpdateUserRequest")["id"] != nil {
+		t.Fatal("path id leaked into JSON body")
+	}
+	if props("CustomerUpsertRequest")["hospitalId"].(obj)["anyOf"] == nil {
+		t.Fatal("missing nullable input")
+	}
+	if props("AssayTreeNode")["children"].(obj)["items"].(obj)["$ref"] != "#/components/schemas/AssayTreeNode" {
+		t.Fatal("tree recursion")
+	}
+}

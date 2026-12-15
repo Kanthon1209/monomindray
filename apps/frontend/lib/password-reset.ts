@@ -1,45 +1,22 @@
 "use client";
 
-import { API_BASE, getAuthToken, readError } from "@/lib/auth";
+import { request, type Schema } from "@/lib/api";
 
-export type PasswordResetStatus =
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "used"
-  | "expired"
-  | string;
+import { getAuthToken, readError } from "@/lib/auth";
 
-export type PasswordResetItem = {
-  id: number;
-  userId: number;
-  name: string;
-  email: string;
-  role: string;
-  status: PasswordResetStatus;
-  requestedAt: string;
-  reviewedAt?: string;
-  reviewedBy?: number;
-  rejectReason?: string;
-  tokenExpiresAt?: string;
-  resetToken?: string;
-  resetPath?: string;
-};
+export type PasswordResetStatus = "pending" | "approved" | "rejected" | "used" | "expired" | string;
+
+export type PasswordResetItem = Schema["PasswordResetInfo"];
 
 export async function requestPasswordReset(email: string) {
-  const resp = await fetch(`${API_BASE}/auth/password-reset/request`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
+  const resp = await request("RequestPasswordReset", { body: { email } });
   if (!resp.ok) return { ok: false as const, error: await readError(resp) };
   const data = await resp.json();
   return { ok: true as const, message: (data.message as string) || "申请已提交" };
 }
 
 export async function validatePasswordResetToken(token: string) {
-  const qs = new URLSearchParams({ token });
-  const resp = await fetch(`${API_BASE}/auth/password-reset/validate?${qs}`);
+  const resp = await request("ValidatePasswordReset", { query: { token } });
   if (!resp.ok) return { valid: false, msg: await readError(resp) };
   const data = await resp.json();
   return {
@@ -50,11 +27,7 @@ export async function validatePasswordResetToken(token: string) {
 }
 
 export async function confirmPasswordReset(token: string, password: string) {
-  const resp = await fetch(`${API_BASE}/auth/password-reset/confirm`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, password }),
-  });
+  const resp = await request("ConfirmPasswordReset", { body: { token, password } });
   if (!resp.ok) return { ok: false as const, error: await readError(resp) };
   const data = await resp.json();
   return { ok: true as const, message: (data.message as string) || "密码已更新" };
@@ -66,22 +39,25 @@ export async function listPasswordResetRequests(params: {
   pageSize?: number;
 }) {
   const token = getAuthToken();
-  if (!token) return { ok: false as const, error: "未登录", total: 0, items: [] as PasswordResetItem[] };
-  const qs = new URLSearchParams();
-  if (params.status) qs.set("status", params.status);
-  qs.set("page", String(params.page || 1));
-  qs.set("pageSize", String(params.pageSize || 50));
-  const resp = await fetch(`${API_BASE}/admin/password-reset-requests?${qs}`, {
-    headers: { Authorization: `Bearer ${token}` },
+  if (!token)
+    return { ok: false as const, error: "未登录", total: 0, items: [] as PasswordResetItem[] };
+  const resp = await request("ListPasswordResetRequests", {
+    query: { status: params.status, page: params.page || 1, pageSize: params.pageSize || 50 },
+    token,
   });
   if (!resp.ok) {
-    return { ok: false as const, error: await readError(resp), total: 0, items: [] as PasswordResetItem[] };
+    return {
+      ok: false as const,
+      error: await readError(resp),
+      total: 0,
+      items: [] as PasswordResetItem[],
+    };
   }
   const data = await resp.json();
   return {
     ok: true as const,
     total: Number(data.total) || 0,
-    items: (Array.isArray(data.items) ? data.items : []) as PasswordResetItem[],
+    items: Array.isArray(data.items) ? data.items : [],
   };
 }
 
@@ -92,17 +68,13 @@ export async function reviewPasswordReset(
 ) {
   const token = getAuthToken();
   if (!token) return { ok: false as const, error: "未登录" };
-  const resp = await fetch(`${API_BASE}/admin/password-reset-requests/${id}/${action}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: action === "reject" ? JSON.stringify({ reason: reason || "" }) : "{}",
-  });
+  const resp = await request(
+    action === "approve" ? "ApprovePasswordReset" : "RejectPasswordReset",
+    { path: { id }, token, body: action === "reject" ? { reason: reason || "" } : {} },
+  );
   if (!resp.ok) return { ok: false as const, error: await readError(resp) };
   const data = await resp.json();
-  return { ok: true as const, item: data.item as PasswordResetItem };
+  return { ok: true as const, item: data.item };
 }
 
 export function buildResetLink(resetPath: string) {

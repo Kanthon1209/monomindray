@@ -1,5 +1,7 @@
 "use client";
 
+import { request } from "@/lib/api";
+
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -42,7 +44,7 @@ import {
   exportCollectorProgress,
   type ProgressExportKind,
 } from "@/lib/survey-progress-export";
-import { API_BASE, getAuthToken, mapUser, type User } from "@/lib/auth";
+import { getAuthToken, mapUser, type User } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -220,10 +222,7 @@ function SurveyCampaignsPage() {
     const token = getAuthToken();
     if (token) {
       try {
-        const resp = await fetch(
-          `${API_BASE}/admin/users?status=approved&page=1&pageSize=100`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
+        const resp = await request("ListUsers", { query: { status: "approved", page: 1, pageSize: 100 }, token });
         if (resp.ok) {
           const data = await resp.json();
           setCollectors(
@@ -432,7 +431,6 @@ function SurveyCampaignsPage() {
   useEffect(() => {
     setListPage(1);
   }, [collectorFilter, statusFilter]);
-
 
   const onExport = async (kind: ProgressExportKind) => {
     if (exporting) return;

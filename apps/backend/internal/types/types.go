@@ -3,6 +3,10 @@ package types
 import "encoding/json"
 
 type (
+	ErrorResponse struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
 	LoginRequest struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`

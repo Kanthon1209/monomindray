@@ -27,6 +27,9 @@ jobs:
           go-version-file: apps/backend/go.mod
       - name: Download modules
         run: go mod download
+      - name: Verify Go routes against OpenAPI
+        working-directory: contracts/generator
+        run: go test ./... && go run . -check
       - name: Build
         run: go build -o /tmp/mindray .
 
@@ -43,6 +46,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/frontend/package-lock.json
       - run: npm ci
+      - run: node scripts/contract.mjs --check
+      - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
         env:
