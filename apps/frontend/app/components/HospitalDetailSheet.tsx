@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { DeviceStatusBadge } from "@/features/devices/DeviceStatusBadge";
+import { Building2, Loader2 } from "lucide-react";
 
 import { fetchAssayTree, fetchHospitalAssays, type AssayTreeNode } from "@/features/assays/api";
 import { getHospital } from "@/features/hospitals/api";
@@ -208,27 +209,30 @@ function DeviceCard({
 }) {
   const shell =
     variant === "competitor"
-      ? "rounded-lg border border-amber-200/60 bg-amber-50/40 p-3 shadow-sm dark:border-amber-900/40 dark:bg-amber-950/20"
-      : "rounded-lg border bg-background p-3 shadow-sm";
+      ? "min-w-0 rounded-xl border border-amber-200/60 bg-amber-50/40 p-4 shadow-sm dark:border-amber-900/40 dark:bg-amber-950/20"
+      : "min-w-0 rounded-xl border bg-card p-4 shadow-sm";
   const coverBorder =
     variant === "competitor"
       ? "mt-2 border-t border-amber-200/50 pt-2 dark:border-amber-900/30"
       : "mt-2 border-t pt-2";
 
   return (
-    <li className={shell}>
+    <li className={cn(shell, "[overflow-wrap:anywhere]")}>
       <div className="flex items-baseline justify-between gap-3">
-        <div className="min-w-0 font-medium leading-snug">
+        <div className="min-w-0 font-semibold leading-snug">
           {device.brand || "迈瑞"} {device.model}
         </div>
-        {lineShort ? <AssayLineTag label={lineShort} className="shrink-0" /> : null}
+        <div className="flex shrink-0 items-center gap-1">
+          {lineShort && <AssayLineTag label={lineShort} />}
+          {device.status && <DeviceStatusBadge status={device.status} />}
+        </div>
       </div>
       {device.serialNo ? (
         <div className="mt-0.5 text-xs text-muted-foreground">
           SN {device.serialNo}
         </div>
       ) : null}
-      <dl className="mt-3 grid gap-1.5 text-xs sm:grid-cols-2">
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3 text-xs tabular-nums">
         {device.usageLocation ? (
           <div>
             <dt className="text-muted-foreground">使用位置</dt>
@@ -277,12 +281,6 @@ function DeviceCard({
             <dd className="mt-0.5 text-sm text-foreground">{device.channelCsa}</dd>
           </div>
         ) : null}
-        {device.status ? (
-          <div>
-            <dt className="text-muted-foreground">状态</dt>
-            <dd className="mt-0.5 text-sm text-foreground">{device.status}</dd>
-          </div>
-        ) : null}
       </dl>
       {packages.length > 0 ? (
         <div className={coverBorder}>
@@ -301,7 +299,7 @@ function DeviceCard({
 }
 
 const SECTION_TITLE =
-  "text-base font-semibold tracking-tight text-foreground";
+  "flex items-center gap-2 text-base font-semibold tracking-tight text-foreground before:h-4 before:w-1 before:rounded-full before:bg-primary";
 
 export function HospitalDetailSheet({
   hospitalId,
@@ -493,9 +491,12 @@ export function HospitalDetailSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[92dvh] w-[min(96vw,72rem)] max-w-none flex-col gap-0 overflow-hidden rounded-xl border bg-card p-0 text-card-foreground shadow-xl sm:max-w-none">
-        <DialogHeader className="shrink-0 border-b bg-muted/30 px-4 py-3 text-left md:px-5 md:py-4">
-          <DialogTitle className="pr-8 text-base">
+      <DialogContent className="flex max-h-[92dvh] w-[min(94vw,64rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border bg-card p-0 text-card-foreground shadow-xl sm:max-w-none">
+        <DialogHeader className="relative shrink-0 border-b bg-card py-4 pr-10 pl-18 text-left">
+          <div className="absolute top-4 left-4 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Building2 className="size-5" />
+          </div>
+          <DialogTitle className="text-lg leading-snug [overflow-wrap:anywhere]">
             {hospital?.name || "客户档案"}
           </DialogTitle>
           <DialogDescription className="flex flex-wrap items-center gap-2">
@@ -515,7 +516,7 @@ export function HospitalDetailSheet({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-4 text-sm md:px-5">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain bg-muted/40 p-4 text-sm md:p-5">
           {loading ? (
             <div className="flex h-40 items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -526,9 +527,8 @@ export function HospitalDetailSheet({
             <>
             <section className="space-y-3">
               <h3 className={SECTION_TITLE}>客户基础</h3>
-              <div className="grid divide-y rounded-lg border-2 border-border bg-background md:grid-cols-2 md:divide-x md:divide-y-0">
+              <div className="grid grid-cols-2 gap-4 rounded-xl border bg-card p-4 shadow-sm md:grid-cols-4">
                 {[
-                  { label: "客户名称", value: hospital?.name || "", hideIfEmpty: false },
                   { label: "区域", value: hospital?.region || "", hideIfEmpty: false },
                   { label: "分公司", value: hospital?.branchOffice || "", hideIfEmpty: false },
                   {
@@ -557,9 +557,9 @@ export function HospitalDetailSheet({
                   .map((row) => (
                   <div
                     key={row.label}
-                    className="flex flex-col gap-1 border-b px-3 py-3 text-sm last:border-b-0 md:grid md:grid-cols-[8rem_1fr] md:gap-3 md:border-b md:px-4 md:odd:border-r"
+                    className="min-w-0 space-y-1 last:col-span-full last:border-t last:pt-3"
                   >
-                    <div className="text-xs text-muted-foreground md:text-sm">
+                    <div className="text-xs text-muted-foreground">
                       {row.label}
                     </div>
                     <div className="break-words whitespace-pre-wrap text-foreground">
@@ -569,7 +569,7 @@ export function HospitalDetailSheet({
                 ))}
               </div>
 
-              <div className="rounded-lg border-2 border-border bg-background px-3 py-3 md:px-4">
+              <div className="rounded-xl border bg-card shadow-sm px-3 py-3 md:px-4">
                 <div className="mb-2 text-xs text-muted-foreground">
                   迈瑞覆盖检测线
                 </div>
@@ -628,7 +628,7 @@ export function HospitalDetailSheet({
                       : `当前筛选「${lineFilter}」下暂无自有设备`}
                   </div>
                 ) : (
-                  <ul className="grid gap-3 sm:grid-cols-2">
+                  <ul className="grid gap-3 md:grid-cols-2">
                     {filteredOwn.map((d) => (
                       <DeviceCard
                         key={d.id}
@@ -659,7 +659,7 @@ export function HospitalDetailSheet({
                       : `当前筛选「${lineFilter}」下暂无竞品设备`}
                   </div>
                 ) : (
-                  <ul className="grid gap-3 sm:grid-cols-2">
+                  <ul className="grid gap-3 md:grid-cols-2">
                     {filteredCompetitors.map((d) => (
                       <DeviceCard
                         key={d.id}
@@ -676,7 +676,7 @@ export function HospitalDetailSheet({
 
             <section className="space-y-3">
               <h3 className={SECTION_TITLE}>室间质评</h3>
-              <div className="rounded-lg border-2 border-border bg-background text-sm">
+              <div className="rounded-xl border bg-card shadow-sm text-sm">
                 {eqaYears.length === 0 ? (
                   <div className="px-3 py-3 text-muted-foreground md:px-4">
                     暂无 EQA 参评记录（按年采集国家/省级科目）
