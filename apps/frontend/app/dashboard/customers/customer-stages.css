@@ -1,0 +1,206 @@
+.customer-stages {
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.customer-stages button:not(:disabled),
+.customer-stages select {
+  cursor: pointer;
+}
+.customer-stages select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 14px;
+  background: var(--card);
+}
+.customer-stages {
+  .metric + .metric {
+    border-left: 1px solid var(--border);
+  }
+  @media (max-width: 1023px) {
+    .metric:nth-child(n + 3) {
+      border-top: 1px solid var(--border);
+    }
+  }
+  .steps,
+  .clusters {
+    background: radial-gradient(
+        color-mix(in srgb, var(--foreground) 9%, transparent) 0.8px,
+        transparent 0.9px
+      )
+      center/15px 15px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 14px 0 0;
+    padding: 0 4% 0 2.5%;
+  }
+  .steps {
+    align-items: end;
+    height: 286px;
+    isolation: isolate;
+  }
+  .stair {
+    color: var(--tone);
+    text-align: left;
+    position: relative;
+    z-index: calc(5 - var(--i));
+    transition:
+      transform 0.28s,
+      opacity 0.28s;
+    animation: stageRise 0.65s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+    animation-delay: calc(var(--i) * 85ms);
+  }
+  .stair:hover,
+  .stair[aria-pressed="true"] {
+    transform: translateY(-6px);
+  }
+  .step-label,
+  .step-count {
+    display: block;
+    margin-left: 10%;
+    color: var(--foreground);
+    font-weight: 600;
+    font-size: clamp(12px, 1.5cqw, 16px);
+  }
+  .step-count {
+    font-size: clamp(22px, 3cqw, 34px);
+    letter-spacing: -0.04em;
+    margin-bottom: 25px;
+  }
+  .step-count small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  .face {
+    display: block;
+    position: relative;
+    height: calc(58px + 38px * var(--i));
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--tone) 84%, white),
+      var(--tone) 70%,
+      color-mix(in srgb, var(--tone) 90%, black)
+    );
+    padding: 12px 10%;
+    color: white;
+    border-radius: 3px 0 0;
+    box-shadow: 0 10px 24px -14px var(--tone);
+  }
+  .face:before,
+  .face:after {
+    content: "";
+    position: absolute;
+    transform-origin: bottom left;
+  }
+  .face:before {
+    left: 0;
+    bottom: 100%;
+    width: 100%;
+    height: 14px;
+    transform: skewX(-49deg);
+    background: color-mix(in srgb, var(--tone) 56%, white);
+    border-radius: 4px 4px 0 0;
+  }
+  .face:after {
+    left: 100%;
+    bottom: 0;
+    height: 100%;
+    width: 16px;
+    transform: skewY(-41deg);
+    background: color-mix(in srgb, var(--tone) 80%, black);
+  }
+  .face b {
+    font-size: clamp(14px, 1.9cqw, 21px);
+  }
+  .face > span {
+    position: absolute;
+    bottom: 0;
+    right: 5%;
+    font-size: clamp(34px, 6cqw, 74px);
+    font-weight: 800;
+    opacity: 0.17;
+    letter-spacing: -0.07em;
+    line-height: 1;
+  }
+  .clusters {
+    padding: 1% 2% 2%;
+  }
+  .cluster {
+    color: var(--tone);
+    text-align: center;
+    transition: opacity 0.25s;
+  }
+  .cluster svg {
+    width: 100%;
+    max-height: 250px;
+    margin: auto;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--tone) 14%, transparent),
+      transparent
+    );
+  }
+  .particle {
+    cursor: pointer;
+    animation: stageScatter 0.8s cubic-bezier(0.15, 0.8, 0.2, 1) backwards;
+    transition: stroke-width 0.15s;
+    stroke: var(--tone);
+    stroke-opacity: 0.3;
+    stroke-width: 0;
+  }
+  .particle:hover {
+    stroke-width: 9;
+    filter: drop-shadow(0 0 3px currentColor);
+  }
+  .clusters {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+}
+@keyframes stageScatter {
+  from {
+    transform: scale(0.05) rotate(-70deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes stageRise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+.customer-stages {
+  @container (max-width:760px) {
+    .clusters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 14px;
+    }
+    .cluster svg {
+      max-height: 145px;
+    }
+    .steps {
+      padding-right: 6%;
+      height: 250px;
+    }
+    .face {
+      height: calc(54px + 32px * var(--i));
+    }
+    .step-label,
+    .step-count {
+      margin-left: 4%;
+    }
+    .face > span {
+      font-size: 28px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-stages .stair,
+  .customer-stages .particle {
+    animation: none;
+  }
+}
