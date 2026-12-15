@@ -2,19 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, PanelRightOpen } from "lucide-react";
+import { DashboardMetrics } from "../components/DashboardMetrics";
 import { FilterBar } from "../components/FilterBar";
 import { AnhuiMap, type AnalysisReportInput } from "../components/ChinaMap";
-import {
-  customerStageLabel,
-  resolveCustomerStageKey,
-} from "../components/CityStageCardsOverlay";
+import { customerStageLabel, resolveCustomerStageKey } from "../components/CityStageCardsOverlay";
 import { HospitalPanel } from "../components/HospitalPanel";
-import {
-  fetchAssayTree,
-  fetchDashboardHospitals,
-} from "@/lib/business";
+import { fetchAssayTree, fetchDashboardHospitals } from "@/lib/business";
 import { resolveArchiveField } from "@/lib/hospital-archive";
 import { useIsDesktop } from "@/hooks/use-mobile";
+import { formatShanghaiDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import type { FilterOptions, Hospital, ProvinceData } from "@/lib/types";
 import {
@@ -63,9 +59,11 @@ export default function DashboardPage() {
   const [selectedPackageCode, setSelectedPackageCode] = useState("");
   const [selectedDeviceBrands, setSelectedDeviceBrands] = useState<string[]>([]);
   const [packages, setPackages] = useState<AssayPackage[]>([]);
-  const [packageCounts, setPackageCounts] = useState<Record<string, number>>({});
-  const [deviceBrandCounts, setDeviceBrandCounts] = useState<Record<string, number>>({});
-  const [totalHospitalCount, setTotalHospitalCount] = useState(0);
+  const [baseline, setBaseline] = useState<Hospital[]>([]);
+  const [refresh, setRefresh] = useState(0);
+  const [mapRevision, setMapRevision] = useState(0);
+  const [resetKey, setResetKey] = useState(0);
+  const [truncated, setTruncated] = useState(false);
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,24 +74,26 @@ export default function DashboardPage() {
   /** Stage key selected on the single-city color bar (`__unset__` = 未填写). */
   const [selectedStageKey, setSelectedStageKey] = useState<string | null>(null);
 
-  const handleFilterChange = useCallback(
-    (key: keyof FilterOptions, value: string) => {
-      setFilters((prev) => ({ ...prev, [key]: value }));
-      if (key === "region") {
-        setSelectedCity(undefined);
-        setSelectedStageKey(null);
-      }
-    },
-    [],
-  );
-
-  const handleCityClick = useCallback((cityName: string) => {
-    setSelectedCity((prev) => {
-      const next = prev === cityName ? undefined : cityName;
+  const handleFilterChange = useCallback((key: keyof FilterOptions, value: string) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+    if (key === "region") {
+      setSelectedCity(undefined);
       setSelectedStageKey(null);
-      return next;
-    });
+    }
   }, []);
+
+  const handleCityClick = useCallback((cityName?: string, stage: string | null = null) => {
+    setSelectedCity(cityName);
+    setSelectedStageKey(stage);
+  }, []);
+
+  function resetFilters() {
+    setFilters(defaultFilters);
+    handleCityClick();
+    setSelectedPackageCode("");
+    setSelectedDeviceBrands([]);
+    setResetKey((k) => k + 1);
+  }
 
   const handlePackageChange = useCallback((code: string) => {
     setSelectedPackageCode(code);
@@ -123,85 +123,67 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refresh]);
 
-  // Baseline hospital set for 套餐 chip counts (ignores package filter).
+  // Keep a region-wide baseline for the city picker and filter counts.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const res = await fetchDashboardHospitals({
-        region: filters.region,
-        province: "安徽省",
-        city: selectedCity,
-      });
-      if (cancelled || res.error) return;
-      const counts: Record<string, number> = {};
-      const deviceCounts: Record<string, number> = {};
-      for (const h of res.items) {
-        for (const code of h.assayCategoryCodes || []) {
-          counts[code] = (counts[code] || 0) + 1;
-        }
-        const seenBrands = new Set<string>();
-        for (const raw of h.deviceBrands || []) {
-          const brand = String(raw || "").trim() || "迈瑞";
-          if (seenBrands.has(brand)) continue;
-          seenBrands.add(brand);
-          deviceCounts[brand] = (deviceCounts[brand] || 0) + 1;
-        }
-      }
-      setPackageCounts(counts);
-      setDeviceBrandCounts(deviceCounts);
-      setTotalHospitalCount(res.total || res.items.length);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [filters.region, selectedCity]);
-
-  // Load hospitals for current region + package (no city). Map + list share this set;
-  // city / device-company / model / level are applied client-side so choropleth matches the list.
-  useEffect(() => {
-    if (isDesktop === null) return;
-    let cancelled = false;
-    const load = async () => {
+    async function load() {
       setLoading(true);
       setError(null);
-      const assayCategory = selectedPackageCode || undefined;
-      const hospRes = await fetchDashboardHospitals({
-        region: filters.region,
-        province: "安徽省",
-        assayCategory,
-      });
+      const params = { region: filters.region, province: "安徽省" };
+      const [base, byPackage] = await Promise.all([
+        fetchDashboardHospitals(params),
+        selectedPackageCode
+          ? fetchDashboardHospitals({ ...params, assayCategory: selectedPackageCode })
+          : null,
+      ]);
       if (cancelled) return;
-      if (hospRes.error) {
-        setError(hospRes.error || "加载失败");
-        setHospitals([]);
-      } else {
-        setHospitals(hospRes.items);
-      }
+      const result = byPackage ?? base;
+      setTruncated(base.total > base.items.length || result.total > result.items.length);
+      setError(result.error || base.error || null);
+      setBaseline(base.items);
+      setHospitals(result.items);
       setLoading(false);
-    };
-    load();
+    }
+    void load();
     return () => {
       cancelled = true;
     };
-  }, [filters.region, selectedPackageCode, isDesktop]);
+  }, [filters.region, selectedPackageCode, refresh]);
+
+  const cities = useMemo(
+    () =>
+      Array.from(new Set(baseline.map((h) => normalizeCityName(h.city)).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, "zh-CN"),
+      ),
+    [baseline],
+  );
+
+  const { packageCounts, deviceBrandCounts, totalHospitalCount } = useMemo(() => {
+    const packageCounts: Record<string, number> = {};
+    const deviceBrandCounts: Record<string, number> = {};
+    let totalHospitalCount = 0;
+    for (const h of baseline) {
+      if (selectedCity && normalizeCityName(h.city) !== selectedCity) continue;
+      totalHospitalCount++;
+      for (const code of new Set(h.assayCategoryCodes))
+        packageCounts[code] = (packageCounts[code] || 0) + 1;
+      for (const brand of new Set(h.deviceBrands))
+        deviceBrandCounts[brand] = (deviceBrandCounts[brand] || 0) + 1;
+    }
+    return { packageCounts, deviceBrandCounts, totalHospitalCount };
+  }, [baseline, selectedCity]);
 
   const selectedPackage = useMemo(
     () => packages.find((p) => p.code === selectedPackageCode) || null,
     [packages, selectedPackageCode],
   );
 
-  const mapThemeColors = useMemo(
-    () => packageThemeColors(selectedPackage),
-    [selectedPackage],
-  );
-  const mapAccent = useMemo(
-    () => packageAccentColor(selectedPackage),
-    [selectedPackage],
-  );
+  const mapThemeColors = useMemo(() => packageThemeColors(selectedPackage), [selectedPackage]);
+  const mapAccent = useMemo(() => packageAccentColor(selectedPackage), [selectedPackage]);
 
-  /** Same filters as HospitalPanel (except search): device company AND model AND level. */
+  // Apply shared filters before narrowing the list to a city and stage.
   const mapFilteredHospitals = useMemo(() => {
     const brandFilterActive = selectedDeviceBrands.length > 0;
     const brandSet = brandFilterActive ? new Set(selectedDeviceBrands) : null;
@@ -233,45 +215,23 @@ export default function DashboardPage() {
     return items;
   }, [mapFilteredHospitals]);
 
-  const listHospitals = useMemo(() => {
-    if (!selectedCity) return hospitals;
-    const selected = normalizeCityName(selectedCity);
-    return hospitals.filter((h) => normalizeCityName(h.city) === selected);
-  }, [hospitals, selectedCity]);
+  const stageFilteredListHospitals = useMemo(
+    () =>
+      mapFilteredHospitals.filter(
+        (h) =>
+          (!selectedCity || normalizeCityName(h.city) === selectedCity) &&
+          (!selectedStageKey || resolveCustomerStageKey(h) === selectedStageKey),
+      ),
+    [selectedCity, selectedStageKey, mapFilteredHospitals],
+  );
 
-  const stageFilteredListHospitals = useMemo(() => {
-    if (!selectedStageKey) return listHospitals;
-    return listHospitals.filter(
-      (h) => resolveCustomerStageKey(h) === selectedStageKey,
-    );
-  }, [listHospitals, selectedStageKey]);
-
-  const selectedStageLabel = selectedStageKey
-    ? customerStageLabel(selectedStageKey)
-    : null;
-
-  /** Same filters as the right-panel list (except local search): city + model + level + device brands. */
-  const panelHospitalsForReport = useMemo(() => {
-    const brandFilterActive = selectedDeviceBrands.length > 0;
-    const brandSet = brandFilterActive ? new Set(selectedDeviceBrands) : null;
-    return listHospitals.filter((h) => {
-      const model = resolveArchiveField(h, "model");
-      const level = resolveArchiveField(h, "customerLevel");
-      if (filters.model !== "all" && model !== filters.model) return false;
-      if (filters.customerLevel !== "all" && level !== filters.customerLevel) return false;
-      if (brandSet) {
-        const hospitalBrands = h.deviceBrands || [];
-        if (!hospitalBrands.some((b) => brandSet.has(b))) return false;
-      }
-      return true;
-    });
-  }, [listHospitals, selectedDeviceBrands, filters.model, filters.customerLevel]);
+  const selectedStageLabel = selectedStageKey ? customerStageLabel(selectedStageKey) : null;
+  const regionLabel =
+    ({ all: "安徽全省", wanbei: "皖北", wanzhong: "皖中", wannan: "皖南" } as Record<string, string>)[
+      filters.region
+    ] || filters.region;
 
   const analysisReport = useMemo<AnalysisReportInput>(() => {
-    const regionLabel =
-      ({ all: "全省", wanbei: "皖北", wanzhong: "皖中", wannan: "皖南" } as Record<string, string>)[
-        filters.region
-      ] || filters.region;
     const filterRows: AnalysisReportInput["filters"] = [
       { label: "大区", value: regionLabel },
       {
@@ -279,27 +239,25 @@ export default function DashboardPage() {
         value: filters.customerLevel === "all" ? "全部" : filters.customerLevel,
       },
       { label: "机型", value: filters.model === "all" ? "全部" : filters.model },
+      { label: "客户阶段", value: selectedStageLabel || "全部" },
       { label: "选中城市", value: selectedCity || "全部" },
       {
         label: "套餐",
-        value: selectedPackage
-          ? `${selectedPackage.lineName} · ${selectedPackage.name}`
-          : "全部",
+        value: selectedPackage ? `${selectedPackage.lineName} · ${selectedPackage.name}` : "全部",
       },
       {
         label: "设备公司",
-        value:
-          selectedDeviceBrands.length > 0
-            ? selectedDeviceBrands.join("、")
-            : "全部",
+        value: selectedDeviceBrands.length > 0 ? selectedDeviceBrands.join("、") : "全部",
       },
     ];
 
-    const now = new Date();
-    const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
-    const generatedAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}（Asia/Shanghai）`;
+    const generatedAt = formatShanghaiDateTime(new Date().toISOString()) + "（北京时间）";
 
-    const counts = new Map(mapData.map((d) => [d.name, d.value]));
+    const counts = new Map<string, number>();
+    for (const h of stageFilteredListHospitals) {
+      const city = normalizeCityName(h.city);
+      if (city) counts.set(city, (counts.get(city) ?? 0) + 1);
+    }
     const cityNames = new Set([...ANHUI_CITY_NAMES, ...counts.keys()]);
     const cityCounts = Array.from(cityNames)
       .sort((a, b) => a.localeCompare(b, "zh-CN"))
@@ -309,31 +267,31 @@ export default function DashboardPage() {
       generatedAt,
       filters: filterRows,
       cityCounts,
-      hospitals: panelHospitalsForReport.map((h) => ({
+      hospitals: stageFilteredListHospitals.map((h) => ({
         name: resolveArchiveField(h, "customerName") || h.name,
         city: normalizeCityName(h.city) || h.city || "",
         customerLevel: resolveArchiveField(h, "customerLevel").trim(),
       })),
     };
   }, [
-    filters.region,
+    regionLabel,
+    selectedStageLabel,
     filters.customerLevel,
     filters.model,
     selectedCity,
     selectedPackage,
     selectedDeviceBrands,
-    mapData,
-    panelHospitalsForReport,
+    stageFilteredListHospitals,
   ]);
 
   const modelOptions = useMemo(() => {
     const set = new Set<string>();
-    for (const h of hospitals) {
+    for (const h of baseline) {
       const model = resolveArchiveField(h, "model").trim();
       if (model) set.add(model);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b, "zh-CN"));
-  }, [hospitals]);
+  }, [baseline]);
 
   const deviceBrandOptions = useMemo(() => {
     return Object.entries(deviceBrandCounts)
@@ -348,7 +306,7 @@ export default function DashboardPage() {
 
   const levelOptions = useMemo(() => {
     const set = new Set<string>(["V1", "V2", "V3", "非V"]);
-    for (const h of hospitals) {
+    for (const h of baseline) {
       const level = resolveArchiveField(h, "customerLevel").trim();
       if (level) set.add(level);
     }
@@ -359,17 +317,38 @@ export default function DashboardPage() {
       if (ia >= 0 || ib >= 0) return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
       return a.localeCompare(b, "zh-CN");
     });
-  }, [hospitals]);
+  }, [baseline]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/30">
+    <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-auto bg-muted/40 p-3 xl:gap-4 xl:p-4">
       <FilterBar
+        city={selectedCity}
+        cities={selectedCity && !cities.includes(selectedCity) ? [selectedCity, ...cities] : cities}
+        onCityChange={(city) => {
+          handleCityClick(city);
+          setMapRevision((k) => k + 1);
+        }}
+        onReset={resetFilters}
+        onRefresh={() => setRefresh((v) => v + 1)}
+        loading={loading}
         filters={filters}
         onFilterChange={handleFilterChange}
         modelOptions={modelOptions}
         levelOptions={levelOptions}
       />
 
+      {truncated && (
+        <p role="status" className="text-xs text-muted-foreground">
+          当前数据超过接口上限，仅统计已加载的客户。请缩小大区范围。
+        </p>
+      )}
+      {!error && (
+        <DashboardMetrics
+          hospitals={stageFilteredListHospitals}
+          loading={loading}
+          scope={[selectedCity || regionLabel, selectedStageLabel].filter(Boolean).join(" · ")}
+        />
+      )}
       {error ? (
         <div className="shrink-0 border-b bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
           {error}
@@ -378,10 +357,10 @@ export default function DashboardPage() {
 
       <div
         className={cn(
-          "relative flex min-h-0 flex-1 flex-col md:grid",
+          "relative flex min-h-[360px] flex-1 flex-col gap-3 md:grid xl:gap-4",
           hospitalListCollapsed
-            ? "md:grid-cols-[minmax(0,1fr)]"
-            : "md:grid-cols-[minmax(0,6fr)_minmax(380px,4fr)]",
+            ? "md:grid-cols-[minmax(0,1fr)] md:min-h-[465px]"
+            : "md:min-h-[465px] md:@max-[700px]:min-h-[880px] md:@max-[700px]:grid-rows-2 @min-[700px]:grid-cols-[minmax(0,1fr)_minmax(345px,44%)]",
         )}
       >
         {loading || isDesktop === null ? (
@@ -393,11 +372,14 @@ export default function DashboardPage() {
         {isDesktop ? (
           <div
             className={cn(
-              "relative hidden min-h-0 overflow-hidden bg-background md:block",
-              !hospitalListCollapsed && "border-r",
+              "relative hidden min-h-0 overflow-hidden rounded-xl border bg-card shadow-xs md:block",
             )}
           >
             <AnhuiMap
+              key={resetKey + "-" + filters.region}
+              cityRevision={mapRevision}
+              packageName={selectedPackage?.name}
+              onClearPackage={() => setSelectedPackageCode("")}
               data={mapData}
               onCityClick={handleCityClick}
               selectedCity={selectedCity}
@@ -409,37 +391,6 @@ export default function DashboardPage() {
               selectedStageKey={selectedStageKey}
               onSelectedStageChange={setSelectedStageKey}
             />
-            {selectedCity || selectedPackage ? (
-              <div className="absolute left-4 top-4 z-20 flex flex-col gap-1.5">
-                {selectedCity ? (
-                  <div className="rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium shadow-sm">
-                    已选择: {selectedCity}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCity(undefined);
-                        setSelectedStageKey(null);
-                      }}
-                      className="ml-2 text-muted-foreground hover:text-foreground"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ) : null}
-                {selectedPackage ? (
-                  <div className="rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium shadow-sm">
-                    套餐: {selectedPackage.lineName} · {selectedPackage.name}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPackageCode("")}
-                      className="ml-2 text-muted-foreground hover:text-foreground"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
             {hospitalListCollapsed ? (
               <button
                 type="button"
@@ -449,9 +400,7 @@ export default function DashboardPage() {
                 className="absolute right-0 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-md border border-r-0 bg-background/95 px-1 py-2 text-xs font-medium shadow-md hover:bg-accent"
               >
                 <PanelRightOpen className="h-4 w-4" />
-                <span className="[writing-mode:vertical-rl] tracking-widest">
-                  展开
-                </span>
+                <span className="[writing-mode:vertical-rl] tracking-widest">展开</span>
               </button>
             ) : null}
           </div>
@@ -459,15 +408,14 @@ export default function DashboardPage() {
 
         <div
           className={cn(
-            "flex min-h-0 flex-1 flex-col overflow-hidden",
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card shadow-xs",
             hospitalListCollapsed && "md:hidden",
           )}
         >
           <HospitalPanel
+            key={resetKey}
             hospitals={stageFilteredListHospitals}
             selectedProvince={selectedCity}
-            modelFilter={filters.model}
-            levelFilter={filters.customerLevel}
             packages={packages}
             packageCounts={packageCounts}
             selectedPackageCode={selectedPackageCode}
@@ -476,15 +424,11 @@ export default function DashboardPage() {
             selectedDeviceBrands={selectedDeviceBrands}
             onDeviceBrandsChange={handleDeviceBrandsChange}
             totalHospitalCount={totalHospitalCount}
-            onCollapse={
-              isDesktop ? () => setHospitalListCollapsed(true) : undefined
-            }
+            onCollapse={isDesktop ? () => setHospitalListCollapsed(true) : undefined}
             openHospitalId={openHospitalId}
             onOpenHospitalConsumed={handleOpenHospitalConsumed}
             selectedStageLabel={selectedStageLabel}
-            onClearStageFilter={
-              selectedStageKey ? () => setSelectedStageKey(null) : undefined
-            }
+            onClearStageFilter={selectedStageKey ? () => setSelectedStageKey(null) : undefined}
           />
         </div>
       </div>
