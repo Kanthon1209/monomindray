@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import "./navigation.css";
 import {
@@ -9,7 +10,6 @@ import {
   Building2,
   Settings,
   LogOut,
-  Activity,
   UsersRound,
   ChevronsUpDown,
   Award,
@@ -152,12 +152,10 @@ function AppSidebar() {
               className="gap-3 hover:bg-transparent group-data-[collapsible=icon]:p-0!"
             >
               <Link href={homeHref}>
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#eb333a] to-[#b30612] text-white shadow-sm group-data-[collapsible=icon]:size-8">
-                  <Activity className="size-5" strokeWidth={2.3} />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate text-lg font-bold tracking-tight text-foreground">Mindray</span>
-                  <span className="truncate text-xs tracking-wide text-muted-foreground">迈瑞客户信息平台</span>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Image src="/mindray.png" alt="Mindray" width={397} height={99} unoptimized
+                    className="h-auto w-[108px] dark:brightness-150 group-data-[collapsible=icon]:w-8" />
+                  <span className="text-xs tracking-wide text-muted-foreground group-data-[collapsible=icon]:hidden">迈瑞客户信息平台</span>
                 </div>
               </Link>
             </SidebarMenuButton>

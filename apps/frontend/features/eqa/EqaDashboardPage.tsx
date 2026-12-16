@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardList, Loader2, RefreshCw, Sparkles } from "lucide-react";
 
+import { ProjectOverview } from "./ProjectOverview";
 import { useAuth } from "@/lib/auth";
 import {
   ensureEqaSurveyTemplate,
@@ -220,7 +221,7 @@ export default function EqaDashboardPage() {
               setYear(Number(v));
             }}
           >
-            <SelectTrigger aria-label="参评年份">
+            <SelectTrigger aria-label="参评年份" className="w-28">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -264,45 +265,23 @@ export default function EqaDashboardPage() {
           </div>
         ))}
       </div>
-      <details open className="rounded-xl border bg-card px-4 py-3 shadow-sm">
-        <summary className="cursor-pointer text-sm font-semibold">
-          负责人分布{" "}
-          <span className="ml-2 text-xs font-normal text-muted-foreground">年度记录占比</span>
-        </summary>
-        <ul className="mt-3 max-h-40 space-y-2 overflow-auto">
-          {dash?.ownerProgress?.map((o) => (
-            <li key={o.ownerUserId || 0}>
-              <button
-                className="flex w-full items-center gap-3 rounded px-1 py-1 text-left text-sm hover:bg-muted"
-                aria-pressed={owner === String(o.ownerUserId || 0)}
-                onClick={() => {
-                  setOwner(
-                    owner === String(o.ownerUserId || 0) ? "all" : String(o.ownerUserId || 0),
-                  );
-                  setLimit(30);
-                }}
-              >
-                <span className="w-24 truncate">{o.ownerName || "未分配"}</span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className="block h-full rounded-full bg-primary/70"
-                    style={{
-                      width: (100 * o.participation) / (dash.totalParticipations || 1) + "%",
-                    }}
-                  />
-                </span>
-                <span className="w-36 text-right text-xs tabular-nums text-muted-foreground">
-                  {o.participation} 条 · {o.itemCount} 项
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {!loading && !dash?.ownerProgress?.length && (
-          <p className="text-sm text-muted-foreground">暂无参评记录</p>
-        )}
-      </details>
-      <section className="rounded-xl border bg-card shadow-sm">
+      {dash && <ProjectOverview
+        dashboard={dash}
+        chips={subjectChips}
+        subject={subject}
+        owner={owner}
+        onSubject={(code, level) => {
+          const clear = code === subject;
+          setSubject(clear ? "" : code);
+          setScope(clear || level === "other" ? "" : level);
+        }}
+        onOwner={(id) => {
+          setOwner(owner === id ? "all" : id);
+          setLimit(30);
+          setExpandedId(null);
+        }}
+      />}
+      <section id="participating-hospitals" className="scroll-mt-4 rounded-xl border bg-card shadow-sm">
         <div className="flex flex-wrap items-center gap-3 p-4">
           <h2 className="font-semibold">参评医院</h2>
           <span className="mr-auto text-sm text-muted-foreground">
@@ -337,7 +316,7 @@ export default function EqaDashboardPage() {
               setSubject("");
             }}
           >
-            <SelectTrigger aria-label="参评范围">
+            <SelectTrigger aria-label="参评范围" className="w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -350,7 +329,7 @@ export default function EqaDashboardPage() {
             </SelectContent>
           </Select>
           <Select value={subject || "all"} onValueChange={(v) => setSubject(v === "all" ? "" : v)}>
-            <SelectTrigger aria-label="参评科目" className="max-w-full sm:max-w-56">
+            <SelectTrigger aria-label="参评科目" className="w-full sm:w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -371,7 +350,7 @@ export default function EqaDashboardPage() {
               setLimit(30);
             }}
           >
-            <SelectTrigger aria-label="负责人">
+            <SelectTrigger aria-label="负责人" className="w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

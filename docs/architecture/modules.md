@@ -25,10 +25,10 @@
 | 客户管理页 | customers/CustomersPage、useCustomers、CustomerDialog、AddDeviceDialog | logic/hospitallogic、devicelogic |
 | 客户阶段、屏蔽未提交和测试 | customers/customer-stage-panel、StageSettings | 前端筛选 |
 | 医院、联系人 | hospitals/api、customers/api | handler/hospitals、customers |
-| 设备管理 | devices/DevicesPage、CreateDeviceDialog、DeviceList、DeviceStatusBadge、api | logic/devicelogic |
+| 设备管理 | devices/DevicesPage、CreateDeviceDialog、DeviceAssays、DeviceList、DeviceStatusBadge、api | logic/devicelogic |
 | 设备必填项与展示 | devices/deviceBlock、DeviceBlockField | logic/devicelogic、survey_device_validation |
 | 检测项目 | assays/AssayProjectsPage、api、AssayTreeField | logic/assayprojectlogic |
-| EQA 字典、参评、看板 | eqa/api、EqaDashboardPage、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |
+| EQA 字典、参评、看板 | eqa/api、EqaDashboardPage、ProjectOverview、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |
 | EQA 问卷回写 | eqa/ParticipationField | logic/eqa_writeback、eqa_hospital |
 
 ## 跨模块修改

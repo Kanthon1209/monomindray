@@ -17,10 +17,11 @@ const layout = "grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-4 gap-y-3
 type Props = {
   items: Device[];
   loading: boolean;
+  onEdit: (device: Device) => void;
   onDelete: (id: string) => void;
 };
 
-export function DeviceList({ items, loading, onDelete }: Props) {
+export function DeviceList({ items, loading, onEdit, onDelete }: Props) {
   return (
     <div className="@container/devices overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="hidden border-b bg-muted/60 text-xs font-medium text-muted-foreground @min-[700px]/devices:block">
@@ -40,9 +41,13 @@ export function DeviceList({ items, loading, onDelete }: Props) {
       ) : (
         <ul className="divide-y text-sm">
           {items.map((device) => (
-            <li key={device.id} className={`${layout} py-3.5 [overflow-wrap:anywhere] hover:bg-muted/35`}>
+            <li key={device.id} className={`${layout} relative group py-3.5 [overflow-wrap:anywhere] transition-colors hover:bg-primary/5`}>
               <div>
-                <div className="font-semibold">{device.hospitalName || "医院名称未填"}</div>
+                <button type="button" onClick={() => onEdit(device)}
+                  className="cursor-pointer text-left font-semibold group-hover:text-primary after:absolute after:inset-0 after:z-[1] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary"
+                  aria-label={`编辑设备 ${device.hospitalName || ""} ${device.model} ${device.serialNo || ""}`}>
+                  {device.hospitalName || "医院名称未填"}
+                </button>
                 <div className="mt-1 text-xs text-muted-foreground">{device.usageLocation || "位置未填"}</div>
               </div>
               <div>
@@ -67,7 +72,7 @@ export function DeviceList({ items, loading, onDelete }: Props) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="justify-self-end text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                className="relative z-10 justify-self-end text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 title="删除设备"
                 aria-label={`删除设备 ${device.model} ${device.serialNo || ""}`}
                 onClick={() => onDelete(device.id)}

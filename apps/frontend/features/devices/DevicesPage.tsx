@@ -50,6 +50,7 @@ export default function DevicesPage() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Device | null>(null);
   const [showForm, setShowForm] = useState(false);
   const load = useCallback(async () => {
     const request = ++latestRequest.current;
@@ -129,6 +130,7 @@ export default function DevicesPage() {
               <Button
                 className="min-h-10 w-full sm:w-auto"
                 onClick={() => {
+                  setEditing(null);
                   setShowForm(true);
                 }}
               >
@@ -193,13 +195,16 @@ export default function DevicesPage() {
             </Select>
           </div>
 
-          <CreateDeviceDialog
-            {...{ showForm, setShowForm, brandOptions }}
-            onCreated={() => {
-              if (page === 1) void load();
-              else setPage(1);
-            }}
-          />
+          {showForm && (
+            <CreateDeviceDialog
+              device={editing}
+              {...{ showForm, setShowForm, brandOptions }}
+              onSaved={() => {
+                if (editing || page === 1) void load();
+                else setPage(1);
+              }}
+            />
+          )}
           {pageCount > 1 && (
             <nav
               aria-label="设备分页"
@@ -231,7 +236,15 @@ export default function DevicesPage() {
               </div>
             </nav>
           )}
-          <DeviceList items={items} loading={loading} onDelete={onDelete} />
+          <DeviceList
+            onEdit={(device) => {
+              setEditing(device);
+              setShowForm(true);
+            }}
+            items={items}
+            loading={loading}
+            onDelete={onDelete}
+          />
         </CardContent>
       </Card>
       {confirm.dialog}
