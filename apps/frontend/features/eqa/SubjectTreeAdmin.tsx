@@ -25,14 +25,6 @@ import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SubjectDialog, type FormState } from "./SubjectDialog";
 import { Input } from "@/components/ui/input";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
 const emptyForm = (valueType: FormState["valueType"] = "boolean", parentCode = ""): FormState => ({
   name: "",
   code: "",
@@ -43,7 +35,6 @@ const emptyForm = (valueType: FormState["valueType"] = "boolean", parentCode = "
 
 export function EqaSubjectTreeAdmin() {
   const confirmDlg = useConfirmDialog();
-  const [group, setGroup] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<EqaFieldNode[]>([]);
@@ -64,7 +55,6 @@ export function EqaSubjectTreeAdmin() {
       setFields([]);
     } else {
       const items = f.data?.items || [];
-      setGroup((prev) => (items.some((g) => g.code === prev) ? prev : "all"));
       setFields(items);
       const open: Record<string, boolean> = {};
       for (const g of items) open[g.code] = true;
@@ -200,7 +190,6 @@ export function EqaSubjectTreeAdmin() {
   };
 
   const visible = groups
-    .filter((g) => group === "all" || group === g.code)
     .map((g) => ({
       ...g,
       children: (g.children || []).filter(
@@ -235,7 +224,7 @@ export function EqaSubjectTreeAdmin() {
           </Button>
           <Button
             disabled={!groups.length}
-            onClick={() => openCreate("boolean", group === "all" ? groups[0].code : group)}
+            onClick={() => openCreate("boolean", groups[0].code)}
           >
             <Plus />
             新增科目
@@ -257,31 +246,11 @@ export function EqaSubjectTreeAdmin() {
             }}
           />
         </div>
-        <Select
-          value={group}
-          onValueChange={(v) => {
-            setGroup(v);
-            setOpenGroups({});
-          }}
-        >
-          <SelectTrigger aria-label="科目分组">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部分组</SelectItem>
-            {groups.map((g) => (
-              <SelectItem key={g.code} value={g.code}>
-                {g.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {(keyword || group !== "all") && (
+        {keyword && (
           <Button
             variant="ghost"
             onClick={() => {
               setKeyword("");
-              setGroup("all");
             }}
           >
             重置
