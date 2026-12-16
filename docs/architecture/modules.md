@@ -18,7 +18,7 @@
 | 任务、草稿、提交 | surveys/assignments/SurveyTaskFillPage、api | logic/survey_assignments、model/survey_submissions |
 | 答题表单与校验 | surveys/answers/SurveyAnswersForm、scalarRenderer、validation | logic/survey_validation |
 | 医院预填 | surveys/answers/useSurveyAnswers、mergePrefill | logic/survey_hospital_prefill、survey_prefill_mapping |
-| 答卷审核与驳回 | surveys/review/useReview、ReviewEditor | logic/survey_review、model/survey_review |
+| 答卷审核与驳回 | surveys/review/useReview、ReviewEditor、surveys/answers/SurveyAnswersView、DeviceAnswers | logic/survey_review、model/survey_review |
 | 审批差异 | surveys/review/ApproveOverwriteDialog | logic/survey_approve_preview、survey_preview_* |
 | 写回医院与设备 | surveys/review/api | logic/survey_publish_plan、survey_publish_hospital、survey_publish_devices |
 | 撤销审批 | surveys/review/useReview | logic/survey_unapprove、survey_snapshot、survey_restore |

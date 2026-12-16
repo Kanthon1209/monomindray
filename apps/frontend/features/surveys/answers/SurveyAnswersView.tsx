@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { type SurveyField } from "@/features/surveys/schema";
 import { AssayTreeField, normalizeAssayBlockAnswer } from "@/features/assays/AssayTreeField";
-import { DeviceBlockField } from "@/features/devices/DeviceBlockField";
+import { DeviceAnswers } from "./DeviceAnswers";
 import {
   EqaParticipationField,
   normalizeEqaBlockAnswer,
@@ -191,7 +191,7 @@ function CollapsibleEqaBlock({
   const summary = formatSurveyAnswerText(value);
 
   return (
-    <div className="min-w-0 space-y-2 md:col-span-2">
+    <div className="min-w-0 space-y-2 col-span-full">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -200,7 +200,7 @@ function CollapsibleEqaBlock({
       >
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">{label}</div>
-          <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{summary}</div>
+          <div className="mt-1 text-xs text-muted-foreground">{summary}</div>
         </div>
         {open ? (
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -267,7 +267,7 @@ export function SurveyAnswersView({ answers, fields, sections, className }: Prop
 
     if (isAssay) {
       return (
-        <div key={k} className="min-w-0 space-y-2 md:col-span-2">
+        <div key={k} className="min-w-0 space-y-2 col-span-full">
           <div className="text-sm font-medium text-muted-foreground">{meta.label}</div>
           <AssayTreeField value={v} onChange={() => {}} disabled />
         </div>
@@ -276,46 +276,35 @@ export function SurveyAnswersView({ answers, fields, sections, className }: Prop
 
     if (isDevice) {
       return (
-        <div key={k} className="min-w-0 space-y-2 md:col-span-2">
+        <div key={k} className="min-w-0 space-y-2 col-span-full">
           <div className="text-sm font-medium text-muted-foreground">{meta.label}</div>
-          <DeviceBlockField
-            value={v}
-            onChange={() => {}}
-            disabled
-            subFieldOrder={meta.field?.subFieldOrder}
-            subFieldRequired={meta.field?.subFieldRequired}
-          />
+          <DeviceAnswers value={v} order={meta.field?.subFieldOrder} />
         </div>
       );
     }
 
     return (
-      <div key={k} className="min-w-0">
-        <span className="text-muted-foreground">{meta.label}：</span>
-        <span className="break-words">{formatSurveyAnswerText(v)}</span>
-      </div>
+      <dl key={k} className="min-w-0 space-y-1 wrap-anywhere">
+        <dt className="text-xs text-muted-foreground">{meta.label}</dt>
+        <dd className="font-medium whitespace-pre-wrap">{formatSurveyAnswerText(v)}</dd>
+      </dl>
     );
   };
 
-  const showSectionHeaders = !!fields?.length && groups.some(([s]) => !!s);
-
-  if (!showSectionHeaders) {
-    return (
-      <div className={className || "grid gap-3 text-sm md:grid-cols-2"}>
-        {keys.map(renderField)}
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
-      {groups.map(([section, sectionKeys]) => (
-        <div key={section || "_"} className="space-y-2">
-          {section ? <div className="text-sm font-medium text-foreground">{section}</div> : null}
-          <div className={className || "grid gap-3 text-sm md:grid-cols-2"}>
+      {groups.map(([section, sectionKeys], index) => (
+        <section key={index} className="rounded-xl border bg-card text-card-foreground">
+          {section ? (
+            <h3 className="flex items-center gap-2 rounded-t-xl border-b bg-muted/40 px-4 py-3 text-sm font-semibold">
+              <span className="h-4 w-1 shrink-0 rounded-full bg-primary" />
+              {section}
+            </h3>
+          ) : null}
+          <div className={className || "grid grid-cols-1 gap-x-6 gap-y-4 p-4 text-sm sm:grid-cols-2"}>
             {sectionKeys.map(renderField)}
           </div>
-        </div>
+        </section>
       ))}
     </div>
   );
