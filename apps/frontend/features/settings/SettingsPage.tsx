@@ -149,6 +149,17 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+      <footer className="mt-auto flex shrink-0 flex-wrap items-center justify-center gap-2 border-t py-4 text-xs text-muted-foreground">
+        <span>迈瑞客户信息平台</span>
+        <span className="rounded-md bg-primary/10 px-2 py-1 font-medium tabular-nums text-primary">
+          v{process.env.NEXT_PUBLIC_APP_VERSION}
+        </span>
+        {process.env.NEXT_PUBLIC_BUILD_REVISION && (
+          <span className="font-mono" title="构建版本">
+            {process.env.NEXT_PUBLIC_BUILD_REVISION}
+          </span>
+        )}
+      </footer>
     </div>
   );
 }
