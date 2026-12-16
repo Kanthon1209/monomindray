@@ -9,6 +9,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+ARG BUILD_COMMIT
 RUN npm run build
 
 FROM node:22-alpine
