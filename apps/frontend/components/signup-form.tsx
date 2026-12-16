@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlus } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -78,7 +78,7 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
   return (
     <Card className="rounded-2xl shadow-md" {...props}>
       <CardHeader>
-        <div className="mb-2 grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><UserPlus className="size-5" /></div>
+        <Image src="/mindray.png" alt="Mindray" width={128} height={32} unoptimized className="mb-2 h-auto w-32 dark:brightness-150" />
           <CardTitle>创建账户</CardTitle>
         <CardDescription>注册后需管理员审核通过才能登录</CardDescription>
       </CardHeader>

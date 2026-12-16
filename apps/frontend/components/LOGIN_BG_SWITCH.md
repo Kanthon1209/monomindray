@@ -9,7 +9,7 @@ Current: **marquee** (fixed MINDRAY watermark). ASCII Perlin is disabled but its
 
 ## Force one style (rollback / QA)
 
-1. Open `apps/frontend/app/login/page.tsx`
+1. Open `apps/frontend/components/auth-shell.tsx`
 2. Set `LOGIN_BG_MODE`:
    - `"random"` — 50/50 on every mount
    - `"ascii"` — always ASCII noise

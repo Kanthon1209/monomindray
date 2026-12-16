@@ -2,7 +2,7 @@
 
 /**
  * Picks login background on each mount (random by default).
- * Force mode via LOGIN_BG_MODE exported from app/login/page — pass as prop.
+ * Force mode via LOGIN_BG_MODE in components/auth-shell — pass as prop.
  *
  * Rollback / force:
  * - "ascii"   → always LoginAsciiNoiseBg

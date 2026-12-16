@@ -1,6 +1,6 @@
 "use client";
 
-import { LogIn } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,7 +53,7 @@ export function LoginForm({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card className="rounded-2xl shadow-md">
         <CardHeader>
-          <div className="mb-2 grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><LogIn className="size-5" /></div>
+          <Image src="/mindray.png" alt="Mindray" width={128} height={32} unoptimized className="mb-2 h-auto w-32 dark:brightness-150" />
           <CardTitle>登录到您的账户</CardTitle>
           <CardDescription>
             输入您的邮箱和密码以登录系统
