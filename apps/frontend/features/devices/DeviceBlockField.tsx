@@ -10,7 +10,6 @@ import {
   type DeviceSubFieldKey,
   type DeviceBlockRow,
   emptyRow,
-  DEVICE_SUB_FIELD_LABELS,
   categoriesUnderLine,
   deviceSummaryLine,
   leafItemsUnderLine,
@@ -184,14 +183,6 @@ export function DeviceBlockField({
   return (
     <>
       <div className="space-y-4">
-        <p className="text-xs text-muted-foreground">
-          {requiredSet.size > 0
-            ? `必填：${Array.from(requiredSet)
-                .map((k) => DEVICE_SUB_FIELD_LABELS[k] || k)
-                .join(" / ")}。`
-            : "当前模板未设置设备子字段必填。"}
-          所属公司可联想或自定义（迈瑞 / 竞品）。已填设备默认收起，点击卡片展开编辑。
-        </p>
         {answer.devices.length === 0 ? (
           <p className="text-sm text-muted-foreground">尚未添加设备。</p>
         ) : null}
@@ -285,9 +276,6 @@ export function DeviceBlockField({
                           options={brandOptions}
                           onChange={(v) => updateRow(index, { brand: v })}
                         />
-                        <p className="text-[11px] text-muted-foreground">
-                          可自由输入；审核写入后下次联想会带出自定义公司名
-                        </p>
                       </div>
                     );
                   }
