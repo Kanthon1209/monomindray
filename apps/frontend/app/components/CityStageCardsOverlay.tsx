@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -494,6 +495,10 @@ const POPUP_GAP_PX = 40;
 
 type PopupPos = { left: number; top: number; side: CardEdge };
 
+function popupTransform(pos: PopupPos) {
+  return `translate3d(${pos.left}px, ${pos.top}px, 0)`;
+}
+
 function clampNum(v: number, lo: number, hi: number): number {
   if (hi < lo) return lo;
   return Math.min(Math.max(v, lo), hi);
@@ -741,9 +746,9 @@ export function SingleCityStageCardOverlay({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const [leader, setLeader] = useState<Leader | null>(null);
+  const lineRef = useRef<SVGPathElement>(null);
+  const outlineRef = useRef<SVGPathElement>(null);
   const [pos, setPos] = useState<PopupPos | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [hoveredStageKey, setHoveredStageKey] = useState<string | null>(null);
   const segmentElsRef = useRef(new Map<string, HTMLButtonElement>());
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -757,9 +762,13 @@ export function SingleCityStageCardOverlay({
     pointerId: number;
     startX: number;
     startY: number;
-    origLeft: number;
-    origTop: number;
-    moved: boolean;
+    origin: PopupPos;
+    next: PopupPos;
+    width: number;
+    height: number;
+    maxLeft: number;
+    maxTop: number;
+    frame: number | null;
   } | null>(null);
   // Last measured panel size / city pixel, to detect resizes and map re-layouts
   // (e.g. the hospital list column is collapsed or expanded).
@@ -880,6 +889,24 @@ export function SingleCityStageCardOverlay({
     onSelectedStageChange?.(next);
   };
 
+  const drawLeader = useCallback((point: PopupPos, w: number, h: number) => {
+    const pt = cityPointRef.current;
+    const path = pt ? buildLeaders(
+      [{ name: city.name, x: point.left, y: point.top, w, h }],
+      new Map([[city.name, pt]]),
+    )[0]?.d : null;
+    for (const line of [lineRef.current, outlineRef.current]) {
+      if (path) line?.setAttribute("d", path);
+      else line?.removeAttribute("d");
+    }
+  }, [city.name]);
+
+  useLayoutEffect(() => () => {
+    const drag = dragRef.current;
+    if (drag && drag.frame !== null) cancelAnimationFrame(drag.frame);
+    dragRef.current = null;
+  }, []);
+
   useLayoutEffect(() => {
     const root = rootRef.current;
     const card = cardRef.current;
@@ -994,24 +1021,7 @@ export function SingleCityStageCardOverlay({
         setPos(next);
       }
 
-      if (!pt) {
-        setLeader(null);
-        return;
-      }
-      const pixels = new Map([[city.name, pt]]);
-      const leaders = buildLeaders(
-        [
-          {
-            name: city.name,
-            x: next.left,
-            y: next.top,
-            w: r.width,
-            h: r.height,
-          },
-        ],
-        pixels,
-      );
-      setLeader(leaders[0] || null);
+      drawLeader(next, r.width, r.height);
     };
 
     measure();
@@ -1019,44 +1029,26 @@ export function SingleCityStageCardOverlay({
     ro.observe(root);
     ro.observe(card);
     return () => ro.disconnect();
-  }, [cityPoint, city.name, pos, cityPixels, placement, ringCities, placeWithoutCity]);
-
-  const updateLeaderForDrag = (next: PopupPos) => {
-    const root = rootRef.current;
-    const card = cardRef.current;
-    const pt = cityPointRef.current;
-    if (!root || !card || !pt) {
-      setLeader(null);
-      return;
-    }
-    const leaders = buildLeaders(
-      [
-        {
-          name: city.name,
-          x: next.left,
-          y: next.top,
-          w: card.offsetWidth,
-          h: card.offsetHeight,
-        },
-      ],
-      new Map([[city.name, pt]]),
-    );
-    setLeader(leaders[0] || null);
-  };
+  }, [cityPoint, city.name, pos, cityPixels, placement, ringCities, placeWithoutCity, drawLeader]);
 
   const onHeaderPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    const target = event.target as HTMLElement;
-    if (target.closest("button")) return;
-    const current = posRef.current;
-    if (!current) return;
+    if (event.button !== 0 || dragRef.current || (event.target as HTMLElement).closest("button")) return;
+    const origin = posRef.current;
+    const root = rootRef.current;
+    const card = cardRef.current;
+    if (!origin || !root || !card) return;
+    const { width, height } = card.getBoundingClientRect();
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      origLeft: current.left,
-      origTop: current.top,
-      moved: false,
+      origin,
+      next: origin,
+      width,
+      height,
+      maxLeft: root.clientWidth - width - POPUP_EDGE_PX,
+      maxTop: root.clientHeight - height - POPUP_EDGE_PX,
+      frame: null,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -1064,47 +1056,35 @@ export function SingleCityStageCardOverlay({
 
   const onHeaderPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    const root = rootRef.current;
-    const card = cardRef.current;
-    if (!drag || drag.pointerId !== event.pointerId || !root || !card) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(dx, dy) < 2) return;
-    if (!drag.moved) {
-      drag.moved = true;
-      userMovedRef.current = true;
-      setDragging(true);
-    }
-    const panelW = root.clientWidth;
-    const panelH = root.clientHeight;
-    const next: PopupPos = {
-      left: clampNum(
-        drag.origLeft + dx,
-        POPUP_EDGE_PX,
-        panelW - card.offsetWidth - POPUP_EDGE_PX,
-      ),
-      top: clampNum(
-        drag.origTop + dy,
-        POPUP_EDGE_PX,
-        panelH - card.offsetHeight - POPUP_EDGE_PX,
-      ),
-      side: posRef.current?.side ?? "R",
+    if (drag.next === drag.origin && Math.hypot(dx, dy) < 2) return;
+    userMovedRef.current = true;
+    drag.next = {
+      left: clampNum(drag.origin.left + dx, POPUP_EDGE_PX, drag.maxLeft),
+      top: clampNum(drag.origin.top + dy, POPUP_EDGE_PX, drag.maxTop),
+      side: drag.origin.side,
     };
-    posRef.current = next;
-    setPos(next);
-    updateLeaderForDrag(next);
+    // Coalesce pointer samples without laying out or rendering the customer list.
+    if (drag.frame !== null) return;
+    drag.frame = requestAnimationFrame(() => {
+      drag.frame = null;
+      const card = cardRef.current;
+      if (!card) return;
+      card.style.transform = popupTransform(drag.next);
+      drawLeader(drag.next, drag.width, drag.height);
+    });
   };
 
   const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    setDragging(false);
-    try {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    } catch {
-      // already released
-    }
+    if (drag.frame !== null) cancelAnimationFrame(drag.frame);
+    // Commit the latest sample even if the pointer was released before the frame.
+    posRef.current = drag.next;
+    setPos(drag.next);
   };
 
   return (
@@ -1118,26 +1098,10 @@ export function SingleCityStageCardOverlay({
         className="pointer-events-none absolute inset-0 h-full w-full"
         aria-hidden
       >
-        {leader && pos ? (
-          <g>
-            <path
-              d={leader.d}
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth={4}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d={leader.d}
-              fill="none"
-              stroke="#be3441" strokeDasharray="4 4"
-              strokeWidth={1.4}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </g>
-        ) : null}
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path ref={outlineRef} stroke="#ffffff" strokeWidth={4} />
+          <path ref={lineRef} stroke="#be3441" strokeDasharray="4 4" strokeWidth={1.4} />
+        </g>
       </svg>
 
       <div
@@ -1147,24 +1111,23 @@ export function SingleCityStageCardOverlay({
         role="dialog"
         aria-label={`${city.name} · 客户阶段分布`}
         className={cn(
-          "pointer-events-auto absolute flex max-h-[min(76%,390px)] w-[min(296px,calc(100%-16px))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-[0_12px_36px_-8px_rgba(15,23,42,0.24)] motion-safe:animate-in motion-safe:fade-in duration-150",
+          "pointer-events-auto absolute flex max-h-[min(76%,390px)] w-[min(296px,calc(100%-16px))] flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-[0_12px_36px_-8px_rgba(15,23,42,0.24)] transition-none motion-safe:animate-in motion-safe:fade-in motion-safe:[animation-duration:150ms]",
         )}
         style={{
-          left: pos?.left ?? 0,
-          top: pos?.top ?? 0,
+          left: 0,
+          top: 0,
+          transform: pos ? popupTransform(pos) : undefined,
           visibility: pos ? "visible" : "hidden",
         }}
         onPointerDown={() => onActivate?.()}
       >
         <div
-          className={cn(
-            "shrink-0 cursor-grab touch-none select-none bg-linear-to-b from-primary/5 to-transparent px-3.5 pt-3 pb-2",
-            dragging && "cursor-grabbing",
-          )}
+          className="shrink-0 cursor-grab touch-none select-none bg-linear-to-b from-primary/5 to-transparent px-3.5 pt-3 pb-2 active:cursor-grabbing"
           onPointerDown={onHeaderPointerDown}
           onPointerMove={onHeaderPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
+          onLostPointerCapture={endDrag}
           title="拖动标题栏可移动卡片"
         >
           <div className="flex items-center gap-2">
