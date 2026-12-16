@@ -16,8 +16,15 @@
 1. 核对分支、工作区和目标。跨会话工作用[任务看板](docs/planning/BOARD.md)记录范围和验收条件。
 2. 让每次提交聚焦一个目的。修改接口时同步检查前后端；修改业务规则时记录边界条件和验证样例。
 3. 按下表检查，再用 `git diff --cached --check` 和 `git diff --cached --stat` 复核暂存内容。避免 `git add .`。
-4. 提交建议采用 `类型(范围): 简短说明`，例如 `fix(survey): 修正草稿保存状态`。常用类型为 feat、fix、refactor、test、docs、chore。
-5. 按[部署手册](docs/operations/deployment.md)核对发布结果。提交、同步 ECS 和推送 Git 是三个独立操作。
+4. 复核暂存差异，按下方提交规范提交。
+5. 部署前在干净的 main 执行 `git pull --ff-only origin main`，有更新时复核并重新验证。全量发布使用 `task release`，单服务发布先执行 `git push origin main` 并确认远端 main 对应已验证的提交。分叉、同步或验证失败时停止发布，禁止强推。按[部署手册](docs/operations/deployment.md)核对结果。
+
+## 提交规范
+
+- 必须使用英文 Conventional Commits。标题格式为 `type(scope): imperative summary`。范围使用小写模块名，摘要以小写祈使动词开头，说明具体变更。标题最多 88 个字符，末尾不加句号。
+- 类型按用途选择 `feat`、`fix`、`refactor`、`perf`、`style`、`docs`、`test`、`build`、`ci`、`chore` 或 `revert`。
+- 正文与标题空一行，用英文说明原因、影响和必要的迁移步骤。破坏性变更在范围后加 `!`，并用 `BREAKING CHANGE:` 尾注说明影响。保留关联工单及共同作者尾注。
+- 合并提交同样遵守格式，保留 PR 编号。示例为 `chore(merge): integrate dashboard filters (#29)`。普通提交示例为 `fix(surveys): preserve draft status after saving`。
 
 | 变更 | 建议验证 |
 |---|---|
