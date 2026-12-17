@@ -38,6 +38,13 @@ jobs:
       - name: Compile Linux API
         working-directory: apps/backend
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../../deploy/artifacts/mindray-api .
+      - name: Reuse Next.js compiler cache
+        uses: actions/cache@v4
+        with:
+          path: apps/frontend/.next/cache/turbopack
+          key: next-linux-node22-${{ hashFiles('apps/frontend/package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-linux-node22-${{ hashFiles('apps/frontend/package-lock.json') }}-
       - name: Check and build standalone Web
         working-directory: apps/frontend
         env:

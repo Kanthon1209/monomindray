@@ -205,7 +205,7 @@ body::-webkit-scrollbar {
 .login-marquee-word {
   display: inline-block;
   padding: 0 clamp(1.5rem, 3vw, 2.75rem);
-  font-family: var(--font-login-display), "Arial Narrow", Impact, Haettenschweiler, sans-serif;
+  font-family: "Oswald Variable", "Arial Narrow", Impact, Haettenschweiler, sans-serif;
   font-size: clamp(6rem, 14vw, 11.5rem);
   font-weight: 700;
   font-style: normal;

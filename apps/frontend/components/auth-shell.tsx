@@ -1,4 +1,4 @@
-import { Oswald } from "next/font/google"
+import "@fontsource-variable/oswald"
 import type { ReactNode } from "react"
 import { LoginBg, type LoginBgMode } from "@/components/login-bg"
 
@@ -13,18 +13,10 @@ import { LoginBg, type LoginBgMode } from "@/components/login-bg"
 // ASCII Perlin disabled (code kept). Set "random" or "ascii" to re-enable.
 const LOGIN_BG_MODE: LoginBgMode = "marquee"
 
-/** Marquee Oswald face; harmless when ASCII wins the random pick. */
-const loginDisplay = Oswald({
-  weight: ["600", "700"],
-  subsets: ["latin"],
-  variable: "--font-login-display",
-  display: "swap",
-})
-
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div
-      className={`${loginDisplay.variable} relative flex min-h-svh w-full items-center justify-center overflow-hidden bg-[#07090c] p-6 md:p-10`}
+      className="relative flex min-h-svh w-full items-center justify-center overflow-hidden bg-[#07090c] p-6 md:p-10"
     >
       <LoginBg mode={LOGIN_BG_MODE} />
       <div className="relative z-10 w-full max-w-md">
