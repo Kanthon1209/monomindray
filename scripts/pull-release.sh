@@ -24,8 +24,7 @@ exec 9>"$releases/deploy.lock"
 flock -w 300 9
 project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' mindray-api)
 [[ -n "$project" && "$project" != '<no value>' ]]
-# Preserve the active Compose files (including host overrides) and exact image
-# IDs. A mutable local tag can point at a different build than the live container.
+# Reuse the running project's Compose files, including any ECS overrides.
 files=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.config_files" }}' mindray-api)
 IFS=, read -ra configs <<< "$files"
 compose=(docker compose -p "$project" --env-file "$envfile")
@@ -33,9 +32,7 @@ previous=()
 base_files=0
 for config in "${configs[@]}"; do
   [[ -f "$config" ]] || { echo "Missing active Compose file: $config" >&2; exit 1; }
-  if [[ "$config" == "$releases/original.yml" ]]; then
-    continue
-  elif [[ "$config" == "$releases"/build-*/override.yml ]]; then
+  if [[ "$config" == "$releases"/build-*/override.yml || "$config" == "$releases"/original.????????/override.yml ]]; then
     old=$(dirname "$config")
     previous=(-f "$config")
   else
@@ -48,14 +45,19 @@ declare -A runtime
 for service in api web; do
   container="mindray-$service"
   [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$container")" == "$project" ]]
-  image=$(docker inspect -f '{{.Image}}' "$container")
+  # With containerd the container image ID may differ from the tagged manifest.
+  ref=$(docker inspect -f '{{.Config.Image}}' "$container")
+  if ! docker image inspect "$ref" >/dev/null 2>&1; then
+    ref="$container:local"
+  fi
+  image=$(docker image inspect -f '{{.Id}}' "$ref")
   [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
   runtime[$service]="$container:runtime-${image:7:12}"
-  docker image tag "$image" "${runtime[$service]}"
+  if [[ "$ref" != "${runtime[$service]}" ]]; then
+    docker image tag "$ref" "${runtime[$service]}"
+  fi
   echo "Reusing $container runtime ${image:7:12}"
 done
-docker exec mindray-api test -x /app/mindray
-docker exec mindray-web test -s /app/server.js
 
 stage=$(mktemp -d "$releases/$tag.XXXXXXXX")
 switched=false
@@ -85,31 +87,39 @@ rm "$file"
 [[ "$(cat REVISION)" == "$revision" && -x mindray && -x goose && -s web/server.js && -s web/.next/BUILD_ID ]]
 mkdir deploy
 ln -s "$envfile" deploy/.env
-cat > override.yml <<YAML
+# Keep the effective API config only on the server. The base runtime tag may
+# have been updated independently of the container serving production.
+docker cp mindray-api:/app/etc "$stage/etc"
+test -s "$stage/etc/mindray-api.yaml"
+write_override() {
+  local bundle=$1
+  cat > "$bundle/override.yml" <<YAML
 services:
   api:
     image: "${runtime[api]}"
     volumes:
-      - "$stage/mindray:/app/mindray:ro"
+      - "$bundle/mindray:/app/mindray:ro"
+      - "$bundle/etc:/app/etc:ro"
   web:
     image: "${runtime[web]}"
     volumes:
-      - "$stage/web:/app:ro"
+      - "$bundle/web:/app:ro"
     tmpfs:
       - /app/.next/cache
 YAML
-
+}
+write_override "$stage"
 if (( ${#previous[@]} == 0 )); then
-  # Keep the original mounts and images available if the first rollout fails.
-  cat > "$releases/original.yml" <<YAML
-services:
-  api:
-    image: "${runtime[api]}"
-  web:
-    image: "${runtime[web]}"
-YAML
-  previous=(-f "$releases/original.yml")
+  # First deployment: snapshot what is running even if a local tag moved.
+  old=$(mktemp -d "$releases/original.XXXXXXXX")
+  cp -a "$stage/etc" "$old/etc"
+  docker cp mindray-api:/app/mindray "$old/mindray"
+  docker cp mindray-web:/app "$old/web"
+  [[ -x "$old/mindray" && -s "$old/web/server.js" ]]
+  write_override "$old"
+  previous=(-f "$old/override.yml")
 fi
+"${compose[@]}" "${previous[@]}" config --quiet
 "${compose[@]}" -f "$stage/override.yml" config --quiet
 GOOSE_BIN="$stage/goose" bash scripts/goose-up.sh up
 switched=true
@@ -142,7 +152,7 @@ for attempt in {1..10}; do
 done
 trap - EXIT
 # Retain the active and previous application bundles, including rollback files.
-for dir in "$releases"/build-*.????????; do
+for dir in "$releases"/build-*.???????? "$releases"/original.????????; do
   if [[ -f "$dir/override.yml" && "$dir" != "$stage" && "$dir" != "${old:-}" ]]; then
     rm -rf -- "$dir"
   fi

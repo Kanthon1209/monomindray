@@ -22,8 +22,12 @@ case "$*" in
    fi
    echo "$base" ;;
  *com.docker.compose.project*) echo deploy ;;
+ *Config.Image*) echo 'example:local' ;;
+ 'cp mindray-api:/app/etc '*) mkdir "$3"; echo config > "$3/mindray-api.yaml" ;;
+ 'cp mindray-api:/app/mindray '*) cp mindray "$3" ;;
+ 'cp mindray-web:/app '*) cp -r web "$3" ;;
  *inspect*) printf 'sha256:%064d\n' 1 ;;
- 'image tag '*|'exec '*" test "*) exit 0 ;;
+ 'image tag example:local '*) exit 0 ;;
  'compose '*config*) "$REAL_DOCKER" "$@";;
  'compose '*up*) echo "$*" >> "$TESTROOT/switches";;
  'exec mindray-api'*) sha256sum mindray;;

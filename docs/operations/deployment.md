@@ -18,7 +18,7 @@
 ### 首次配置
 
 - 仓库开启 Actions，允许工作流使用 `contents: write` 创建 Release。在 Settings → Secrets and variables → Actions 配置 `SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`。使用可访问 Docker 和应用目录的专用账号及无交互部署密钥，端口 22。建议将独立核验过的完整 known_hosts 记录放入 `SSH_KNOWN_HOSTS`，主机名须匹配。未配置时每个新 runner 首次连接会接受新主机密钥。
-- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 读取实际镜像 ID 并添加本地固定标签，沿用 API 服务记录的 Compose 配置，API 配置来自该环境的 `/app/etc`。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。服务器须能通过 HTTPS 访问 GitHub Release 及其下载域名。
+- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 解析本地镜像名称并添加固定标签，沿用 API 服务记录的 Compose 配置，每次切换前将运行中 API 的 `/app/etc` 保存在服务器私有版本目录中。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。服务器须能通过 HTTPS 访问 GitHub Release 及其下载域名。
 - Node 运行时、系统依赖、API 配置、代理和 Compose 拓扑变更需单独维护。日常发布无需构建或拉取应用镜像。迁移须兼容上一版程序，并在数据库变更前核对备份。
 
 ### 验证和故障处理
@@ -34,7 +34,7 @@ docker exec mindray-api sha256sum /app/mindray
 docker exec mindray-web cat /app/.next/BUILD_ID
 ```
 
-下载或迁移失败时不切换服务。切换后核验失败时尝试恢复上一次的应用挂载，首次部署则恢复原 Compose 配置。数据库不自动降级。若出现中断或回退失败，核对运行容器、数据库迁移状态和日志后处理。修复网络或密钥后可重跑失败任务。回退代码可用 git revert 提交并推送 main，先确认数据库兼容性。
+下载或迁移失败时不切换服务。切换后核验失败时尝试恢复上一次的应用挂载，首次部署则挂载切换前从运行容器备份的程序和配置。数据库不自动降级。若出现中断或回退失败，核对运行容器、数据库迁移状态和日志后处理。修复网络或密钥后可重跑失败任务。回退代码可用 git revert 提交并推送 main，先确认数据库兼容性。
 
 ### 应急手动同步
 
