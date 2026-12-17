@@ -10,6 +10,7 @@ cp deploy/docker-compose.ecs.yml "$testdir/ecs/deploy"
 touch "$testdir/ecs/deploy/.env"
 REAL_DOCKER=$(command -v docker)
 export REAL_DOCKER
+export MINDRAY_RELEASE_PROXY=http://proxy.invalid:7890
 export TESTROOT="$testdir"
 export PATH="$testdir/bin:$PATH"
 cat > "$testdir/bin/docker" <<'DOCKER'
@@ -38,7 +39,7 @@ DOCKER
 cat > "$testdir/bin/curl" <<'CURL'
 #!/usr/bin/env bash
 case "$*" in
-  *releases/download*) cp "$TESTROOT/test.tar.gz" mindray-linux-amd64.tar.gz ;;
+  *releases/download*) [[ "$https_proxy" == "$MINDRAY_RELEASE_PROXY" ]] || exit 1; [[ -z "${INTERRUPT:-}" ]] || exit 56; cp "$TESTROOT/test.tar.gz" mindray-linux-amd64.tar.gz ;;
   *profile) echo 401;;
   *) echo 200;;
 esac
@@ -55,8 +56,13 @@ exit "${MIGRATE:-0}"
 MIGRATION
 tar -C "$testdir/bundle" -czf "$testdir/test.tar.gz" .
 digest=$(sha256sum "$testdir/test.tar.gz"|cut -d' ' -f1)
-run() { bash -s -- owner/repo "build-$rev-123-1" "$1" < scripts/pull-release.sh; }
-run "$digest"
+run() { bash -s -- owner/repo "build-$rev-123-1" "$@" < scripts/pull-release.sh; }
+result=0
+INTERRUPT=1 run "$digest" || result=$?
+[[ "$result" == 42 && ! -e "$testdir/switches" ]]
+upload=$(mktemp /tmp/mindray-release.XXXXXXXXXXXX)
+cp "$testdir/test.tar.gz" "$upload"
+run "$digest" "$upload"
 current="$testdir/ecs/.artifacts/releases/current"
 old=$(readlink "$current")
 if run "$(printf '%064d' 0)"; then exit 1; fi

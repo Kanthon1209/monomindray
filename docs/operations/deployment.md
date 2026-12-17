@@ -11,14 +11,14 @@
 
 在干净的 main 上运行 `git pull --ff-only origin main`。如果引入新提交，先复核和验证。出现分叉或验证失败时停止，禁止强推。运行 `task release` 或 `git push origin main`。推送新提交会触发 [ci-cd](../../.github/workflows/ci-cd.yml)，其他分支和标签不会部署。可手动选择 main 重建当前版本。
 
-1. **build** 检查契约、后端测试、前端类型和 lint，编译 Linux amd64 API 与 Next.js standalone。只打包程序、静态资源、SQL 迁移、已校验的 Goose、迁移脚本和 REVISION。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
+1. **build** 检查契约、后端测试、前端类型和 lint，编译 Linux amd64 API 与 Next.js standalone。只打包程序、静态资源、SQL 迁移、已校验的 Goose、迁移脚本和 REVISION。npm 依赖审计并行运行，单独报告结果。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
 2. **publish** 创建独立的 `build-<SHA>-<run-id>-<attempt>` Release，上传 `mindray-linux-amd64.tar.gz` 和 `.sha256`。正式版本标签单独管理。
-3. **deploy** 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。生产任务串行执行，过时提交跳过。用 Goose 执行待处理迁移，再挂载新程序并重建 API 和 Web 容器。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
+3. **deploy** 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。未配置代理、下载中断或超过 35 秒时，Actions 从该 Release 取回相同文件，校验后通过 SSH 补传，ECS 再次校验。校验或迁移失败时不会补传。新推送取消旧构建，生产部署串行执行，跳过过时提交。用 Goose 执行待处理迁移，再挂载新程序并重建 API 和 Web 容器。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
 
 ### 首次配置
 
 - 仓库开启 Actions，允许工作流使用 `contents: write` 创建 Release。在 Settings → Secrets and variables → Actions 配置 `SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`。使用可访问 Docker 和应用目录的专用账号及无交互部署密钥，端口 22。建议将独立核验过的完整 known_hosts 记录放入 `SSH_KNOWN_HOSTS`，主机名须匹配。未配置时每个新 runner 首次连接会接受新主机密钥。
-- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 解析本地镜像名称并添加固定标签，沿用 API 服务记录的 Compose 配置，每次切换前将运行中 API 的 `/app/etc` 保存在服务器私有版本目录中。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。服务器须能通过 HTTPS 访问 GitHub Release 及其下载域名。
+- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 解析本地镜像名称并添加固定标签，沿用 API 服务记录的 Compose 配置，每次切换前将运行中 API 的 `/app/etc` 保存在服务器私有版本目录中。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。ECS 拉取使用部署用户环境中的 `MINDRAY_RELEASE_PROXY` 或 HTTPS / ALL 代理。脚本也检查登录环境、Git 对 github.com 的代理和 Docker 守护进程的代理。配置使用完整代理 URL，凭据仅保留在服务器。站点健康检查直连本机 Caddy。
 - Node 运行时、系统依赖、API 配置、代理和 Compose 拓扑变更需单独维护。日常发布无需构建或拉取应用镜像。迁移须兼容上一版程序，并在数据库变更前核对备份。
 
 ### 验证和故障处理

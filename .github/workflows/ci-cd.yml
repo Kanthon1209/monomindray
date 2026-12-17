@@ -14,6 +14,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    concurrency:
+      group: build-main
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,8 +30,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/frontend/package-lock.json
+      - name: Restore npm downloads across lockfile revisions
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: node-cache-Linux-x64-npm-${{ hashFiles('apps/frontend/package-lock.json') }}
+          restore-keys: |
+            node-cache-Linux-x64-npm-
       - name: Check contracts and test API
         run: |
           (cd contracts/generator && go test ./... && go run . -check)
@@ -45,20 +53,23 @@ jobs:
           key: next-linux-node22-${{ hashFiles('apps/frontend/package-lock.json') }}-${{ github.sha }}
           restore-keys: |
             next-linux-node22-${{ hashFiles('apps/frontend/package-lock.json') }}-
-      - name: Check and build standalone Web
+      - name: Install locked Web dependencies
+        working-directory: apps/frontend
+        run: npm ci --prefer-offline --no-audit --no-fund --replace-registry-host=always
+      - name: Check Web contracts and lint
+        working-directory: apps/frontend
+        run: |
+          node scripts/contract.mjs --check
+          npm run lint
+      # Next build generates route types and checks the project's TypeScript.
+      - name: Build standalone Web
         working-directory: apps/frontend
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_API_URL: ""
           API_UPSTREAM: http://api:8080
           BUILD_COMMIT: ${{ github.sha }}
-        run: |
-          npm ci --replace-registry-host=always
-          node scripts/contract.mjs --check
-          npx --no-install next typegen
-          npm run typecheck
-          npm run lint
-          npm run build
+        run: npm run build
       - name: Test ECS deployment and rollback with simulated services
         run: bash scripts/test-pull-release.sh
       - name: Package runtime files
@@ -72,6 +83,21 @@ jobs:
           compression-level: 0
           retention-days: 2
 
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Report Web dependency advisories
+        working-directory: apps/frontend
+        run: npm audit --package-lock-only --audit-level=none
+
   publish:
     needs: build
     runs-on: ubuntu-24.04
@@ -81,7 +107,6 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       digest: ${{ steps.release.outputs.digest }}
-      current: ${{ steps.release.outputs.current }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -94,11 +119,12 @@ jobs:
           file=mindray-linux-amd64.tar.gz
           sha256sum -c "$file.sha256"
           tag="build-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          latest=false
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [[ "$head" == "$GITHUB_SHA" ]]; then latest=true; fi
-          echo "current=$latest" >> "$GITHUB_OUTPUT"
-          gh release create "$tag" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" --latest="$latest" \
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipping release for superseded commit $GITHUB_SHA"
+            exit 0
+          fi
+          gh release create "$tag" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" --latest \
             --target "$GITHUB_SHA" --title "main · ${GITHUB_SHA:0:8} · #$GITHUB_RUN_NUMBER" \
             --notes "Linux amd64 · API + Web + migrations · $GITHUB_SHA"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -106,7 +132,7 @@ jobs:
 
   deploy:
     needs: publish
-    if: needs.publish.outputs.current == 'true'
+    if: needs.publish.outputs.tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
@@ -144,7 +170,24 @@ jobs:
           else
             echo "::warning::Set SSH_KNOWN_HOSTS to pin the ECS host key."
           fi
-          ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
-            -o ServerAliveInterval=30 -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking="$check" \
-            "$SSH_USER@$SSH_HOST" bash -s -- "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_DIGEST" \
-            < scripts/pull-release.sh
+          remote() {
+            ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+              -o ServerAliveInterval=30 -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking="$check" \
+              "$SSH_USER@$SSH_HOST" "$@"
+          }
+          deploy() {
+            remote bash -s -- "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_DIGEST" "$@" < scripts/pull-release.sh
+          }
+          result=0
+          deploy || result=$?
+          # Only retry transport errors. A bad checksum or failed migration must stop the job.
+          if [[ "$result" != 42 ]]; then exit "$result"; fi
+          echo "::notice::ECS download interrupted. Sending the same Release asset via SSH."
+          file=mindray-linux-amd64.tar.gz
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP"
+          echo "$RELEASE_DIGEST  $RUNNER_TEMP/$file" | sha256sum -c -
+          upload=$(remote mktemp /tmp/mindray-release.XXXXXXXXXXXX)
+          [[ "$upload" =~ ^/tmp/mindray-release\.[[:alnum:]]{12}$ ]]
+          trap 'remote rm -f "$upload" || true; rm -f "$key" "$hosts"' EXIT
+          remote "cat > $upload" < "$RUNNER_TEMP/$file"
+          deploy "$upload"

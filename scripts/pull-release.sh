@@ -78,9 +78,36 @@ cleanup() {
 trap cleanup EXIT
 cd "$stage"
 file=mindray-linux-amd64.tar.gz
-echo "Pulling $tag"
-curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 15 --max-time 240 --retry 2 \
-  "https://github.com/$repo/releases/download/$tag/$file" -o "$file"
+if [[ -n "${4:-}" ]]; then
+  [[ "$4" =~ ^/tmp/mindray-release\.[[:alnum:]]{12}$ && -f "$4" && ! -L "$4" ]]
+  mv "$4" "$file"
+else
+  # Non-interactive SSH sessions may not inherit the proxy used on ECS.
+  # Keep proxy credentials out of command arguments, logs and container env.
+  proxy=${MINDRAY_RELEASE_PROXY:-${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}}
+  if [[ -z "$proxy" ]]; then
+    # shellcheck disable=SC2016
+    proxy=$(bash -lc 'printf "%s\n" "${MINDRAY_RELEASE_PROXY:-${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}}}}"' \
+      </dev/null 2>/dev/null | tail -1 || true)
+  fi
+  if [[ -z "$proxy" ]]; then
+    proxy=$(git -C "$root" config --get-urlmatch http.proxy https://github.com/ 2>/dev/null || true)
+  fi
+  if [[ -z "$proxy" ]]; then
+    proxy=$(docker info --format '{{or .HTTPSProxy .HTTPProxy}}' 2>/dev/null || true)
+  fi
+  if [[ -z "$proxy" ]]; then
+    echo 'No ECS proxy configured. Requesting SSH delivery.'
+    exit 42
+  fi
+  echo "Pulling $tag via configured ECS proxy"
+  https_proxy="$proxy" curl --proto '=https' --proto-redir '=https' -fsL --connect-timeout 10 --max-time 35 \
+    "https://github.com/$repo/releases/download/$tag/$file" -o "$file" || {
+      echo "Proxy download failed (curl $?)."
+      exit 42
+    }
+  unset proxy
+fi
 echo "$digest  $file" | sha256sum -c -
 tar -xzf "$file" --no-same-owner
 rm "$file"
@@ -127,7 +154,7 @@ restart -f "$stage/override.yml"
 
 check_route() {
   local code
-  code=$(curl --resolve "$host:443:127.0.0.1" -sS --max-time 5 -o /dev/null -w '%{http_code}' "https://$host$1") || return 1
+  code=$(curl --noproxy "$host" --resolve "$host:443:127.0.0.1" -sS --max-time 5 -o /dev/null -w '%{http_code}' "https://$host$1") || return 1
   echo "$1 $code"
   [[ "$code" == "$2" ]]
 }
