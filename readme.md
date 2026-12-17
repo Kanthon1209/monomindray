@@ -1,6 +1,6 @@
 # Mindray
 
-Go + Next.js 单仓项目。推送 main 后，GitHub Actions 构建应用并发布到 GitHub Releases，ECS 下载并部署。
+Go + Next.js 单仓项目。推送 main 后，GitHub Actions 并行构建 API 和前端，发布到 GitHub Releases，ECS 下载并部署。仅改部署脚本或部署手册时可复用上一次验证通过的应用。
 
 [文档索引](docs/README.md) · [协作规范](CONTRIBUTING.md) · [AI 约定](AGENTS.md) · [任务看板](docs/planning/BOARD.md) · [变更记录](CHANGELOG.md)
 

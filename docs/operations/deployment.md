@@ -11,9 +11,12 @@
 
 在干净的 main 上运行 `git pull --ff-only origin main`。如果引入新提交，先复核和验证。出现分叉或验证失败时停止，禁止强推。运行 `task release` 或 `git push origin main`。推送新提交会触发 [ci-cd](../../.github/workflows/ci-cd.yml)，其他分支和标签不会部署。可手动选择 main 重建当前版本。
 
-1. **build** 检查契约、后端测试、前端类型和 lint，编译 Linux amd64 API 与 Next.js standalone。只打包程序、静态资源、SQL 迁移、已校验的 Goose、迁移脚本和 REVISION。npm 依赖审计并行运行，单独报告结果。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
-2. **publish** 创建独立的 `build-<SHA>-<run-id>-<attempt>` Release，上传 `mindray-linux-amd64.tar.gz` 和 `.sha256`。正式版本标签单独管理。
-3. **deploy** 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。未配置代理、下载中断或超过 35 秒时，Actions 从该 Release 取回相同文件，校验后通过 SSH 补传，ECS 再次校验。校验或迁移失败时不会补传。新推送取消旧构建，生产部署串行执行，跳过过时提交。用 Goose 执行待处理迁移，再挂载新程序并重建 API 和 Web 容器。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
+1. **prepare** 始终测试部署、回滚与产物复用。仅当单次推送相对上一提交只改动 `scripts/pull-release.sh`、`scripts/test-pull-release.sh` 或本手册，且上一提交的工作流和部署均成功时，才尝试复用。下载对应 Release 并核对 GitHub 提供的 SHA-256、包内提交号和构建标记。任何条件不满足时从源码构建。手动运行也会完整构建。
+2. **api 和 build** 并行执行后端测试、契约检查和前端构建。前端同时执行类型检查、编译和 Lint，全部通过后才能发布。Next.js 按锁文件和 UTC 周次缓存编译结果。打包时只额外下载两个 Alpine Sharp 库，按锁文件校验 SHA-512。npm 审计独立报告。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
+3. **publish** 创建独立的 `build-<SHA>-<run-id>-<attempt>` Release，上传 `mindray-linux-amd64.tar.gz` 和 `.sha256`。正式版本标签单独管理。
+   包内 `REVISION` 是本次部署提交，`BUILD_REVISION` 是 API 和前端的源码提交。复用时保留原始构建号，设置页显示该构建号。
+
+4. **deploy** 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。未配置代理、下载中断或超过 35 秒时，Actions 从该 Release 取回相同文件，校验后通过 SSH 补传，ECS 再次校验。校验或迁移失败时不会补传。新推送取消旧构建，生产部署串行执行，跳过过时提交。用 Goose 执行待处理迁移，再挂载新程序并重建 API 和 Web 容器。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
 
 ### 首次配置
 

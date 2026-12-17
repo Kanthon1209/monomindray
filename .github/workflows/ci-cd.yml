@@ -10,12 +10,52 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  prepare:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reused: ${{ steps.plan.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Test ECS deployment and rollback
+        run: |
+          bash scripts/test-pull-release.sh
+          bash scripts/test-reuse-release.sh
+      - name: Check for a verified deployment-only release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if bash scripts/reuse-release.sh; then
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Building API and Web from source"
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.reused == 'true'
+        with:
+          name: runtime
+          path: runtime.tar
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 2
+
+  api:
+    needs: prepare
+    if: needs.prepare.outputs.reused == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
-      group: build-main
+      group: api-main
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +67,34 @@ jobs:
           cache-dependency-path: |
             apps/backend/go.sum
             contracts/generator/go.sum
+      - name: Check contracts and test API
+        run: |
+          (cd contracts/generator && go test ./... && go run . -check)
+          cd apps/backend
+          go test ./...
+      - name: Compile Linux API
+        working-directory: apps/backend
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../../mindray .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api
+          path: mindray
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 2
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.reused == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: build-main
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -37,50 +105,43 @@ jobs:
           key: node-cache-Linux-x64-npm-${{ hashFiles('apps/frontend/package-lock.json') }}
           restore-keys: |
             node-cache-Linux-x64-npm-
-      - name: Check contracts and test API
-        run: |
-          (cd contracts/generator && go test ./... && go run . -check)
-          node contracts/modules.mjs check
-          cd apps/backend
-          go test ./...
-      - name: Compile Linux API
-        working-directory: apps/backend
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../../deploy/artifacts/mindray-api .
+      - name: Select weekly compiler cache
+        id: week
+        run: echo "key=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - name: Reuse Next.js compiler cache
         uses: actions/cache@v4
         with:
           path: apps/frontend/.next/cache/turbopack
-          key: next-linux-node22-${{ hashFiles('apps/frontend/package-lock.json') }}-${{ github.sha }}
+          key: next-linux-node22-${{ hashFiles('apps/frontend/package-lock.json') }}-${{ steps.week.outputs.key }}
           restore-keys: |
             next-linux-node22-${{ hashFiles('apps/frontend/package-lock.json') }}-
       - name: Install locked Web dependencies
         working-directory: apps/frontend
         run: npm ci --prefer-offline --no-audit --no-fund --replace-registry-host=always
-      - name: Check Web contracts and lint
-        working-directory: apps/frontend
-        run: |
-          node scripts/contract.mjs --check
-          npm run lint
-      # Next build generates route types and checks the project's TypeScript.
-      - name: Build standalone Web
-        working-directory: apps/frontend
+      - name: Check contracts and lint alongside the standalone build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_API_URL: ""
           API_UPSTREAM: http://api:8080
           BUILD_COMMIT: ${{ github.sha }}
-        run: npm run build
-      - name: Test ECS deployment and rollback with simulated services
-        run: bash scripts/test-pull-release.sh
-      - name: Package runtime files
-        run: bash scripts/package-release.sh
+        run: |
+          node contracts/modules.mjs check
+          cd apps/frontend
+          (node scripts/contract.mjs --check && npm run lint) &
+          checks=$!
+          result=0
+          npm run build || result=$?
+          wait "$checks" || result=$?
+          exit "$result"
+      - name: Package Web and runtime dependencies
+        run: bash scripts/package-release.sh --web-only
       - uses: actions/upload-artifact@v4
         with:
           name: runtime
-          path: .artifacts/release/mindray-linux-amd64.tar.gz*
+          path: .artifacts/release/runtime.tar
           include-hidden-files: true
           if-no-files-found: error
-          compression-level: 0
+          compression-level: 1
           retention-days: 2
 
   audit:
@@ -99,7 +160,11 @@ jobs:
         run: npm audit --package-lock-only --audit-level=none
 
   publish:
-    needs: build
+    needs: [prepare, api, build]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.reused == 'true' ||
+       (needs.api.result == 'success' && needs.build.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -111,6 +176,27 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: runtime
+      - uses: actions/download-artifact@v4
+        if: needs.prepare.outputs.reused == 'false'
+        with:
+          name: api
+      - name: Assemble verified runtime
+        env:
+          REUSED: ${{ needs.prepare.outputs.reused }}
+        run: |
+          if [[ "$REUSED" == false ]]; then
+            test -s mindray
+            chmod 755 mindray
+            tar -rf runtime.tar mindray
+          fi
+          source_sha=$(tar -xOf runtime.tar BUILD_REVISION)
+          [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "BUILD_REVISION=$source_sha" >> "$GITHUB_ENV"
+          echo "$GITHUB_SHA" > REVISION
+          tar -rf runtime.tar REVISION
+          file=mindray-linux-amd64.tar.gz
+          gzip -4c runtime.tar > "$file"
+          sha256sum "$file" > "$file.sha256"
       - name: Publish GitHub Release
         id: release
         env:
@@ -126,13 +212,13 @@ jobs:
           fi
           gh release create "$tag" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" --latest \
             --target "$GITHUB_SHA" --title "main · ${GITHUB_SHA:0:8} · #$GITHUB_RUN_NUMBER" \
-            --notes "Linux amd64 · API + Web + migrations · $GITHUB_SHA"
+            --notes "Linux amd64 · Application $BUILD_REVISION · Deployment $GITHUB_SHA"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "digest=$(sha256sum "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: publish
-    if: needs.publish.outputs.tag != ''
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.tag != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
