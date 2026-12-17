@@ -35,6 +35,46 @@ releases="$root/.artifacts/releases"
 mkdir -p "$releases"
 exec 9>"$releases/deploy.lock"
 flock -w 300 9
+# Compare the complete applied set, so a missing intermediate version is not hidden by max().
+schema_current() {
+  local path expected actual
+  local versions=()
+  for path in apps/backend/migrations/*.sql; do
+    [[ ${path##*/} =~ ^([0-9]+)_.+\.sql$ ]] || return 1
+    versions+=("$((10#${BASH_REMATCH[1]}))")
+  done
+  expected=$(printf '%s\n' "${versions[@]}" | sort -n) || return 1
+  actual=$(docker exec mindray-db sh -ec '
+    exec psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+      -c "SELECT version_id FROM goose_db_version WHERE is_applied AND version_id > 0 ORDER BY version_id"
+  ') || return 1
+  [[ -n "$expected" && "$actual" == "$expected" ]]
+}
+check_route() {
+  local code
+  code=$(curl --noproxy "$host" --resolve "$host:443:127.0.0.1" -sS --max-time 5 -o /dev/null -w '%{http_code}' "https://$host$1") || return 1
+  echo "$1 $code"
+  [[ "$code" == "$2" ]]
+}
+verify() {
+  local actual
+  actual=$(docker exec mindray-api sha256sum /app/mindray) || return 1
+  [[ "${actual%% *}" == "$api_hash" ]] || return 1
+  [[ "$(docker exec mindray-web cat /app/.next/BUILD_ID)" == "$web_id" ]] || return 1
+  check_route /login 200 && check_route /dashboard 200 && check_route /api/v1/user/profile 401
+}
+
+if [[ "${4:-}" == --verify-only ]]; then
+  cd "$releases/current"
+  [[ "$(cat REVISION)" == "$revision" && "$(cat deploy/archive.sha256)" == "$digest" ]]
+  api_hash=$(sha256sum mindray | cut -d' ' -f1)
+  web_id=$(cat web/.next/BUILD_ID)
+  schema_current
+  verify
+  echo "Verified active release $revision without redeploying"
+  exit 0
+fi
+
 project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' mindray-api)
 [[ -n "$project" && "$project" != '<no value>' ]]
 # Reuse the running project's Compose files, including any ECS overrides.
@@ -44,16 +84,24 @@ compose=(docker compose -p "$project" --env-file "$envfile")
 previous=()
 base_files=0
 for config in "${configs[@]}"; do
-  [[ -f "$config" ]] || { echo "Missing active Compose file: $config" >&2; exit 1; }
   if [[ "$config" == "$releases"/build-*/override.yml || "$config" == "$releases"/original.????????/override.yml ]]; then
     old=$(dirname "$config")
     previous=(-f "$config")
   else
+    [[ -f "$config" ]] || { echo "Missing active Compose file: $config" >&2; exit 1; }
     compose+=(-f "$config")
     base_files=$((base_files+1))
   fi
 done
 (( base_files > 0 )) || { echo 'No base Compose file found' >&2; exit 1; }
+# With selective restarts, the API label can point to an older release.
+# The active bundle always contains a complete rollback Compose override.
+active=$(readlink -f "$releases/current" || true)
+if [[ "$active" == "$releases"/build-* && -f "$active/override.yml" ]]; then
+  old=$active
+  previous=(-f "$old/override.yml")
+fi
+if (( ${#previous[@]} )); then test -f "$old/override.yml"; fi
 declare -A runtime
 for service in api web; do
   container="mindray-$service"
@@ -73,9 +121,10 @@ for service in api web; do
 done
 
 stage=$(mktemp -d "$releases/$tag.XXXXXXXX")
+services=(api web)
 switched=false
 restart() {
-  "${compose[@]}" "$@" up -d --no-build --pull never --no-deps --force-recreate api web
+  "${compose[@]}" "$@" up -d --no-build --pull never --no-deps --force-recreate "${services[@]}"
 }
 cleanup() {
   result=$?
@@ -139,8 +188,13 @@ rm "$file"
 # A deployment-only release retains the commit used to compile both applications.
 build_revision=$(cat BUILD_REVISION)
 [[ "$build_revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid application revision' >&2; exit 1; }
+mode=$(cat DEPLOY_MODE)
+base=$(cat BASE_REVISION)
+api_revision=$(cat API_REVISION)
+[[ "$mode" =~ ^(api|web|full|force)$ && "$base" =~ ^[0-9a-f]{40}$ && "$api_revision" =~ ^[0-9a-f]{40}$ ]]
 next_phase configure
 mkdir deploy
+echo "$digest" > deploy/archive.sha256
 ln -s "$envfile" deploy/.env
 # Keep the effective API config only on the server. The base runtime tag may
 # have been updated independently of the container serving production.
@@ -179,35 +233,39 @@ fi
 mkdir -p "$stage/web/.next/cache" "$old/web/.next/cache"
 "${compose[@]}" "${previous[@]}" config --quiet
 "${compose[@]}" -f "$stage/override.yml" config --quiet
+# Reuse a live service only when the new bundle and the running service agree.
+# On drift or a different deployment base, the archive supports a full switch.
+api_hash=$(sha256sum mindray | cut -d' ' -f1)
+web_id=$(cat web/.next/BUILD_ID)
+if [[ "$old" == "$active" && -f "$old/REVISION" && "$(cat "$old/REVISION")" == "$base" ]]; then
+  if [[ "$mode" == web ]] && cmp -s "$old/mindray" mindray &&
+     [[ "$(docker exec mindray-api sha256sum /app/mindray | cut -d' ' -f1)" == "$api_hash" ]]; then
+    services=(web)
+  elif [[ "$mode" == api ]] && diff -qr --no-dereference "$old/web" web >/dev/null &&
+       [[ "$(docker exec mindray-web cat /app/.next/BUILD_ID)" == "$web_id" ]]; then
+    services=(api)
+  fi
+fi
+echo "Recreating ${services[*]}"
 next_phase migrations
-GOOSE_BIN="$stage/goose" bash scripts/goose-up.sh up
+if [[ "$mode" != force && "$old" == "$active" && -d "$old/apps/backend/migrations" ]] &&
+   diff -qr --no-dereference "$old/apps/backend/migrations" apps/backend/migrations >/dev/null &&
+   cmp -s "$old/scripts/goose-up.sh" scripts/goose-up.sh && cmp -s "$old/goose" goose && schema_current; then
+  echo 'Migration files and applied versions match. Skipping Goose.'
+else
+  GOOSE_BIN="$stage/goose" bash scripts/goose-up.sh up
+fi
 next_phase recreate
 switched=true
 restart -f "$stage/override.yml"
 next_phase verify
-
-check_route() {
-  local code
-  code=$(curl --noproxy "$host" --resolve "$host:443:127.0.0.1" -sS --max-time 5 -o /dev/null -w '%{http_code}' "https://$host$1") || return 1
-  echo "$1 $code"
-  [[ "$code" == "$2" ]]
-}
-verify() {
-  local actual
-  actual=$(docker exec mindray-api sha256sum /app/mindray) || return 1
-  [[ "${actual%% *}" == "$api_hash" ]] || return 1
-  [[ "$(docker exec mindray-web cat /app/.next/BUILD_ID)" == "$web_id" ]] || return 1
-  check_route /login 200 && check_route /dashboard 200 && check_route /api/v1/user/profile 401
-}
-api_hash=$(sha256sum mindray | cut -d' ' -f1)
-web_id=$(cat web/.next/BUILD_ID)
 # Keep the previous 27 seconds of retry delays, checking every second.
 for attempt in {1..28}; do
   if verify; then
     next_phase activate
     ln -s "$stage" "$stage/current-link"
     mv -Tf "$stage/current-link" "$releases/current"
-    echo "Verified $revision API=$api_hash Web=$web_id Build=$build_revision"
+    echo "Verified $revision API=$api_hash Web=$web_id APIRevision=$api_revision Build=$build_revision"
     break
   fi
   if (( attempt == 28 )); then exit 1; fi
@@ -215,9 +273,11 @@ for attempt in {1..28}; do
 done
 trap - EXIT
 next_phase cleanup
-# Retain the active and previous application bundles, including rollback files.
+# An untouched container may still bind files from several releases ago.
+mounts=$(docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' mindray-api mindray-web) || mounts=''
 for dir in "$releases"/build-*.???????? "$releases"/original.????????; do
   if [[ -f "$dir/override.yml" && "$dir" != "$stage" && "$dir" != "${old:-}" ]]; then
+    [[ -n "$mounts" && "$mounts" != *"$dir/"* ]] || continue
     rm -rf -- "$dir"
   fi
 done

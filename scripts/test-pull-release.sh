@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 testdir=$(mktemp -d)
 trap 'rm -rf "$testdir"' EXIT
 export MINDRAY_REMOTE_DIR="$testdir/ecs"
-mkdir -p "$testdir"/{bin,ecs/deploy,bundle/web/.next,bundle/scripts}
+mkdir -p "$testdir"/{bin,ecs/deploy,bundle/web/.next,bundle/scripts,bundle/apps/backend/migrations}
 cp deploy/docker-compose.ecs.yml "$testdir/ecs/deploy"
 touch "$testdir/ecs/deploy/.env"
 REAL_DOCKER=$(command -v docker)
@@ -29,6 +29,7 @@ case "$*" in
  'cp mindray-api:/app/etc '*) mkdir "$3"; echo config > "$3/mindray-api.yaml" ;;
  'cp mindray-api:/app/mindray '*) cp mindray "$3" ;;
  'cp mindray-web:/app '*) cp -r "$TESTROOT/bundle/web" "$3" ;;
+ *Mounts*) cat "$TESTROOT/live" 2>/dev/null || true ;;
  *inspect*) printf 'sha256:%064d\n' 1 ;;
  'image tag example:local '*) exit 0 ;;
  'compose '*config*)
@@ -40,6 +41,7 @@ case "$*" in
    done
    "$REAL_DOCKER" "$@";;
  'compose '*up*) echo "$*" >> "$TESTROOT/switches";;
+ 'exec mindray-db'*) printf '%s\n' "${DB_VERSIONS:-1 3}" | tr ' ' '\n';;
  'exec mindray-api'*) sha256sum mindray;;
  'exec mindray-web'*) cat web/.next/BUILD_ID;;
  *) exit 1;;
@@ -59,6 +61,10 @@ CURL
 chmod +x "$testdir"/bin/*
 rev=$(git rev-parse HEAD)
 echo "$rev" > "$testdir/bundle/REVISION"
+echo "$rev" > "$testdir/bundle/BASE_REVISION"
+echo "$rev" > "$testdir/bundle/API_REVISION"
+echo full > "$testdir/bundle/DEPLOY_MODE"
+touch "$testdir/bundle/apps/backend/migrations/"{001_a,003_b}.sql
 build=$(printf '%040d' 1)
 echo "$build" > "$testdir/bundle/BUILD_REVISION"
 echo ok > "$testdir/bundle/web/server.js"
@@ -66,6 +72,7 @@ echo v1 > "$testdir/bundle/web/.next/BUILD_ID"
 touch "$testdir/bundle/"{mindray,goose}
 chmod +x "$testdir/bundle/"{mindray,goose}
 cat > "$testdir/bundle/scripts/goose-up.sh" <<'MIGRATION'
+echo migration >> "$TESTROOT/migrations"
 exit "${MIGRATE:-0}"
 MIGRATION
 tar -C "$testdir/bundle" -czf "$testdir/test.tar.gz" .
@@ -84,8 +91,10 @@ grep -Eq "^Verified $rev .* Build=$build$" "$testdir/verified"
 current="$testdir/ecs/.artifacts/releases/current"
 old=$(readlink "$current")
 grep -q 'accept-upload .*status=0' "$old/deploy/timings.log"
+run "$digest" --verify-only
+if DB_VERSIONS=3 run "$digest" --verify-only; then exit 1; fi
 if run "$(printf '%064d' 0)"; then exit 1; fi
-if MIGRATE=2 run "$digest"; then exit 1; fi
+if DB_VERSIONS=3 MIGRATE=2 run "$digest"; then exit 1; fi
 upload=$(mktemp /tmp/mindray-release.XXXXXXXXXXXX)
 echo malformed > "$testdir/bundle/BUILD_REVISION"
 tar -C "$testdir/bundle" -czf "$upload" .
@@ -104,4 +113,29 @@ done
 grep -q 'verify .*status=1' "$testdir/rollback"
 [[ "$(readlink "$current")" == "$old" && $(wc -l < "$testdir/switches") == 3 ]]
 tail -1 "$testdir/switches" | grep -F "$old/override.yml"
+# Repeated single-service upgrades must keep older live mounts on disk.
+echo "$old/mindray" > "$testdir/live"
+echo "$build" > "$testdir/bundle/BUILD_REVISION"
+sed -i 's/echo 500/echo 200/' "$testdir/bin/curl"
+deploy_mode() {
+  echo "$1" > "$testdir/bundle/DEPLOY_MODE"
+  tar -C "$testdir/bundle" -czf "$testdir/test.tar.gz" .
+  run "$(sha256sum "$testdir/test.tar.gz" | cut -d' ' -f1)" > "$testdir/deployed"
+  tail -1 "$testdir/switches" | grep -q "force-recreate $2$"
+}
+before=$(wc -l < "$testdir/migrations")
+deploy_mode web web
+deploy_mode web web
+[[ -s "$old/override.yml" ]]
+deploy_mode api api
+[[ $(wc -l < "$testdir/migrations") == "$before" ]]
+DB_VERSIONS=3 deploy_mode full 'api web'
+[[ $(wc -l < "$testdir/migrations") == $((before+1)) ]]
+echo changed >> "$testdir/bundle/apps/backend/migrations/003_b.sql"
+deploy_mode full 'api web'
+[[ $(wc -l < "$testdir/migrations") == $((before+2)) ]]
+deploy_mode force 'api web'
+[[ $(wc -l < "$testdir/migrations") == $((before+3)) ]]
+echo changed >> "$testdir/bundle/mindray"
+deploy_mode web 'api web'
 echo 'Deployment checks passed'

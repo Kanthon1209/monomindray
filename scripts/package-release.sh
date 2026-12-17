@@ -36,7 +36,10 @@ if [[ "${1:-}" == --web-only ]]; then
 fi
 install -m 755 "$api" mindray
 cp BUILD_REVISION REVISION
+cp REVISION BASE_REVISION
+cp REVISION API_REVISION
+echo full > DEPLOY_MODE
 file=mindray-linux-amd64.tar.gz
-tar -czf "$out/$file" mindray web apps scripts goose BUILD_REVISION REVISION
+tar -czf "$out/$file" mindray web apps scripts goose BUILD_REVISION API_REVISION BASE_REVISION DEPLOY_MODE REVISION
 cd "$out"
 sha256sum "$file" > "$file.sha256"

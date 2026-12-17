@@ -4,6 +4,13 @@ run-name: Release ${{ github.sha }}
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'specs/**/*.md'
+      - 'readme.md'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'CHANGELOG.md'
   workflow_dispatch:
 
 permissions:
@@ -18,40 +25,60 @@ jobs:
       contents: read
       actions: read
     outputs:
-      reused: ${{ steps.plan.outputs.reused }}
+      mode: ${{ steps.result.outputs.mode }}
+      base: ${{ steps.plan.outputs.base }}
+      api_sha: ${{ steps.plan.outputs.api_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 50
       - name: Test ECS deployment and rollback
         run: |
           bash scripts/test-pull-release.sh
           bash scripts/test-reuse-release.sh
-      - name: Check for a verified deployment-only release
+      - name: Select components from the last verified release
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          if bash scripts/reuse-release.sh; then
-            echo "reused=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Building API and Web from source"
-            echo "reused=false" >> "$GITHUB_OUTPUT"
+          if ! bash scripts/reuse-release.sh; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
           fi
+      - name: Verify the active deployment without switching containers
+        if: steps.plan.outputs.mode == 'verify'
+        id: verify
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.plan.outputs.tag }}
+          RELEASE_DIGEST: ${{ steps.plan.outputs.digest }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: bash scripts/ecs-release.sh --verify-only
+      - name: Fall back to a full release on verification failure
+        id: result
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+          VERIFIED: ${{ steps.verify.outcome }}
+        run: |
+          if [[ "$MODE" == verify && "$VERIFIED" != success ]]; then MODE=full; fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "Release mode: $MODE" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: steps.plan.outputs.reused == 'true'
+        if: steps.result.outputs.mode == 'api' || steps.result.outputs.mode == 'web'
         with:
-          name: runtime
-          path: runtime.tar
+          name: ${{ steps.result.outputs.mode == 'api' && 'runtime' || 'api' }}
+          path: ${{ steps.result.outputs.mode == 'api' && 'runtime.tar' || 'mindray' }}
           if-no-files-found: error
           compression-level: 1
           retention-days: 2
 
   api:
     needs: prepare
-    if: needs.prepare.outputs.reused == 'false'
+    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'api'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
@@ -85,7 +112,7 @@ jobs:
 
   build:
     needs: prepare
-    if: needs.prepare.outputs.reused == 'false'
+    if: needs.prepare.outputs.mode == 'full' || needs.prepare.outputs.mode == 'web'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
@@ -144,27 +171,13 @@ jobs:
           compression-level: 1
           retention-days: 2
 
-  audit:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Report Web dependency advisories
-        working-directory: apps/frontend
-        run: npm audit --package-lock-only --audit-level=none
-
   publish:
     needs: [prepare, api, build]
     if: >-
       !cancelled() && needs.prepare.result == 'success' &&
-      (needs.prepare.outputs.reused == 'true' ||
-       (needs.api.result == 'success' && needs.build.result == 'success'))
+      ((needs.prepare.outputs.mode == 'full' && needs.api.result == 'success' && needs.build.result == 'success') ||
+       (needs.prepare.outputs.mode == 'api' && needs.api.result == 'success') ||
+       (needs.prepare.outputs.mode == 'web' && needs.build.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -177,23 +190,28 @@ jobs:
         with:
           name: runtime
       - uses: actions/download-artifact@v4
-        if: needs.prepare.outputs.reused == 'false'
         with:
           name: api
       - name: Assemble verified runtime
         env:
-          REUSED: ${{ needs.prepare.outputs.reused }}
+          MODE: ${{ needs.prepare.outputs.mode }}
+          BASE_SHA: ${{ needs.prepare.outputs.base }}
+          API_SHA: ${{ needs.prepare.outputs.api_sha }}
         run: |
-          if [[ "$REUSED" == false ]]; then
-            test -s mindray
-            chmod 755 mindray
-            tar -rf runtime.tar mindray
-          fi
-          source_sha=$(tar -xOf runtime.tar BUILD_REVISION)
-          [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
-          echo "BUILD_REVISION=$source_sha" >> "$GITHUB_ENV"
+          test -s mindray
+          chmod 755 mindray
+          if [[ "$MODE" != web ]]; then API_SHA=$GITHUB_SHA; fi
+          if [[ "$MODE" == full ]]; then BASE_SHA=$GITHUB_SHA; fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then MODE=force; fi
+          web_sha=$(tar -xOf runtime.tar BUILD_REVISION)
+          for sha in "$API_SHA" "$web_sha" "$BASE_SHA"; do [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; done
+          echo "WEB_REVISION=$web_sha" >> "$GITHUB_ENV"
+          echo "API_REVISION=$API_SHA" >> "$GITHUB_ENV"
+          echo "$API_SHA" > API_REVISION
+          echo "$MODE" > DEPLOY_MODE
+          echo "$BASE_SHA" > BASE_REVISION
           echo "$GITHUB_SHA" > REVISION
-          tar -rf runtime.tar REVISION
+          tar -rf runtime.tar mindray API_REVISION BASE_REVISION DEPLOY_MODE REVISION
           file=mindray-linux-amd64.tar.gz
           gzip -4c runtime.tar > "$file"
           sha256sum "$file" > "$file.sha256"
@@ -212,7 +230,7 @@ jobs:
           fi
           gh release create "$tag" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" --latest \
             --target "$GITHUB_SHA" --title "main · ${GITHUB_SHA:0:8} · #$GITHUB_RUN_NUMBER" \
-            --notes "Linux amd64 · Application $BUILD_REVISION · Deployment $GITHUB_SHA"
+            --notes "Linux amd64 · API $API_REVISION · Web $WEB_REVISION · Deployment $GITHUB_SHA"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "digest=$(sha256sum "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
@@ -238,46 +256,4 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [[ "$head" != "$GITHUB_SHA" ]]; then
-            echo "::notice::Newer main commit detected. Skipping obsolete deployment."
-            exit 0
-          fi
-          : "${SSH_HOST:?Missing SSH_HOST}" "${SSH_USER:?Missing SSH_USER}" "${SSH_PRIVATE_KEY:?Missing SSH_PRIVATE_KEY}"
-          umask 077
-          key="$RUNNER_TEMP/deploy_key"
-          hosts="$RUNNER_TEMP/deploy_hosts"
-          trap 'rm -f "$key" "$hosts"' EXIT
-          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$key"
-          check=accept-new
-          if [[ -n "$SSH_KNOWN_HOSTS" ]]; then
-            printf '%s\n' "$SSH_KNOWN_HOSTS" > "$hosts"
-            check=yes
-          else
-            echo "::warning::Set SSH_KNOWN_HOSTS to pin the ECS host key."
-          fi
-          remote() {
-            ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
-              -o ServerAliveInterval=30 -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking="$check" \
-              "$SSH_USER@$SSH_HOST" "$@"
-          }
-          deploy() {
-            remote bash -s -- "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_DIGEST" "$@" < scripts/pull-release.sh
-          }
-          result=0
-          TIMEFORMAT='[timing] initial-deploy %3Rs'
-          time deploy || result=$?
-          # Only retry transport errors. A bad checksum or failed migration must stop the job.
-          if [[ "$result" != 42 ]]; then exit "$result"; fi
-          echo "::notice::ECS download interrupted. Sending the same Release asset via SSH."
-          file=mindray-linux-amd64.tar.gz
-          TIMEFORMAT='[timing] runner-download %3Rs'
-          time gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP"
-          echo "$RELEASE_DIGEST  $RUNNER_TEMP/$file" | sha256sum -c -
-          upload=$(remote mktemp /tmp/mindray-release.XXXXXXXXXXXX)
-          [[ "$upload" =~ ^/tmp/mindray-release\.[[:alnum:]]{12}$ ]]
-          trap 'remote rm -f "$upload" || true; rm -f "$key" "$hosts"' EXIT
-          TIMEFORMAT='[timing] ssh-upload %3Rs'
-          time remote "cat > $upload" < "$RUNNER_TEMP/$file"
-          TIMEFORMAT='[timing] fallback-deploy %3Rs'
-          time deploy "$upload"
+          bash scripts/ecs-release.sh

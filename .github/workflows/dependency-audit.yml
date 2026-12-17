@@ -1,0 +1,30 @@
+name: Web dependency audit
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches: [main]
+    paths:
+      - apps/frontend/package.json
+      - apps/frontend/package-lock.json
+      - apps/frontend/npm-shrinkwrap.json
+      - apps/frontend/.npmrc
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Report Web dependency advisories
+        working-directory: apps/frontend
+        run: npm audit --package-lock-only --audit-level=none

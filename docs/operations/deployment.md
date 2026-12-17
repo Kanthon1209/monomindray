@@ -11,12 +11,24 @@
 
 在干净的 main 上运行 `git pull --ff-only origin main`。如果引入新提交，先复核和验证。出现分叉或验证失败时停止，禁止强推。运行 `task release` 或 `git push origin main`。推送新提交会触发 [ci-cd](../../.github/workflows/ci-cd.yml)，其他分支和标签不会部署。可手动选择 main 重建当前版本。
 
-1. **prepare** 始终测试部署、回滚与产物复用。仅当单次推送相对上一提交只改动 `scripts/pull-release.sh`、`scripts/test-pull-release.sh` 或本手册，且上一提交的工作流和部署均成功时，才尝试复用。下载对应 Release 并核对 GitHub 提供的 SHA-256、包内提交号和构建标记。任何条件不满足时从源码构建。手动运行也会完整构建。
-2. **api 和 build** 并行执行后端测试、契约检查和前端构建。前端同时执行类型检查、编译和 Lint，全部通过后才能发布。Next.js 按锁文件和 UTC 周次缓存编译结果。打包时只额外下载两个 Alpine Sharp 库，按锁文件校验 SHA-512。npm 审计独立报告。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
-3. **publish** 创建独立的 `build-<SHA>-<run-id>-<attempt>` Release，上传 `mindray-linux-amd64.tar.gz` 和 `.sha256`。正式版本标签单独管理。
-   包内 `REVISION` 是本次部署提交，`BUILD_REVISION` 是 API 和前端的源码提交。复用时保留原始构建号，设置页显示该构建号。
+### 如何选择构建与部署范围
 
-4. **deploy** 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。未配置代理、下载中断或超过 35 秒时，Actions 从该 Release 取回相同文件，校验后通过 SSH 补传，ECS 再次校验。校验或迁移失败时不会补传。新推送取消旧构建，生产部署串行执行，跳过过时提交。用 Goose 执行待处理迁移，再挂载新程序并重建 API 和 Web 容器。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
+| 改动范围 | 行为 |
+|---|---|
+| 仅修改 `docs/`、`specs/` 内的 Markdown 或根目录的 README、CONTRIBUTING、CHANGELOG | 不触发生产工作流 |
+| 仅修改 `scripts/pull-release.sh` 或 `scripts/test-pull-release.sh` | 跑部署测试，直接核对 ECS 的发布号、包摘要记录、数据库版本、应用版本和路由。成功时不创建 Release、不重启容器 |
+| 前端页面、组件、功能、hooks、lib 或 public | 构建前端，复用上一包的 API，仅重建 Web 容器 |
+| 后端 internal、cmd 的 Go 源码或 mindray.go | 运行契约生成检查和后端测试、编译 API，复用前端，仅重建 API 容器 |
+| 跨端、契约、配置、依赖、打包、迁移或其他路径 | 并行完整构建，重建两端 |
+| 手动运行 main | 强制完整构建与部署，包括 Goose 检查 |
+
+`prepare` 用可追溯的最新 Release 作为基准，检查工作流、部署结论和祖先关系。在最近 50 个提交内找不到可靠基准，或复用包摘要不符、线上校验失败，均回到完整构建。单端更新仍生成完整包，ECS 基准或另一端不匹配时重建两端。切换失败仅回滚本次重建的服务。清理时保留仍被容器挂载的旧目录。
+
+`api` 和 `build` 执行各自的测试与构建。前端编译与 Lint 并行，Next.js 按锁文件和 UTC 周次缓存，打包时按 SHA-512 校验两个 Alpine Sharp 库。独立的 [Web 依赖审计](../../.github/workflows/dependency-audit.yml) 每日 03:17 UTC 和前端 npm 清单、锁文件或 .npmrc 变化时执行，也可手动运行。
+
+`publish` 创建 `build-<SHA>-<run-id>-<attempt>` Release 并上传归档和 SHA-256。包内 `REVISION`、`API_REVISION`、`BUILD_REVISION` 分别记录部署、API 和前端提交。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
+
+`deploy` 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。未配置代理、下载中断或超过 35 秒时，Actions 从该 Release 取回相同文件，校验后通过 SSH 补传，ECS 再次校验。校验或迁移失败时不会补传。新推送取消旧构建，生产部署串行执行，跳过过时提交。仅当迁移目录、脚本、Goose 二进制均与上一版本相同且数据库内全部已应用的版本号与文件逐一符合时，才跳过 Goose。查询失败或结果不一致时仍运行 Goose。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
 
 ### 首次配置
 
@@ -33,13 +45,14 @@ gh run list --workflow ci-cd.yml --commit "$(git rev-parse HEAD)"
 # 在 ECS 上
 cd /home/kanthon/mindray
 cat .artifacts/releases/current/REVISION
+cat .artifacts/releases/current/API_REVISION
 cat .artifacts/releases/current/BUILD_REVISION
 cat .artifacts/releases/current/deploy/timings.log
 docker exec mindray-api sha256sum /app/mindray
 docker exec mindray-web cat /app/.next/BUILD_ID
 ```
 
-下载或迁移失败时不切换服务。切换后核验失败时尝试恢复上一次的应用挂载，首次部署则挂载切换前从运行容器备份的程序和配置。数据库不自动降级。若出现中断或回退失败，核对运行容器、数据库迁移状态和日志后处理。修复网络或密钥后可重跑失败任务。回退代码可用 git revert 提交并推送 main，先确认数据库兼容性。
+下载或迁移失败时不切换服务。切换后核验失败时尝试恢复上一次的应用挂载，首次部署则挂载切换前从运行容器备份的程序和配置。只验证时不会修改 current。数据库不自动降级。若出现中断或回退失败，核对运行容器、数据库迁移状态和日志后处理。修复网络或密钥后可重跑失败任务。回退代码可用 git revert 提交并推送 main，先确认数据库兼容性。
 
 ### 应急手动同步
 
