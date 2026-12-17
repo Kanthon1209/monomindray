@@ -136,6 +136,9 @@ next_phase extract
 tar -xzf "$file" --no-same-owner
 rm "$file"
 [[ "$(cat REVISION)" == "$revision" && -x mindray && -x goose && -s web/server.js && -s web/.next/BUILD_ID ]]
+# A deployment-only release retains the commit used to compile both applications.
+build_revision=$(cat BUILD_REVISION)
+[[ "$build_revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid application revision' >&2; exit 1; }
 next_phase configure
 mkdir deploy
 ln -s "$envfile" deploy/.env
@@ -204,7 +207,7 @@ for attempt in {1..28}; do
     next_phase activate
     ln -s "$stage" "$stage/current-link"
     mv -Tf "$stage/current-link" "$releases/current"
-    echo "Verified $revision API=$api_hash Web=$web_id"
+    echo "Verified $revision API=$api_hash Web=$web_id Build=$build_revision"
     break
   fi
   if (( attempt == 28 )); then exit 1; fi

@@ -59,6 +59,8 @@ CURL
 chmod +x "$testdir"/bin/*
 rev=$(git rev-parse HEAD)
 echo "$rev" > "$testdir/bundle/REVISION"
+build=$(printf '%040d' 1)
+echo "$build" > "$testdir/bundle/BUILD_REVISION"
 echo ok > "$testdir/bundle/web/server.js"
 echo v1 > "$testdir/bundle/web/.next/BUILD_ID"
 touch "$testdir/bundle/"{mindray,goose}
@@ -77,12 +79,17 @@ grep -Fq "Proxy download failed (curl 56)." "$testdir/interrupted"
 if grep -q 'override.invalid' "$testdir/interrupted"; then exit 1; fi
 upload=$(mktemp /tmp/mindray-release.XXXXXXXXXXXX)
 cp "$testdir/test.tar.gz" "$upload"
-run "$digest" "$upload"
+run "$digest" "$upload" | tee "$testdir/verified"
+grep -Eq "^Verified $rev .* Build=$build$" "$testdir/verified"
 current="$testdir/ecs/.artifacts/releases/current"
 old=$(readlink "$current")
 grep -q 'accept-upload .*status=0' "$old/deploy/timings.log"
 if run "$(printf '%064d' 0)"; then exit 1; fi
 if MIGRATE=2 run "$digest"; then exit 1; fi
+upload=$(mktemp /tmp/mindray-release.XXXXXXXXXXXX)
+echo malformed > "$testdir/bundle/BUILD_REVISION"
+tar -C "$testdir/bundle" -czf "$upload" .
+if run "$(sha256sum "$upload" | cut -d' ' -f1)" "$upload"; then exit 1; fi
 [[ $(wc -l < "$testdir/switches") == 1 ]]
 # Simulate a previous deployment created before cache mount points were prepared.
 rmdir "$old/web/.next/cache"

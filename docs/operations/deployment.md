@@ -26,13 +26,14 @@
 
 ### 验证和故障处理
 
-推送完成后，到 Actions 检查对应提交的 deploy 日志。搜索 `[timing]` 查看各阶段耗时和退出状态。初次部署和补传部署的总时间包含 SSH 连接及远端处理，不能与 ECS 分项相加。健康检查失败后每隔 1 秒重试，最多重试 27 次。成功标志为 `Verified` 后的完整提交号、API 摘要和 Web BUILD_ID。脚本通过本机 Caddy 验证 www.mindcollect.xyz 的 /login、/dashboard 返回 200，/api/v1/user/profile 返回 401。可用下列命令复核。
+推送完成后，到 Actions 检查对应提交的 deploy 日志。搜索 `[timing]` 查看各阶段耗时和退出状态。初次部署和补传部署的总时间包含 SSH 连接及远端处理，不能与 ECS 分项相加。健康检查失败后每隔 1 秒重试，最多重试 27 次。成功标志为 `Verified` 后的部署提交号、API 摘要、Web BUILD_ID 和应用构建提交号。脚本通过本机 Caddy 验证 www.mindcollect.xyz 的 /login、/dashboard 返回 200，/api/v1/user/profile 返回 401。可用下列命令复核。
 
 ```bash
 gh run list --workflow ci-cd.yml --commit "$(git rev-parse HEAD)"
 # 在 ECS 上
 cd /home/kanthon/mindray
 cat .artifacts/releases/current/REVISION
+cat .artifacts/releases/current/BUILD_REVISION
 cat .artifacts/releases/current/deploy/timings.log
 docker exec mindray-api sha256sum /app/mindray
 docker exec mindray-web cat /app/.next/BUILD_ID
