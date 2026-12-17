@@ -15,7 +15,7 @@
 | 设备与 EQA 题块 | surveys/templates/BlockDialog、blockActions、specialBlocks | logic/survey_device_validation |
 | 问卷发放、关闭 | surveys/campaigns/useCampaigns、CampaignForm、CampaignTable | logic/survey_campaigns、model/survey_campaigns |
 | 采集进度与导出 | surveys/progress/campaign-progress-panel、survey-progress-export | logic/survey_progress、model/survey_progress |
-| 任务、草稿、提交 | surveys/assignments/SurveyTaskFillPage、api | logic/survey_assignments、model/survey_submissions |
+| 任务、草稿、提交与删除 | surveys/assignments/SurveyTasksPage、SurveyTaskFillPage、api | logic/survey_assignments、model/survey_submissions、survey_delete |
 | 答题表单与校验 | surveys/answers/SurveyAnswersForm、scalarRenderer、validation | logic/survey_validation |
 | 医院预填 | surveys/answers/useSurveyAnswers、mergePrefill | logic/survey_hospital_prefill、survey_prefill_mapping |
 | 答卷审核与驳回 | surveys/review/useReview、ReviewEditor、surveys/answers/SurveyAnswersView、DeviceAnswers | logic/survey_review、model/survey_review |

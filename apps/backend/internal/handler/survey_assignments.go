@@ -99,3 +99,18 @@ func SubmitSurveyAssignmentHandler(svcCtx *svc.ServiceContext) http.HandlerFunc 
 		}
 	}
 }
+
+func DeleteMySurveySubmissionHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := parsePathID(r)
+		if err != nil {
+			httpx.ErrorCtx(r.Context(), w, err)
+			return
+		}
+		if err := logic.NewSurveyLogic(r.Context(), svcCtx).DeleteMySubmission(id); err != nil {
+			httpx.ErrorCtx(r.Context(), w, err)
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}
+}

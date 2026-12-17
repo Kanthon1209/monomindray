@@ -12,7 +12,7 @@ function domain(path) {
   if (/^hospitals\/\{id\}\/assays(?:\/|$)/.test(route)) return "assays";
   if (/^admin\/password-reset-requests(?:\/|$)/.test(route)) return "auth";
   if (/^admin\/users(?:\/|$)/.test(route)) return "users";
-  if (/^me\/survey-assignments(?:\/|$)/.test(route)) return "surveys";
+  if (/^me\/survey-(?:assignments|submissions)(?:\/|$)/.test(route)) return "surveys";
   const group = new Map([
     ["auth", "auth"], ["user", "users"], ["hospitals", "hospitals"],
     ["dashboard", "hospitals"], ["customers", "customers"], ["devices", "devices"],

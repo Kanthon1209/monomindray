@@ -28,7 +28,7 @@ export const CAMPAIGN_PAGE_SIZE = 20;
 export const CAMPAIGN_STATUS_FILTERS = [
   { value: "pending_review", label: "待审核" },
   { value: "approved", label: "已通过" },
-  { value: "rejected", label: "已驳回" },
+  { value: "rejected", label: "有驳回" },
   { value: "active", label: "进行中" },
   { value: "closed", label: "已关闭" },
 ] as const;
@@ -50,7 +50,7 @@ export function campaignProgressStatus(c: SurveyCampaign) {
   const openSlots = c.openSlotCount ?? 0;
   if (pending > 0) return "pending_review";
   const unfinished = (c.assignmentCount ?? 0) - approved - rejected - pending - openSlots;
-  if (unfinished <= 0 && approved > 0) return "approved";
+  if (unfinished <= 0 && approved > 0 && rejected === 0) return "approved";
   if (unfinished <= 0 && rejected > 0) return "rejected";
   return "active";
 }
@@ -62,7 +62,7 @@ export function campaignStatusBadge(c: SurveyCampaign) {
     case "approved":
       return <Badge variant="success">已通过</Badge>;
     case "rejected":
-      return <Badge variant="destructive">已驳回</Badge>;
+      return <Badge variant="destructive">有驳回</Badge>;
     case "closed":
       return <Badge variant="outline">已关闭</Badge>;
     case "draft":

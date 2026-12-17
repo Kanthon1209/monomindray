@@ -169,3 +169,21 @@ func (l *SurveyLogic) ensureAssignee(assignmentID, uid int64) (*model.SurveyAssi
 	}
 	return a, nil
 }
+
+func (l *SurveyLogic) DeleteMySubmission(id int64) error {
+	uid, err := authx.UserIDFromCtx(l.ctx)
+	if err != nil {
+		return ErrUnauthorized
+	}
+	switch err := l.svcCtx.SurveyModel.DeleteOpenSubmission(l.ctx, id, uid); err {
+	case nil:
+		return nil
+	case model.ErrSubmissionBusy:
+		return NewCodeError(409, "答卷正在审核，请稍后刷新")
+	case model.ErrSubmissionNotDeletable:
+		return NewCodeError(409, "该答卷已无法删除，请刷新列表")
+	default:
+		l.Errorf("delete personal survey submission: %v", err)
+		return ErrInternal
+	}
+}

@@ -91,3 +91,7 @@ export async function submitSurveyAssignment(
     nextAssignmentId: data?.nextAssignmentId != null ? String(data.nextAssignmentId) : undefined,
   };
 }
+
+export async function deleteMySurveySubmission(id: string) {
+  return apiFetch("DeleteMySurveySubmission", { path: { id } });
+}

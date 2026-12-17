@@ -1,5 +1,5 @@
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useAuth, type User, getAuthToken, mapUser } from "@/lib/auth";
+import { useAuth, type User, mapUser } from "@/lib/auth";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
@@ -14,7 +14,7 @@ import {
   type HospitalSearchOption,
   searchHospitalsForSurvey,
 } from "@/features/surveys/hospital-prefill";
-import { request } from "@/lib/api";
+import { apiFetch } from "@/lib/authorized-api";
 import {
   campaignCollectorNames,
   campaignProgressStatus,
@@ -48,9 +48,7 @@ export function useCampaigns() {
   const [collectors, setCollectors] = useState<User[]>([]);
   const [hospitalOptions, setHospitalOptions] = useState<HospitalSearchOption[]>([]);
   const [hospitalSearching, setHospitalSearching] = useState(false);
-  const [selectedHospitalMap, setSelectedHospitalMap] = useState<
-    Record<string, HospitalSearchOption>
-  >({});
+  const [chosenHospitals, setChosenHospitals] = useState<HospitalSearchOption[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +68,9 @@ export function useCampaigns() {
   const [distributionMode, setDistributionMode] = useState<"hospital" | "collector_open">(
     "hospital",
   );
-  const [selectedHospitals, setSelectedHospitals] = useState<string[]>([]);
+  const selectedHospitals = chosenHospitals.map((hospital) => hospital.id);
+  const [search, setSearch] = useState("");
+  const [modeFilter, setModeFilter] = useState("all");
   const [hospitalKeyword, setHospitalKeyword] = useState("");
   const [collectorFilter, setCollectorFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -92,21 +92,20 @@ export function useCampaigns() {
     setTemplates(tplRes.items);
     setTemplateId((prev) => prev || tplRes.items[0]?.id || "");
 
-    const token = getAuthToken();
-    if (token) {
-      try {
-        const resp = await request("ListUsers", {
-          query: { status: "approved", page: 1, pageSize: 100 },
-          token,
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          setCollectors((data.items || []).map(mapUser).filter((u: User) => u.role !== "admin"));
-        }
-      } catch {
-        /* ignore */
+    const users: User[] = [];
+    for (let page = 1; ; page++) {
+      const { data, error } = await apiFetch("ListUsers", {
+        query: { status: "approved", page, pageSize: 100 },
+      });
+      if (error) {
+        setError("采集员加载失败，请刷新重试");
+        break;
       }
+      if (!data?.items?.length) break;
+      users.push(...data.items.map(mapUser));
+      if (users.length >= data.total) break;
     }
+    setCollectors(users.filter((u) => u.role !== "admin"));
     setLoading(false);
   }, []);
 
@@ -125,6 +124,7 @@ export function useCampaigns() {
       return;
     }
     let cancelled = false;
+    setHospitalOptions([]);
     setHospitalSearching(true);
     const t = window.setTimeout(async () => {
       const res = await searchHospitalsForSurvey(kw, 40);
@@ -139,35 +139,31 @@ export function useCampaigns() {
     };
   }, [hospitalKeyword, showForm]);
 
-  const filteredHospitals = useMemo(() => {
-    const byId = new Map<string, HospitalSearchOption>();
-    for (const id of selectedHospitals) {
-      const pinned = selectedHospitalMap[id];
-      if (pinned) byId.set(id, pinned);
-    }
-    for (const h of hospitalOptions) byId.set(h.id, h);
-    return Array.from(byId.values());
-  }, [hospitalOptions, selectedHospitals, selectedHospitalMap]);
+  const filteredHospitals = hospitalOptions.filter((item) => !selectedHospitals.includes(item.id));
 
-  const toggleHospital = (h: HospitalSearchOption) => {
-    setSelectedHospitals((prev) => {
-      if (prev.includes(h.id)) {
-        setSelectedHospitalMap((m) => {
-          const next = { ...m };
-          delete next[h.id];
-          return next;
-        });
-        return prev.filter((x) => x !== h.id);
-      }
-      setSelectedHospitalMap((m) => ({ ...m, [h.id]: h }));
-      return [...prev, h.id];
-    });
+  const toggleHospital = (hospital: HospitalSearchOption) => {
+    setChosenHospitals((prev) => prev.some((h) => h.id === hospital.id)
+      ? prev.filter((h) => h.id !== hospital.id)
+      : [...prev, hospital]);
+    setHospitalKeyword("");
+  };
+
+  const openForm = (mode: "hospital" | "collector_open") => {
+    setDistributionMode(mode);
+    setTitle("");
+    setDescription("");
+    setDueAt("");
+    setChosenHospitals([]);
+    setHospitalKeyword("");
+    setAssigneeId("");
+    setSelectedCollectorIds([]);
+    setShowForm(true);
   };
 
   const selectedTpl = templates.find((t) => t.id === templateId);
   const topic = title.trim() || selectedTpl?.title.trim() || "";
   const hospital = distributionMode === "hospital" && selectedHospitals.length === 1
-    ? selectedHospitalMap[selectedHospitals[0]]?.name
+    ? chosenHospitals[0].name
     : undefined;
   const taskTitle = hospital && topic && !topic.includes(hospital)
     ? `${hospital}（${topic}）`
@@ -197,11 +193,15 @@ export function useCampaigns() {
     if (distributionMode === "collector_open" && /医院|卫生院|院区/.test(title) &&
       !(await confirmDlg.ask({
         title: "需要指定医院吗？",
-        description: "自选医院时，采集员可以填报多家医院。只采集一家时，请选择「指定医院」。",
-        confirmLabel: "仍用自选医院",
-        cancelLabel: "返回修改",
+        description: "自由采集允许填报多家医院。若只采集一家，请选择「指定医院」。",
+        confirmLabel: "仍用自由采集",
+        cancelLabel: "改为指定医院",
         destructive: false,
-      }))) return;
+      }))) {
+      setDistributionMode("hospital");
+      if (selectedCollectorIds.length === 1) setAssigneeId(selectedCollectorIds[0]);
+      return;
+    }
     setSaving(true);
     setFormError(null);
     let dueAtIso: string | undefined;
@@ -246,16 +246,11 @@ export function useCampaigns() {
       setSaving(false);
     }
     setShowForm(false);
-    setTitle("");
-    setDescription("");
-    setDueAt("");
-    setAssigneeId("");
-    setSelectedCollectorIds([]);
-    setDistributionMode("hospital");
-    setSelectedHospitals([]);
-    setSelectedHospitalMap({});
-    setHospitalKeyword("");
-    setHospitalOptions([]);
+    setCollectorFilter("all");
+    setStatusFilter("all");
+    setModeFilter("all");
+    setSearch("");
+    setListPage(1);
     await load();
   };
 
@@ -272,7 +267,7 @@ export function useCampaigns() {
     const pending = c.pendingReviewCount ?? 0;
     const tip =
       `确定删除发放「${c.title}」？\n` +
-      `将同时删除其全部任务与答卷（任务 ${c.assignmentCount} · 待审核 ${pending} · 已通过 ${approved} · 驳回 ${c.rejectedCount ?? 0}）。\n` +
+      `将同时删除其全部任务与答卷（待审核 ${pending} · 已通过 ${approved} · 驳回 ${c.rejectedCount ?? 0}）。\n` +
       `注意：已审核并写入客户/设备的数据不会回滚。`;
     const ok = await confirmDlg.ask({
       title: "删除发放",
@@ -302,10 +297,15 @@ export function useCampaigns() {
     return [...names].sort((a, b) => a.localeCompare(b, "zh-CN"));
   }, [items, collectorFilter]);
 
-  const filtersActive = collectorFilter !== "all" || statusFilter !== "all";
+  const filtersActive = collectorFilter !== "all" || statusFilter !== "all" ||
+    modeFilter !== "all" || search.trim().length > 0;
 
   const visibleItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
     return items.filter((c) => {
+      if (modeFilter !== "all" && c.distributionMode !== modeFilter) return false;
+      if (term && ![c.title, templateLabel(c.templateId, c.templateTitle), ...campaignCollectorNames(c)]
+        .some((value) => value.toLowerCase().includes(term))) return false;
       if (collectorFilter !== "all" && !campaignCollectorNames(c).includes(collectorFilter)) {
         return false;
       }
@@ -314,7 +314,7 @@ export function useCampaigns() {
       }
       return true;
     });
-  }, [items, collectorFilter, statusFilter]);
+  }, [items, collectorFilter, statusFilter, modeFilter, search, templateLabel]);
 
   const pageCount = Math.max(1, Math.ceil(visibleItems.length / CAMPAIGN_PAGE_SIZE));
   const currentPage = Math.min(listPage, pageCount);
@@ -325,7 +325,7 @@ export function useCampaigns() {
 
   useEffect(() => {
     setListPage(1);
-  }, [collectorFilter, statusFilter]);
+  }, [collectorFilter, statusFilter, modeFilter, search]);
 
   const onExport = async (kind: ProgressExportKind) => {
     if (exporting) return;
@@ -351,9 +351,14 @@ export function useCampaigns() {
 
   return {
     onCreate,
+    openForm,
+    chosenHospitals,
+    search,
+    setSearch,
+    modeFilter,
+    setModeFilter,
     taskTitle,
     distributionMode,
-    setDistributionMode,
     title,
     setTitle,
     templateId,

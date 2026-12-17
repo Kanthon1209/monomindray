@@ -71,6 +71,16 @@ func (l *SurveyLogic) ApproveSubmission(id int64, req *types.ReviewSurveySubmiss
 		return nil, ErrUnauthorized
 	}
 
+	// Approval writes customer data before marking the submission approved.
+	unlock, err := l.svcCtx.SurveyModel.LockSubmissionApproval(l.ctx, id)
+	if err == model.ErrSubmissionBusy {
+		return nil, NewCodeError(409, "答卷正在处理，请稍后重试")
+	}
+	if err != nil {
+		return nil, ErrInternal
+	}
+	defer unlock()
+
 	sub, a, err := l.loadPendingSubmission(id)
 	if err != nil {
 		return nil, err

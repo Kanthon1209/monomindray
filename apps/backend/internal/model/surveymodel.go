@@ -142,6 +142,8 @@ type SurveyModel interface {
 	Submit(ctx context.Context, assignmentID, collectorID int64, answers map[string]any, hospitalID *int64) (*SurveySubmission, error)
 	ListSubmissions(ctx context.Context, f SurveySubmissionFilter) ([]SurveySubmission, int64, error)
 	FindSubmissionById(ctx context.Context, id int64) (*SurveySubmission, error)
+	DeleteOpenSubmission(ctx context.Context, id, ownerID int64) error
+	LockSubmissionApproval(ctx context.Context, id int64) (func(), error)
 	ReviewSubmission(ctx context.Context, id, reviewerID int64, status, note string) error
 	// UpdateSubmittedAnswers overwrites answers on a still-pending (status=submitted)
 	// row. On the first admin edit, original_answers is snapshotted from the previous

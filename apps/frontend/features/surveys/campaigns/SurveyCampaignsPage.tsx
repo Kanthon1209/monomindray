@@ -1,7 +1,9 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import {
   Send,
-  Plus,
+  Hospital,
+  Users,
+  ArrowUpRight,
   Loader2,
   Download,
   ChevronDown,
@@ -74,12 +76,6 @@ function SurveyCampaignsPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {tab === "overview" ? (
-                <Button className="min-h-10 shrink-0" onClick={() => setShowForm(true)}>
-                  <Plus className="mr-1 h-4 w-4" />
-                  新建发放
-                </Button>
-              ) : null}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -194,6 +190,27 @@ function SurveyCampaignsPage() {
             <CampaignProgressPanel refreshNonce={progressNonce} />
           ) : (
             <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {([
+                  ["hospital", Hospital, "指定医院", "选好医院和采集员，每家填一份"],
+                  ["collector_open", Users, "自由采集", "发给采集员，由他们逐家填报"],
+                ] as const).map(([mode, Icon, label, hint]) => (
+                  <button type="button" key={mode} onClick={() => state.openForm(mode)}
+                    className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className={mode === "hospital"
+                      ? "grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+                      : "grid size-11 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-400"}>
+                      <Icon className="size-5" />
+                    </span>
+                    <span className="flex-1">
+                      <span className="block font-semibold">{label}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>
+                    </span>
+                    <ArrowUpRight className="size-5 shrink-0 text-muted-foreground group-hover:text-primary" />
+                  </button>
+                ))}
+              </div>
+              <h2 className="pt-2 text-sm font-semibold">发放记录</h2>
               <CampaignTable state={state} />
             </>
           )}
@@ -206,10 +223,12 @@ function SurveyCampaignsPage() {
           if (!state.saving) setShowForm(open);
         }}
       >
-        <DialogContent className="flex max-h-[calc(100dvh-2rem)] sm:max-w-[min(48rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] sm:max-w-[min(38rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b px-6 py-5 pr-10">
-            <DialogTitle>新建问卷发放</DialogTitle>
-            <DialogDescription className="sr-only">选择医院、模板和采集员</DialogDescription>
+            <DialogTitle>{state.distributionMode === "hospital" ? "指定医院" : "自由采集"}</DialogTitle>
+            <DialogDescription>
+              {state.distributionMode === "hospital" ? "医院名称自动带入，采集员无需填写。" : "采集员自行选择医院，可连续填报。"}
+            </DialogDescription>
           </DialogHeader>
           <div className="flex min-h-0 flex-col">
             <CampaignForm state={state} />

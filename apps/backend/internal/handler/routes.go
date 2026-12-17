@@ -31,6 +31,7 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 			{Method: http.MethodGet, Path: "/api/v1/me/survey-assignments/:id/hospital-prefill", Handler: HospitalPrefillHandler(svcCtx)},
 			{Method: http.MethodPut, Path: "/api/v1/me/survey-assignments/:id/draft", Handler: SaveSurveyDraftHandler(svcCtx)},
 			{Method: http.MethodPost, Path: "/api/v1/me/survey-assignments/:id/submit", Handler: SubmitSurveyAssignmentHandler(svcCtx)},
+			{Method: http.MethodDelete, Path: "/api/v1/me/survey-submissions/:id", Handler: DeleteMySurveySubmissionHandler(svcCtx)},
 
 			// Active assay dictionary for survey fill (collectors + admins)
 			{Method: http.MethodGet, Path: "/api/v1/assay-projects/options", Handler: ListAssayProjectOptionsHandler(svcCtx)},

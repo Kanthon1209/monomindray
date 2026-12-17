@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Plus, Loader2, RefreshCw } from "lucide-react";
+import { ClipboardList, Plus, Loader2, RefreshCw, Trash2 } from "lucide-react";
 
-import { listMySurveyAssignments, type SurveyAssignment } from "@/features/surveys/assignments/api";
+import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { deleteMySurveySubmission, listMySurveyAssignments, type SurveyAssignment } from "@/features/surveys/assignments/api";
 import { formatTime } from "@/lib/users-admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,26 +38,43 @@ function assignmentStatusBadge(status: string) {
   }
 }
 
-function RecordRow({ item }: { item: SurveyAssignment }) {
+type RecordActions = {
+  onDelete: (item: SurveyAssignment) => void;
+  deleting: boolean;
+};
+
+function RecordRow({ item, actions }: { item: SurveyAssignment; actions: RecordActions }) {
+  const deletable = item.hospitalOpen && item.campaignStatus === "active" && item.submissionId &&
+    ["in_progress", "submitted", "rejected"].includes(item.status);
   const editable = canFill(item);
   const action = !editable ? "查看" : item.status === "rejected" ? "修改重提"
     : item.status === "in_progress" ? "继续填写" : "填写";
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
-      <span className="min-w-24 flex-1 text-sm font-medium break-words">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-t px-4 py-3">
+      <span className="min-w-0 flex-1 basis-32 text-sm font-medium break-words">
         {item.hospitalName || "未填写医院"}
       </span>
       {item.campaignStatus === "closed" && ["todo", "in_progress"].includes(item.status)
         ? <Badge variant="secondary">已结束</Badge>
         : assignmentStatusBadge(item.status)}
-      <Button asChild size="sm" variant={editable ? "default" : "outline"}>
-        <Link href={`/dashboard/surveys/tasks/${item.id}`}>{action}</Link>
-      </Button>
+      <div className="ml-auto flex items-center gap-1">
+        {deletable && (
+          <Button type="button" size="sm" variant="ghost" title="删除答卷"
+            aria-label={`删除${item.hospitalName || "未命名"}答卷`}
+            disabled={actions.deleting} onClick={() => actions.onDelete(item)}
+            className="size-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+            <Trash2 className="size-4" />
+          </Button>
+        )}
+        <Button asChild size="sm" variant={editable ? "default" : "outline"}>
+          <Link href={`/dashboard/surveys/tasks/${item.id}`}>{action}</Link>
+        </Button>
+      </div>
     </div>
   );
 }
 
-function TaskCard({ group }: { group: TaskGroup }) {
+function TaskCard({ group, actions }: { group: TaskGroup; actions: RecordActions }) {
   const { task, blank, pending, history } = group;
   const first = !pending.length && !history.length;
   return (
@@ -65,7 +83,7 @@ function TaskCard({ group }: { group: TaskGroup }) {
         <div className="min-w-44 flex-1 space-y-1.5">
           <CardTitle className="break-words">{task.campaignTitle || task.templateTitle}</CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-2 text-xs">
-            <span>{task.hospitalOpen ? "自选医院" : "指定医院"}</span>
+            <span>{task.hospitalOpen ? "自由采集" : "指定医院"}</span>
             {task.templateTitle !== task.campaignTitle && <span>{task.templateTitle || task.templateCode}</span>}
             {task.campaignStatus === "closed" ? <span>已关闭</span> :
               task.dueAt && <span>截止 {formatTime(task.dueAt)}</span>}
@@ -79,15 +97,15 @@ function TaskCard({ group }: { group: TaskGroup }) {
           </Button>
         )}
       </CardHeader>
-      {pending.map((item) => <RecordRow key={item.id} item={item} />)}
+      {pending.map((item) => <RecordRow key={item.id} item={item} actions={actions} />)}
       {history.length > 2 ? (
         <details>
           <summary className="cursor-pointer border-t bg-muted/30 px-4 py-3 text-sm">
             填报记录（{history.length}）
           </summary>
-          {history.map((item) => <RecordRow key={item.id} item={item} />)}
+          {history.map((item) => <RecordRow key={item.id} item={item} actions={actions} />)}
         </details>
-      ) : history.map((item) => <RecordRow key={item.id} item={item} />)}
+      ) : history.map((item) => <RecordRow key={item.id} item={item} actions={actions} />)}
     </Card>
   );
 }
@@ -95,6 +113,8 @@ function TaskCard({ group }: { group: TaskGroup }) {
 export default function SurveyTasksPage() {
   const [items, setItems] = useState<SurveyAssignment[]>([]);
   const groups = groupTasks(items);
+  const confirm = useConfirmDialog();
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,12 +127,29 @@ export default function SurveyTasksPage() {
     setLoading(false);
   }, []);
 
+  const onDelete = async (item: SurveyAssignment) => {
+    if (!item.submissionId || deleting) return;
+    const ok = await confirm.ask({
+      title: "删除这份答卷？",
+      description: `「${item.hospitalName || item.campaignTitle || "未命名"}」的答卷将永久删除。其他医院的记录不受影响。`,
+      confirmLabel: "删除答卷",
+      cancelLabel: "保留",
+    });
+    if (!ok) return;
+    setDeleting(true);
+    const res = await deleteMySurveySubmission(item.submissionId);
+    await load();
+    if (res.error) setError(res.error);
+    setDeleting(false);
+  };
+
   useEffect(() => {
     load();
   }, [load]);
 
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-auto p-4 md:p-6">
+      {confirm.dialog}
       <Card className="@container/list gap-5 border-none bg-transparent py-0 shadow-none">
         <CardHeader className="px-0 pt-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -143,7 +180,7 @@ export default function SurveyTasksPage() {
             <p className="py-8 text-center text-sm text-muted-foreground">暂无任务</p>
           ) : (
             <div className="space-y-3">
-              {groups.map((group) => <TaskCard key={group.task.id} group={group} />)}
+              {groups.map((group) => <TaskCard key={group.task.id} group={group} actions={{ onDelete, deleting }} />)}
             </div>
           )}
         </CardContent>

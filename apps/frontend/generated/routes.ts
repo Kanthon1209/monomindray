@@ -232,6 +232,10 @@ export const routes = {
     "POST",
     "/api/v1/me/survey-assignments/{id}/submit"
   ],
+  "DeleteMySurveySubmission": [
+    "DELETE",
+    "/api/v1/me/survey-submissions/{id}"
+  ],
   "ListSurveyCampaigns": [
     "GET",
     "/api/v1/surveys/campaigns"

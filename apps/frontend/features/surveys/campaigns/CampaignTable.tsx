@@ -22,8 +22,14 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Search, Trash2 } from "lucide-react";
 import type { CampaignsState } from "./useCampaigns";
+
+function assignmentLabel(c: CampaignsState["items"][number]) {
+  if (c.distributionMode !== "collector_open") return `${c.assignmentCount} 家医院`;
+  return `${c.pendingReviewCount + c.approvedCount + c.rejectedCount} 份答卷`;
+}
 
 export function CampaignTable({ state }: { state: CampaignsState }) {
   const {
@@ -46,7 +52,23 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
   } = state;
   return (
     <>
-      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap [&_button]:bg-card">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_button]:bg-card">
+        <div className="relative col-span-2 min-w-0 sm:min-w-52 sm:flex-1">
+          <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+          <Input type="search" className="pl-9" value={state.search}
+            placeholder="搜索任务、模板或采集员" aria-label="搜索发放记录"
+            onChange={(e) => state.setSearch(e.target.value)} />
+        </div>
+        <Select value={state.modeFilter} onValueChange={state.setModeFilter}>
+          <SelectTrigger className="col-span-2 sm:w-32" aria-label="按发放方式筛选">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部方式</SelectItem>
+            <SelectItem value="hospital">指定医院</SelectItem>
+            <SelectItem value="collector_open">自由采集</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={collectorFilter} onValueChange={setCollectorFilter}>
           <SelectTrigger className="w-full sm:w-[160px]" aria-label="按采集员筛选">
             <SelectValue placeholder="采集员" />
@@ -115,13 +137,13 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {c.distributionMode === "collector_open"
-                        ? "自选医院"
+                        ? "自由采集"
                         : "指定医院"}
                     </div>
                   </TableCell>
                   <TableCell className="w-[16%]">
                     <div className="text-pretty [overflow-wrap:anywhere]">{campaignAssigneeLabel(c)}</div>
-                    <div className="mt-1 text-xs text-muted-foreground">{c.assignmentCount} 项任务</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{assignmentLabel(c)}</div>
                   </TableCell>
                   <TableCell className="w-px whitespace-nowrap">{campaignStatusBadge(c)}</TableCell>
                   <TableCell className="w-px">
@@ -179,29 +201,24 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
         ) : (
           pagedItems.map((c) => (
             <MobileCardItem key={c.id}>
-              <div className="font-medium">{c.title}</div>
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 font-medium break-words">{c.title}</span>
+                <span className="shrink-0">{campaignStatusBadge(c)}</span>
+              </div>
               <div className="text-xs text-muted-foreground">
-                {c.distributionMode === "collector_open" ? "自选医院" : "指定医院"}
+                {c.distributionMode === "collector_open" ? "自由采集" : "指定医院"}
+                {" · "}{templateLabel(c.templateId, c.templateTitle)} · {assignmentLabel(c)}
               </div>
-              <div className="text-sm text-muted-foreground">
-                {templateLabel(c.templateId, c.templateTitle)}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm text-muted-foreground">{c.assignmentCount} 条任务</span>
-                {campaignStatusBadge(c)}
-              </div>
-              <div className="text-sm text-muted-foreground">
-                采集员：{campaignAssigneeLabel(c)}
-              </div>
-              <div className="text-sm text-muted-foreground">{reviewProgressLabel(c)}</div>
-              <div className="font-mono text-xs tabular-nums text-muted-foreground">
+              <div className="text-sm break-words">{campaignAssigneeLabel(c)}</div>
+              <div className="text-xs text-muted-foreground">{reviewProgressLabel(c)}</div>
+              <div className="text-xs tabular-nums text-muted-foreground">
                 {formatCampaignCreatedAt(c.createdAt)}
               </div>
-              <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
                 {c.status === "active" ? (
                   <Button
                     variant="outline"
-                    className="min-h-10 w-full"
+                    className="min-h-10 flex-1"
                     disabled={saving}
                     onClick={() => onClose(c.id)}
                   >
@@ -210,7 +227,7 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                 ) : null}
                 <Button
                   variant="outline"
-                  className="min-h-10 w-full text-destructive hover:bg-destructive/10"
+                  className="min-h-10 flex-1 text-destructive hover:bg-destructive/10"
                   disabled={saving}
                   onClick={() => onDelete(c)}
                 >

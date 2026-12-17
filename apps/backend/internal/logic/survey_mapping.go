@@ -57,7 +57,7 @@ func campaignProgressStatus(c *model.SurveyCampaign) string {
 	if unfinished < 0 {
 		unfinished = 0
 	}
-	if unfinished == 0 && c.ApprovedCount > 0 {
+	if unfinished == 0 && c.ApprovedCount > 0 && c.RejectedCount == 0 {
 		return "approved"
 	}
 	if unfinished == 0 && c.RejectedCount > 0 {

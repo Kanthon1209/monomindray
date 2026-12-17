@@ -183,8 +183,20 @@ func (m *surveyModel) CreateOpenAssignment(ctx context.Context, campaignID, assi
 	if err != nil || !active {
 		return 0, err
 	}
+	assignmentID, err := ensureBlankAssignment(ctx, tx, campaignID, assigneeID)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return assignmentID, nil
+}
+
+// Caller holds the active campaign row lock.
+func ensureBlankAssignment(ctx context.Context, tx pgx.Tx, campaignID, assigneeID int64) (int64, error) {
 	var assignmentID int64
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 		SELECT id FROM survey_assignments
 		WHERE campaign_id=$1 AND assignee_id=$2 AND hospital_id IS NULL AND status='todo'
 		ORDER BY id DESC LIMIT 1`, campaignID, assigneeID).Scan(&assignmentID)
@@ -207,9 +219,6 @@ func (m *surveyModel) CreateOpenAssignment(ctx context.Context, campaignID, assi
 		ON CONFLICT (assignment_id) DO NOTHING`,
 		assignmentID, assigneeID,
 	); err != nil {
-		return 0, err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
 	return assignmentID, nil

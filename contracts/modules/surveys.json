@@ -1305,6 +1305,41 @@
         ]
       }
     },
+    "/api/v1/me/survey-submissions/{id}": {
+      "delete": {
+        "operationId": "DeleteMySurveySubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/surveys/campaigns": {
       "get": {
         "operationId": "ListSurveyCampaigns",
