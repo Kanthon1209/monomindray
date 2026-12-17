@@ -3,6 +3,19 @@
 # Reuse local runtime images, configuration, Compose project, database and proxy.
 set -euo pipefail
 
+phase=prepare
+started=$(date +%s%3N)
+timings=()
+next_phase() {
+  local now line
+  now=$(date +%s%3N)
+  line="[timing] $phase $((now - started))ms status=${2:-0}"
+  echo "$line"
+  timings+=("$line")
+  phase=$1
+  started=$now
+}
+
 repo=${1:?owner/repo}
 tag=${2:?release tag}
 digest=${3:?archive SHA-256}
@@ -67,9 +80,11 @@ restart() {
 cleanup() {
   result=$?
   if (( result != 0 )); then
+    next_phase rollback "$result"
     if [[ "$switched" == true ]]; then
       echo 'Deployment failed. Restoring previous application mounts. Database changes are retained.' >&2
-      restart "${previous[@]}" || { echo 'Application rollback failed' >&2; exit 1; }
+      restart "${previous[@]}" || { next_phase done "$?"; echo 'Application rollback failed' >&2; exit 1; }
+      next_phase done
     fi
     rm -rf -- "$stage"
   fi
@@ -79,12 +94,18 @@ trap cleanup EXIT
 cd "$stage"
 file=mindray-linux-amd64.tar.gz
 if [[ -n "${4:-}" ]]; then
+  next_phase accept-upload
   [[ "$4" =~ ^/tmp/mindray-release\.[[:alnum:]]{12}$ && -f "$4" && ! -L "$4" ]]
   mv "$4" "$file"
 else
   # Non-interactive SSH sessions may not inherit the proxy used on ECS.
   # Keep proxy credentials out of command arguments, logs and container env.
-  proxy=${MINDRAY_RELEASE_PROXY:-${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}}
+  next_phase proxy-config
+  proxy=${MINDRAY_RELEASE_PROXY:-}
+  if [[ -z "$proxy" && -r "$root/.artifacts/release-proxy" ]]; then
+    proxy=$(<"$root/.artifacts/release-proxy")
+  fi
+  proxy=${proxy:-${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-}}}}}
   if [[ -z "$proxy" ]]; then
     # shellcheck disable=SC2016
     proxy=$(bash -lc 'printf "%s\n" "${MINDRAY_RELEASE_PROXY:-${https_proxy:-${HTTPS_PROXY:-${all_proxy:-${ALL_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}}}}"' \
@@ -101,6 +122,7 @@ else
     exit 42
   fi
   echo "Pulling $tag via configured ECS proxy"
+  next_phase proxy-download
   https_proxy="$proxy" curl --proto '=https' --proto-redir '=https' -fsL --connect-timeout 10 --max-time 35 \
     "https://github.com/$repo/releases/download/$tag/$file" -o "$file" || {
       echo "Proxy download failed (curl $?)."
@@ -108,10 +130,13 @@ else
     }
   unset proxy
 fi
+next_phase checksum
 echo "$digest  $file" | sha256sum -c -
+next_phase extract
 tar -xzf "$file" --no-same-owner
 rm "$file"
 [[ "$(cat REVISION)" == "$revision" && -x mindray && -x goose && -s web/server.js && -s web/.next/BUILD_ID ]]
+next_phase configure
 mkdir deploy
 ln -s "$envfile" deploy/.env
 # Keep the effective API config only on the server. The base runtime tag may
@@ -151,9 +176,12 @@ fi
 mkdir -p "$stage/web/.next/cache" "$old/web/.next/cache"
 "${compose[@]}" "${previous[@]}" config --quiet
 "${compose[@]}" -f "$stage/override.yml" config --quiet
+next_phase migrations
 GOOSE_BIN="$stage/goose" bash scripts/goose-up.sh up
+next_phase recreate
 switched=true
 restart -f "$stage/override.yml"
+next_phase verify
 
 check_route() {
   local code
@@ -170,20 +198,25 @@ verify() {
 }
 api_hash=$(sha256sum mindray | cut -d' ' -f1)
 web_id=$(cat web/.next/BUILD_ID)
-for attempt in {1..10}; do
+# Keep the previous 27 seconds of retry delays, checking every second.
+for attempt in {1..28}; do
   if verify; then
+    next_phase activate
     ln -s "$stage" "$stage/current-link"
     mv -Tf "$stage/current-link" "$releases/current"
     echo "Verified $revision API=$api_hash Web=$web_id"
     break
   fi
-  if (( attempt == 10 )); then exit 1; fi
-  sleep 3
+  if (( attempt == 28 )); then exit 1; fi
+  sleep 1
 done
 trap - EXIT
+next_phase cleanup
 # Retain the active and previous application bundles, including rollback files.
 for dir in "$releases"/build-*.???????? "$releases"/original.????????; do
   if [[ -f "$dir/override.yml" && "$dir" != "$stage" && "$dir" != "${old:-}" ]]; then
     rm -rf -- "$dir"
   fi
 done
+next_phase done
+printf '%s\n' "${timings[@]}" > "$stage/deploy/timings.log" || echo 'Could not save local timings' >&2

@@ -18,18 +18,19 @@
 ### 首次配置
 
 - 仓库开启 Actions，允许工作流使用 `contents: write` 创建 Release。在 Settings → Secrets and variables → Actions 配置 `SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`。使用可访问 Docker 和应用目录的专用账号及无交互部署密钥，端口 22。建议将独立核验过的完整 known_hosts 记录放入 `SSH_KNOWN_HOSTS`，主机名须匹配。未配置时每个新 runner 首次连接会接受新主机密钥。
-- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 解析本地镜像名称并添加固定标签，沿用 API 服务记录的 Compose 配置，每次切换前将运行中 API 的 `/app/etc` 保存在服务器私有版本目录中。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。ECS 拉取使用部署用户环境中的 `MINDRAY_RELEASE_PROXY` 或 HTTPS / ALL 代理。脚本也检查登录环境、Git 对 github.com 的代理和 Docker 守护进程的代理。配置使用完整代理 URL，凭据仅保留在服务器。站点健康检查直连本机 Caddy。
+- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 解析本地镜像名称并添加固定标签，沿用 API 服务记录的 Compose 配置，每次切换前将运行中 API 的 `/app/etc` 保存在服务器私有版本目录中。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。ECS 优先使用 `MINDRAY_RELEASE_PROXY`，其次读取部署目录下的 `.artifacts/release-proxy`，再检查 HTTPS / ALL 代理、登录环境、Git 对 github.com 的代理和 Docker 守护进程的代理。非交互 SSH 推荐使用该文件，写入单行完整代理 URL，仅允许部署用户读写（权限 600）。凭据仅保留在服务器。站点健康检查直连本机 Caddy。
 - Node 运行时、系统依赖、API 配置、代理和 Compose 拓扑变更需单独维护。日常发布无需构建或拉取应用镜像。迁移须兼容上一版程序，并在数据库变更前核对备份。
 
 ### 验证和故障处理
 
-推送完成后，到 Actions 检查对应提交的 deploy 日志。成功标志为 `Verified` 后的完整提交号、API 摘要和 Web BUILD_ID。脚本通过本机 Caddy 验证 www.mindcollect.xyz 的 /login、/dashboard 返回 200，/api/v1/user/profile 返回 401。可用下列命令复核。
+推送完成后，到 Actions 检查对应提交的 deploy 日志。搜索 `[timing]` 查看各阶段耗时和退出状态。初次部署和补传部署的总时间包含 SSH 连接及远端处理，不能与 ECS 分项相加。健康检查失败后每隔 1 秒重试，最多重试 27 次。成功标志为 `Verified` 后的完整提交号、API 摘要和 Web BUILD_ID。脚本通过本机 Caddy 验证 www.mindcollect.xyz 的 /login、/dashboard 返回 200，/api/v1/user/profile 返回 401。可用下列命令复核。
 
 ```bash
 gh run list --workflow ci-cd.yml --commit "$(git rev-parse HEAD)"
 # 在 ECS 上
 cd /home/kanthon/mindray
 cat .artifacts/releases/current/REVISION
+cat .artifacts/releases/current/deploy/timings.log
 docker exec mindray-api sha256sum /app/mindray
 docker exec mindray-web cat /app/.next/BUILD_ID
 ```

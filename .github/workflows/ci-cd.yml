@@ -179,15 +179,19 @@ jobs:
             remote bash -s -- "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_DIGEST" "$@" < scripts/pull-release.sh
           }
           result=0
-          deploy || result=$?
+          TIMEFORMAT='[timing] initial-deploy %3Rs'
+          time deploy || result=$?
           # Only retry transport errors. A bad checksum or failed migration must stop the job.
           if [[ "$result" != 42 ]]; then exit "$result"; fi
           echo "::notice::ECS download interrupted. Sending the same Release asset via SSH."
           file=mindray-linux-amd64.tar.gz
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP"
+          TIMEFORMAT='[timing] runner-download %3Rs'
+          time gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP"
           echo "$RELEASE_DIGEST  $RUNNER_TEMP/$file" | sha256sum -c -
           upload=$(remote mktemp /tmp/mindray-release.XXXXXXXXXXXX)
           [[ "$upload" =~ ^/tmp/mindray-release\.[[:alnum:]]{12}$ ]]
           trap 'remote rm -f "$upload" || true; rm -f "$key" "$hosts"' EXIT
-          remote "cat > $upload" < "$RUNNER_TEMP/$file"
-          deploy "$upload"
+          TIMEFORMAT='[timing] ssh-upload %3Rs'
+          time remote "cat > $upload" < "$RUNNER_TEMP/$file"
+          TIMEFORMAT='[timing] fallback-deploy %3Rs'
+          time deploy "$upload"

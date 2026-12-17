@@ -10,7 +10,9 @@ cp deploy/docker-compose.ecs.yml "$testdir/ecs/deploy"
 touch "$testdir/ecs/deploy/.env"
 REAL_DOCKER=$(command -v docker)
 export REAL_DOCKER
-export MINDRAY_RELEASE_PROXY=http://proxy.invalid:7890
+unset MINDRAY_RELEASE_PROXY
+mkdir -p "$MINDRAY_REMOTE_DIR/.artifacts"
+echo http://proxy.invalid:7890 > "$MINDRAY_REMOTE_DIR/.artifacts/release-proxy"
 export TESTROOT="$testdir"
 export PATH="$testdir/bin:$PATH"
 cat > "$testdir/bin/docker" <<'DOCKER'
@@ -46,7 +48,10 @@ DOCKER
 cat > "$testdir/bin/curl" <<'CURL'
 #!/usr/bin/env bash
 case "$*" in
-  *releases/download*) [[ "$https_proxy" == "$MINDRAY_RELEASE_PROXY" ]] || exit 1; [[ -z "${INTERRUPT:-}" ]] || exit 56; cp "$TESTROOT/test.tar.gz" mindray-linux-amd64.tar.gz ;;
+  *releases/download*)
+    [[ "$https_proxy" == "${MINDRAY_RELEASE_PROXY:-http://proxy.invalid:7890}" ]] || exit 1
+    [[ -z "${INTERRUPT:-}" ]] || exit 56
+    cp "$TESTROOT/test.tar.gz" mindray-linux-amd64.tar.gz ;;
   *profile) echo 401;;
   *) echo 200;;
 esac
@@ -65,22 +70,31 @@ tar -C "$testdir/bundle" -czf "$testdir/test.tar.gz" .
 digest=$(sha256sum "$testdir/test.tar.gz"|cut -d' ' -f1)
 run() { bash -s -- owner/repo "build-$rev-123-1" "$@" < scripts/pull-release.sh; }
 result=0
-INTERRUPT=1 run "$digest" || result=$?
+MINDRAY_RELEASE_PROXY=http://override.invalid:7890 INTERRUPT=1 run "$digest" > "$testdir/interrupted" || result=$?
 [[ "$result" == 42 && ! -e "$testdir/switches" ]]
+grep -Eq '^\[timing\] proxy-download [0-9]+ms status=42$' "$testdir/interrupted"
+grep -Fq "Proxy download failed (curl 56)." "$testdir/interrupted"
+if grep -q 'override.invalid' "$testdir/interrupted"; then exit 1; fi
 upload=$(mktemp /tmp/mindray-release.XXXXXXXXXXXX)
 cp "$testdir/test.tar.gz" "$upload"
 run "$digest" "$upload"
 current="$testdir/ecs/.artifacts/releases/current"
 old=$(readlink "$current")
+grep -q 'accept-upload .*status=0' "$old/deploy/timings.log"
 if run "$(printf '%064d' 0)"; then exit 1; fi
 if MIGRATE=2 run "$digest"; then exit 1; fi
 [[ $(wc -l < "$testdir/switches") == 1 ]]
 # Simulate a previous deployment created before cache mount points were prepared.
 rmdir "$old/web/.next/cache"
 sed -i 's/echo 200/echo 500/' "$testdir/bin/curl"
-echo 'exit 0' > "$testdir/bin/sleep"
+echo 'echo "$1" >> "$TESTROOT/delays"' > "$testdir/bin/sleep"
 chmod +x "$testdir/bin/sleep"
-if run "$digest"; then exit 1; fi
+if run "$digest" > "$testdir/rollback"; then exit 1; fi
+[[ $(wc -l < "$testdir/delays") == 27 && $(sort -u "$testdir/delays") == 1 ]]
+for phase in proxy-download checksum extract configure migrations recreate rollback; do
+  grep -Eq "^\\[timing\\] $phase [0-9]+ms status=0$" "$testdir/rollback"
+done
+grep -q 'verify .*status=1' "$testdir/rollback"
 [[ "$(readlink "$current")" == "$old" && $(wc -l < "$testdir/switches") == 3 ]]
 tail -1 "$testdir/switches" | grep -F "$old/override.yml"
 echo 'Deployment checks passed'
