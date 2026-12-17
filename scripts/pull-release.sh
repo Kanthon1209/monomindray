@@ -146,6 +146,9 @@ if (( ${#previous[@]} == 0 )); then
   write_override "$old"
   previous=(-f "$old/override.yml")
 fi
+# Docker cannot create the tmpfs mount point under a read-only /app.
+# Prepare both bundles before migrations or any container replacement.
+mkdir -p "$stage/web/.next/cache" "$old/web/.next/cache"
 "${compose[@]}" "${previous[@]}" config --quiet
 "${compose[@]}" -f "$stage/override.yml" config --quiet
 GOOSE_BIN="$stage/goose" bash scripts/goose-up.sh up

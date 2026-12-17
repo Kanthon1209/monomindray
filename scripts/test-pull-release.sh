@@ -26,10 +26,17 @@ case "$*" in
  *Config.Image*) echo 'example:local' ;;
  'cp mindray-api:/app/etc '*) mkdir "$3"; echo config > "$3/mindray-api.yaml" ;;
  'cp mindray-api:/app/mindray '*) cp mindray "$3" ;;
- 'cp mindray-web:/app '*) cp -r web "$3" ;;
+ 'cp mindray-web:/app '*) cp -r "$TESTROOT/bundle/web" "$3" ;;
  *inspect*) printf 'sha256:%064d\n' 1 ;;
  'image tag example:local '*) exit 0 ;;
- 'compose '*config*) "$REAL_DOCKER" "$@";;
+ 'compose '*config*)
+   for arg in "$@"; do
+     if [[ "$arg" == */override.yml && ! -d "${arg%/*}/web/.next/cache" ]]; then
+       echo "Missing cache mount point for $arg" >&2
+       exit 1
+     fi
+   done
+   "$REAL_DOCKER" "$@";;
  'compose '*up*) echo "$*" >> "$TESTROOT/switches";;
  'exec mindray-api'*) sha256sum mindray;;
  'exec mindray-web'*) cat web/.next/BUILD_ID;;
@@ -68,6 +75,8 @@ old=$(readlink "$current")
 if run "$(printf '%064d' 0)"; then exit 1; fi
 if MIGRATE=2 run "$digest"; then exit 1; fi
 [[ $(wc -l < "$testdir/switches") == 1 ]]
+# Simulate a previous deployment created before cache mount points were prepared.
+rmdir "$old/web/.next/cache"
 sed -i 's/echo 200/echo 500/' "$testdir/bin/curl"
 echo 'exit 0' > "$testdir/bin/sleep"
 chmod +x "$testdir/bin/sleep"
