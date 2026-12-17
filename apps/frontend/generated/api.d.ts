@@ -688,6 +688,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveys/campaigns/{id}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddSurveyCampaignAssignments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveys/campaigns/{id}/close": {
         parameters: {
             query?: never;
@@ -884,6 +900,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddSurveyCampaignAssignmentsRequest: {
+            allocations: components["schemas"]["SurveyCampaignAllocation"][];
+        };
         AdminDeleteUserResponse: {
             id: number;
         };
@@ -1016,6 +1035,7 @@ export interface components {
             year: number;
         };
         CreateSurveyCampaignRequest: {
+            allocations?: components["schemas"]["SurveyCampaignAllocation"][];
             assigneeId?: number;
             assigneeIds?: number[];
             defaults?: {
@@ -1464,6 +1484,10 @@ export interface components {
         SurveyAssignmentResponse: {
             assignment: components["schemas"]["SurveyAssignmentInfo"];
         };
+        SurveyCampaignAllocation: {
+            assigneeId: number;
+            hospitalIds?: number[];
+        };
         SurveyCampaignInfo: {
             approvedCount: number;
             assigneeNames?: string[];
@@ -1478,6 +1502,7 @@ export interface components {
             dueAt?: string;
             id: number;
             lockedKeys?: string[];
+            memberIds?: number[];
             openSlotCount: number;
             pendingReviewCount: number;
             progressStatus?: string;
@@ -3642,6 +3667,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AddSurveyCampaignAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSurveyCampaignAssignmentsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyCampaignResponse"];
                 };
             };
             /** @description Application error. Middleware may return an empty body. */

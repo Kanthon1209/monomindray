@@ -31,8 +31,16 @@ type (
 		OpenSlotCount      int                     `json:"openSlotCount"`
 		ProgressStatus     string                  `json:"progressStatus,omitempty"`
 		CreatedAt          string                  `json:"createdAt,omitempty"`
+		MemberIds          []int64                 `json:"memberIds,omitempty"`
 		AssigneeNames      []string                `json:"assigneeNames,omitempty"`
 		Assignments        []SurveyAssignmentBrief `json:"assignments,omitempty"`
+	}
+	SurveyCampaignAllocation struct {
+		AssigneeId  int64   `json:"assigneeId"`
+		HospitalIds []int64 `json:"hospitalIds,optional"`
+	}
+	AddSurveyCampaignAssignmentsRequest struct {
+		Allocations []SurveyCampaignAllocation `json:"allocations"`
 	}
 	CreateSurveyCampaignRequest struct {
 		TemplateId  int64             `json:"templateId"`
@@ -41,12 +49,12 @@ type (
 		DueAt       string            `json:"dueAt,optional"`
 		Defaults    map[string]string `json:"defaults,optional"`
 		LockedKeys  []string          `json:"lockedKeys,optional"`
-		// hospital (default): one collector + many hospitals → locked hospital per task.
-		// collector_open: collectors only → open hospital picker; multi-fill after submit.
-		DistributionMode string  `json:"distributionMode,optional"`
-		AssigneeId       int64   `json:"assigneeId,optional"`
-		HospitalIds      []int64 `json:"hospitalIds,optional"`
-		AssigneeIds      []int64 `json:"assigneeIds,optional"`
+		// Hospital campaigns accept per-member allocations or the legacy single-assignee shape.
+		Allocations      []SurveyCampaignAllocation `json:"allocations,optional"`
+		DistributionMode string                     `json:"distributionMode,optional"`
+		AssigneeId       int64                      `json:"assigneeId,optional"`
+		HospitalIds      []int64                    `json:"hospitalIds,optional"`
+		AssigneeIds      []int64                    `json:"assigneeIds,optional"`
 	}
 	ListSurveyCampaignsRequest struct {
 		Status   string `form:"status,optional"`

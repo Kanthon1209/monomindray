@@ -192,10 +192,10 @@ function SurveyCampaignsPage() {
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 {([
-                  ["hospital", Hospital, "指定医院", "选好医院和采集员，每家填一份"],
-                  ["collector_open", Users, "自由采集", "发给采集员，由他们逐家填报"],
+                  ["hospital", Hospital, "专项采集", "选择参与人，按人分配客户，后续可追加"],
+                  ["collector_open", Users, "自由采集", "发给一名采集员，由他自选客户填报"],
                 ] as const).map(([mode, Icon, label, hint]) => (
-                  <button type="button" key={mode} onClick={() => state.openForm(mode)}
+                  <button type="button" key={mode} disabled={state.saving || loading} onClick={() => state.openForm(mode)}
                     className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring">
                     <span className={mode === "hospital"
                       ? "grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
@@ -223,15 +223,21 @@ function SurveyCampaignsPage() {
           if (!state.saving) setShowForm(open);
         }}
       >
-        <DialogContent className="flex max-h-[calc(100dvh-2rem)] sm:max-w-[min(38rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] sm:max-w-[min(46rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b px-6 py-5 pr-10">
-            <DialogTitle>{state.distributionMode === "hospital" ? "指定医院" : "自由采集"}</DialogTitle>
+            <DialogTitle className="break-words">
+              {state.managing?.title || (state.distributionMode === "hospital" ? "新建专项采集" : "自由采集")}
+            </DialogTitle>
             <DialogDescription>
-              {state.distributionMode === "hospital" ? "医院名称自动带入，采集员无需填写。" : "采集员自行选择医院，可连续填报。"}
+              {state.managing
+                ? `${state.managing.templateTitle || "专项采集"} · ${state.managing.memberIds.length} 人 · ${state.managing.assignmentCount} 家客户`
+                : state.distributionMode === "hospital"
+                  ? "可以先选参与人，稍后再分配客户。"
+                  : "采集员自行选择客户，可连续填报。"}
             </DialogDescription>
           </DialogHeader>
           <div className="flex min-h-0 flex-col">
-            <CampaignForm state={state} />
+            {showForm && <CampaignForm state={state} />}
           </div>
         </DialogContent>
       </Dialog>

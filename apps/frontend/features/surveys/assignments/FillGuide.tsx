@@ -21,7 +21,7 @@ export function FillGuide() {
           <div>
             <dt>医院名称怎么填？</dt>
             <dd className="text-muted-foreground">
-              指定医院会自动带入名称。自由采集时，先搜索已有客户，找不到再填写全称。
+              专项采集会自动带入医院名称。自由采集时，先搜索已有客户，找不到再填写全称。
             </dd>
             <dd className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-muted px-3 py-2">
               <span className="text-muted-foreground">任务名称</span>

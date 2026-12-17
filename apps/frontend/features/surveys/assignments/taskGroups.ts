@@ -15,7 +15,7 @@ export type TaskGroup = {
 export function groupTasks(items: SurveyAssignment[]) {
   const groups = new Map<string, TaskGroup>();
   for (const item of items) {
-    const key = item.hospitalOpen ? `open-${item.campaignId}` : item.id;
+    const key = item.campaignId;
     let group = groups.get(key);
     if (!group) {
       group = { task: item, pending: [], history: [] };

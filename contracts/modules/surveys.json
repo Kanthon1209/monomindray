@@ -387,6 +387,12 @@
             },
             "type": "array"
           },
+          "memberIds": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "openSlotCount": {
             "type": "integer"
           },
@@ -467,6 +473,12 @@
       },
       "CreateSurveyCampaignRequest": {
         "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyCampaignAllocation"
+            },
+            "type": "array"
+          },
           "assigneeId": {
             "type": "integer"
           },
@@ -516,6 +528,23 @@
         ],
         "type": "object"
       },
+      "SurveyCampaignAllocation": {
+        "properties": {
+          "assigneeId": {
+            "type": "integer"
+          },
+          "hospitalIds": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "assigneeId"
+        ],
+        "type": "object"
+      },
       "SurveyCampaignResponse": {
         "properties": {
           "campaign": {
@@ -535,6 +564,20 @@
         },
         "required": [
           "ok"
+        ],
+        "type": "object"
+      },
+      "AddSurveyCampaignAssignmentsRequest": {
+        "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyCampaignAllocation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "allocations"
         ],
         "type": "object"
       },
@@ -1494,6 +1537,59 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyCampaignResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/campaigns/{id}/assignments": {
+      "post": {
+        "operationId": "AddSurveyCampaignAssignments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSurveyCampaignAssignmentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

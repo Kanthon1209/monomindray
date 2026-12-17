@@ -83,7 +83,7 @@ function TaskCard({ group, actions }: { group: TaskGroup; actions: RecordActions
         <div className="min-w-44 flex-1 space-y-1.5">
           <CardTitle className="break-words">{task.campaignTitle || task.templateTitle}</CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-2 text-xs">
-            <span>{task.hospitalOpen ? "自由采集" : "指定医院"}</span>
+            <span>{task.hospitalOpen ? "自由采集" : `专项采集 · ${pending.length + history.length} 家客户`}</span>
             {task.templateTitle !== task.campaignTitle && <span>{task.templateTitle || task.templateCode}</span>}
             {task.campaignStatus === "closed" ? <span>已关闭</span> :
               task.dueAt && <span>截止 {formatTime(task.dueAt)}</span>}

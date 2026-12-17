@@ -27,7 +27,7 @@ import { Search, Trash2 } from "lucide-react";
 import type { CampaignsState } from "./useCampaigns";
 
 function assignmentLabel(c: CampaignsState["items"][number]) {
-  if (c.distributionMode !== "collector_open") return `${c.assignmentCount} 家医院`;
+  if (c.distributionMode !== "collector_open") return `${c.memberIds.length} 人 · ${c.assignmentCount} 家客户`;
   return `${c.pendingReviewCount + c.approvedCount + c.rejectedCount} 份答卷`;
 }
 
@@ -65,7 +65,7 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部方式</SelectItem>
-            <SelectItem value="hospital">指定医院</SelectItem>
+            <SelectItem value="hospital">专项采集</SelectItem>
             <SelectItem value="collector_open">自由采集</SelectItem>
           </SelectContent>
         </Select>
@@ -138,7 +138,7 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                     <div className="mt-1 text-xs text-muted-foreground">
                       {c.distributionMode === "collector_open"
                         ? "自由采集"
-                        : "指定医院"}
+                        : "专项采集"}
                     </div>
                   </TableCell>
                   <TableCell className="w-[16%]">
@@ -155,6 +155,11 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                   </TableCell>
                   <TableCell className="w-px">
                     <div className="flex items-center justify-end gap-1">
+                      {c.distributionMode === "hospital" && (
+                        <Button size="sm" variant="outline" disabled={saving} onClick={() => state.manageCampaign(c.id)}>
+                          {c.status === "active" ? "管理分配" : "查看分配"}
+                        </Button>
+                      )}
                       {c.status === "active" ? (
                         <Button
                           variant="ghost"
@@ -206,7 +211,7 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                 <span className="shrink-0">{campaignStatusBadge(c)}</span>
               </div>
               <div className="text-xs text-muted-foreground">
-                {c.distributionMode === "collector_open" ? "自由采集" : "指定医院"}
+                {c.distributionMode === "collector_open" ? "自由采集" : "专项采集"}
                 {" · "}{templateLabel(c.templateId, c.templateTitle)} · {assignmentLabel(c)}
               </div>
               <div className="text-sm break-words">{campaignAssigneeLabel(c)}</div>
@@ -214,7 +219,12 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
               <div className="text-xs tabular-nums text-muted-foreground">
                 {formatCampaignCreatedAt(c.createdAt)}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {c.distributionMode === "hospital" && (
+                  <Button className="min-h-10 flex-1" disabled={saving} onClick={() => state.manageCampaign(c.id)}>
+                    {c.status === "active" ? "管理分配" : "查看分配"}
+                  </Button>
+                )}
                 {c.status === "active" ? (
                   <Button
                     variant="outline"

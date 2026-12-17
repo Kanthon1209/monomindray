@@ -31,8 +31,8 @@ func toSurveyCampaignInfo(c *model.SurveyCampaign, assigns []types.SurveyAssignm
 		AssignmentCount: c.AssignmentCount, ApprovedCount: c.ApprovedCount,
 		PendingReviewCount: c.PendingReviewCount, RejectedCount: c.RejectedCount,
 		OpenSlotCount: c.OpenSlotCount, ProgressStatus: campaignProgressStatus(c),
-		CreatedAt:     formatTime(c.CreatedAt),
-		AssigneeNames: c.AssigneeNames, Assignments: assigns,
+		CreatedAt: formatTime(c.CreatedAt),
+		MemberIds: c.MemberIDs, AssigneeNames: c.AssigneeNames, Assignments: assigns,
 	}
 	if c.DueAt != nil {
 		info.DueAt = formatTime(*c.DueAt)

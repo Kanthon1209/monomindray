@@ -1,7 +1,6 @@
 package logic
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -71,71 +70,35 @@ func (l *SurveyLogic) CreateCampaign(req *types.CreateSurveyCampaignRequest) (*t
 	var specs []model.SurveyAssignmentSpec
 
 	if mode == "collector_open" {
-		assigneeIDs := uniqueInt64(req.AssigneeIds)
-		if req.AssigneeId > 0 {
-			assigneeIDs = uniqueInt64(append(assigneeIDs, req.AssigneeId))
+		ids := uniqueInt64(append(req.AssigneeIds, req.AssigneeId))
+		if len(ids) != 1 || len(req.Allocations) > 0 || len(req.HospitalIds) > 0 {
+			return nil, NewCodeError(400, "自由采集请选择一名采集员")
 		}
-		if len(assigneeIDs) == 0 {
-			return nil, NewCodeError(400, "请至少选择一名采集员")
+		if err := l.validateCollector(ids[0]); err != nil {
+			return nil, err
 		}
 		nameKeys := hospitalNameFieldKeys(tpl.Schema)
 		if !slices.ContainsFunc(nameKeys, func(key string) bool { return !slices.Contains(c.LockedKeys, key) }) {
-			return nil, NewCodeError(400, "模板没有可填写的医院名称，请改用指定医院或更换模板")
+			return nil, NewCodeError(400, "模板没有可填写的医院名称，请改用专项采集或更换模板")
 		}
-		for _, aid := range assigneeIDs {
-			u, err := l.svcCtx.UserModel.FindById(l.ctx, aid)
-			if err != nil {
-				return nil, ErrInternal
-			}
-			if u == nil || u.Status != model.StatusApproved {
-				return nil, NewCodeError(400, fmt.Sprintf("采集员不存在或未通过审核: %d", aid))
-			}
-			specs = append(specs, model.SurveyAssignmentSpec{
-				AssigneeID: aid,
-				HospitalID: 0,
-				Prefill:    map[string]any{},
-			})
-		}
+		c.MemberIDs = ids
+		specs = []model.SurveyAssignmentSpec{{AssigneeID: ids[0]}}
 	} else {
-		assigneeID := req.AssigneeId
-		hospitalIDs := uniqueInt64(req.HospitalIds)
-		if assigneeID <= 0 && len(req.AssigneeIds) == 1 {
-			assigneeID = req.AssigneeIds[0]
+		allocations := req.Allocations
+		if len(allocations) == 0 {
+			// Existing clients send a single collector and a list of hospitals.
+			ids := uniqueInt64(append(req.AssigneeIds, req.AssigneeId))
+			if len(ids) != 1 || len(req.HospitalIds) == 0 {
+				return nil, NewCodeError(400, "请选择采集员和客户")
+			}
+			allocations = []types.SurveyCampaignAllocation{{AssigneeId: ids[0], HospitalIds: req.HospitalIds}}
+		} else if req.AssigneeId != 0 || len(req.HospitalIds) > 0 || len(req.AssigneeIds) > 0 {
+			return nil, NewCodeError(400, "请按采集员分别分配客户")
 		}
-		if assigneeID <= 0 {
-			return nil, NewCodeError(400, "请选择一名采集员")
-		}
-		if len(hospitalIDs) == 0 {
-			return nil, NewCodeError(400, "请至少选择一家医院")
-		}
-		u, err := l.svcCtx.UserModel.FindById(l.ctx, assigneeID)
-		if err != nil {
-			return nil, ErrInternal
-		}
-		if u == nil || u.Status != model.StatusApproved {
-			return nil, NewCodeError(400, "采集员不存在或未通过审核")
-		}
-		// Bound hospital ⇒ lock customer/hospital name fields so collectors cannot retarget.
 		c.LockedKeys = uniqueStrings(append(c.LockedKeys, hospitalNameFieldKeys(tpl.Schema)...))
-		specs = make([]model.SurveyAssignmentSpec, 0, len(hospitalIDs))
-		for _, hid := range hospitalIDs {
-			h, err := l.svcCtx.HospitalModel.FindById(l.ctx, hid)
-			if err != nil {
-				return nil, ErrInternal
-			}
-			if h == nil {
-				return nil, NewCodeError(400, fmt.Sprintf("医院不存在: %d", hid))
-			}
-			prefill, err := l.schemaAnswersFromHospital(tpl.Schema, h)
-			if err != nil {
-				l.Errorf("campaign prefill hospital %d: %v", hid, err)
-				return nil, ErrInternal
-			}
-			specs = append(specs, model.SurveyAssignmentSpec{
-				AssigneeID: assigneeID,
-				HospitalID: hid,
-				Prefill:    prefill,
-			})
+		c.MemberIDs, specs, err = l.prepareAllocations(tpl, allocations)
+		if err != nil {
+			return nil, err
 		}
 	}
 

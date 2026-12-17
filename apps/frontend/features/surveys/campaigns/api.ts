@@ -28,11 +28,14 @@ export interface SurveyCampaign {
   createdAt?: string;
   /** Distinct collector names for this campaign's assignments. */
   assigneeNames?: string[];
+  memberIds: string[];
   assignments?: {
     id: string;
     assigneeId: string;
     assigneeName?: string;
     assigneeEmail?: string;
+    hospitalId?: string;
+    hospitalName?: string;
     status: string;
     submissionId?: string;
     submissionStatus?: string;
@@ -62,11 +65,14 @@ export function mapCampaign(raw: Schema["SurveyCampaignInfo"]): SurveyCampaign {
     assigneeNames: Array.isArray(raw.assigneeNames)
       ? raw.assigneeNames.filter((n: unknown) => typeof n === "string" && n.trim())
       : undefined,
+    memberIds: (raw.memberIds || []).map(String),
     assignments: (raw.assignments || []).map((a) => ({
       id: String(a.id),
       assigneeId: String(a.assigneeId),
       assigneeName: a.assigneeName || undefined,
       assigneeEmail: a.assigneeEmail || undefined,
+      hospitalId: a.hospitalId != null ? String(a.hospitalId) : undefined,
+      hospitalName: a.hospitalName || undefined,
       status: a.status,
       submissionId: a.submissionId != null ? String(a.submissionId) : undefined,
       submissionStatus: a.submissionStatus || undefined,
@@ -103,28 +109,15 @@ export async function createSurveyCampaign(
     distributionMode?: "hospital" | "collector_open";
   },
 ) {
-  const mode = payload.distributionMode || "hospital";
-  const body: Schema["CreateSurveyCampaignRequest"] = {
-    templateId: payload.templateId,
-    title: payload.title,
-    distributionMode: mode,
-  };
-  if (payload.assigneeId) body.assigneeId = payload.assigneeId;
-  if (payload.assigneeIds && payload.assigneeIds.length > 0) {
-    body.assigneeIds = payload.assigneeIds;
-  }
-  if (mode === "hospital") {
-    body.hospitalIds = payload.hospitalIds || [];
-  }
-  if (payload.description) body.description = payload.description;
-  if (payload.dueAt) body.dueAt = payload.dueAt;
-  if (payload.defaults && Object.keys(payload.defaults).length > 0) {
-    body.defaults = payload.defaults;
-  }
-  if (payload.lockedKeys && payload.lockedKeys.length > 0) {
-    body.lockedKeys = payload.lockedKeys;
-  }
-  const { data, error } = await apiFetch("CreateSurveyCampaign", { body });
+  const { data, error } = await apiFetch("CreateSurveyCampaign", { body: payload });
+  if (error) return { error };
+  return { campaign: mapCampaign(data!.campaign) };
+}
+
+export async function addCampaignAssignments(id: string, allocations: Schema["SurveyCampaignAllocation"][]) {
+  const { data, error } = await apiFetch("AddSurveyCampaignAssignments", {
+    path: { id }, body: { allocations },
+  });
   if (error) return { error };
   return { campaign: mapCampaign(data!.campaign) };
 }

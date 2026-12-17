@@ -5,15 +5,11 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   type SurveyCampaign,
   listSurveyCampaigns,
-  createSurveyCampaign,
+  getSurveyCampaign,
   closeSurveyCampaign,
   deleteSurveyCampaign,
 } from "@/features/surveys/campaigns/api";
 import { type SurveyTemplate, listSurveyTemplates } from "@/features/surveys/templates/api";
-import {
-  type HospitalSearchOption,
-  searchHospitalsForSurvey,
-} from "@/features/surveys/hospital-prefill";
 import { apiFetch } from "@/lib/authorized-api";
 import {
   campaignCollectorNames,
@@ -46,9 +42,7 @@ export function useCampaigns() {
   const [items, setItems] = useState<SurveyCampaign[]>([]);
   const [templates, setTemplates] = useState<SurveyTemplate[]>([]);
   const [collectors, setCollectors] = useState<User[]>([]);
-  const [hospitalOptions, setHospitalOptions] = useState<HospitalSearchOption[]>([]);
-  const [hospitalSearching, setHospitalSearching] = useState(false);
-  const [chosenHospitals, setChosenHospitals] = useState<HospitalSearchOption[]>([]);
+  const [managing, setManaging] = useState<SurveyCampaign | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,19 +53,11 @@ export function useCampaigns() {
     setOpen(open);
   };
   const [saving, setSaving] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [dueAt, setDueAt] = useState("");
-  const [templateId, setTemplateId] = useState("");
-  const [assigneeId, setAssigneeId] = useState("");
-  const [selectedCollectorIds, setSelectedCollectorIds] = useState<string[]>([]);
   const [distributionMode, setDistributionMode] = useState<"hospital" | "collector_open">(
     "hospital",
   );
-  const selectedHospitals = chosenHospitals.map((hospital) => hospital.id);
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState("all");
-  const [hospitalKeyword, setHospitalKeyword] = useState("");
   const [collectorFilter, setCollectorFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [listPage, setListPage] = useState(1);
@@ -90,7 +76,6 @@ export function useCampaigns() {
     setItems(campRes.items);
     setTotal(campRes.total);
     setTemplates(tplRes.items);
-    setTemplateId((prev) => prev || tplRes.items[0]?.id || "");
 
     const users: User[] = [];
     for (let page = 1; ; page++) {
@@ -113,144 +98,35 @@ export function useCampaigns() {
     if (user?.role === "admin") load();
   }, [user, load]);
 
-  // Server-side hospital search — do NOT preload a capped page (1500+ rows;
-  // pageSize 200 previously hid newly created hospitals past rank ~200).
-  useEffect(() => {
-    if (!showForm) return;
-    const kw = hospitalKeyword.trim();
-    if (!kw) {
-      setHospitalOptions([]);
-      setHospitalSearching(false);
-      return;
-    }
-    let cancelled = false;
-    setHospitalOptions([]);
-    setHospitalSearching(true);
-    const t = window.setTimeout(async () => {
-      const res = await searchHospitalsForSurvey(kw, 40);
-      if (cancelled) return;
-      setHospitalSearching(false);
-      if (!res.error) setHospitalOptions(res.items);
-      else setHospitalOptions([]);
-    }, 200);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [hospitalKeyword, showForm]);
-
-  const filteredHospitals = hospitalOptions.filter((item) => !selectedHospitals.includes(item.id));
-
-  const toggleHospital = (hospital: HospitalSearchOption) => {
-    setChosenHospitals((prev) => prev.some((h) => h.id === hospital.id)
-      ? prev.filter((h) => h.id !== hospital.id)
-      : [...prev, hospital]);
-    setHospitalKeyword("");
-  };
-
   const openForm = (mode: "hospital" | "collector_open") => {
+    setManaging(null);
     setDistributionMode(mode);
-    setTitle("");
-    setDescription("");
-    setDueAt("");
-    setChosenHospitals([]);
-    setHospitalKeyword("");
-    setAssigneeId("");
-    setSelectedCollectorIds([]);
     setShowForm(true);
   };
 
-  const selectedTpl = templates.find((t) => t.id === templateId);
-  const topic = title.trim() || selectedTpl?.title.trim() || "";
-  const hospital = distributionMode === "hospital" && selectedHospitals.length === 1
-    ? chosenHospitals[0].name
-    : undefined;
-  const taskTitle = hospital && topic && !topic.includes(hospital)
-    ? `${hospital}（${topic}）`
-    : topic;
-
-  const onCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
-    if (!taskTitle || !templateId) {
-      setFormError("请选择问卷模板");
-      return;
-    }
-    if (distributionMode === "hospital") {
-      if (!assigneeId || selectedHospitals.length === 0) {
-        setFormError("请选择采集员和医院");
-        return;
-      }
-    } else if (selectedCollectorIds.length === 0) {
-      setFormError("请至少选择一名采集员");
-      return;
-    }
-    const fieldCount = selectedTpl?.schema?.fields?.length ?? 0;
-    if (fieldCount === 0) {
-      setFormError("所选模板没有字段，请先在「问卷模板」中添加字段");
-      return;
-    }
-    if (distributionMode === "collector_open" && /医院|卫生院|院区/.test(title) &&
-      !(await confirmDlg.ask({
-        title: "需要指定医院吗？",
-        description: "自由采集允许填报多家医院。若只采集一家，请选择「指定医院」。",
-        confirmLabel: "仍用自由采集",
-        cancelLabel: "改为指定医院",
-        destructive: false,
-      }))) {
-      setDistributionMode("hospital");
-      if (selectedCollectorIds.length === 1) setAssigneeId(selectedCollectorIds[0]);
-      return;
-    }
+  const manageCampaign = async (id: string) => {
     setSaving(true);
-    setFormError(null);
-    let dueAtIso: string | undefined;
-    if (dueAt.trim()) {
-      const d = new Date(dueAt);
-      if (Number.isNaN(d.getTime())) {
-        setSaving(false);
-        setFormError("截止时间格式无效");
-        return;
-      }
-      dueAtIso = d.toISOString();
-    }
-    try {
-      const res = await createSurveyCampaign(
-        distributionMode === "hospital"
-          ? {
-              templateId: Number(templateId),
-              title: taskTitle,
-              description: description.trim() || undefined,
-              dueAt: dueAtIso,
-              distributionMode: "hospital",
-              assigneeId: Number(assigneeId),
-              hospitalIds: selectedHospitals.map(Number),
-            }
-          : {
-              templateId: Number(templateId),
-              title: taskTitle,
-              description: description.trim() || undefined,
-              dueAt: dueAtIso,
-              distributionMode: "collector_open",
-              assigneeIds: selectedCollectorIds.map(Number),
-            },
-      );
-      if (res.error) {
-        setFormError(res.error);
-        return;
-      }
-    } catch {
-      setFormError("发放失败，请刷新列表核对后重试");
+    setError(null);
+    const res = await getSurveyCampaign(id);
+    setSaving(false);
+    if (!res.campaign) {
+      setError(res.error || "无法加载任务");
       return;
-    } finally {
-      setSaving(false);
     }
+    setManaging(res.campaign);
+    setDistributionMode("hospital");
+    setShowForm(true);
+  };
+
+  const afterSave = async () => {
     setShowForm(false);
-    setCollectorFilter("all");
-    setStatusFilter("all");
-    setModeFilter("all");
-    setSearch("");
-    setListPage(1);
+    if (!managing) {
+      setCollectorFilter("all");
+      setStatusFilter("all");
+      setModeFilter("all");
+      setSearch("");
+      setListPage(1);
+    }
     await load();
   };
 
@@ -350,36 +226,21 @@ export function useCampaigns() {
   };
 
   return {
-    onCreate,
     openForm,
-    chosenHospitals,
+    manageCampaign,
+    managing,
+    afterSave,
     search,
     setSearch,
     modeFilter,
     setModeFilter,
-    taskTitle,
     distributionMode,
-    title,
-    setTitle,
-    templateId,
-    setTemplateId,
+    setDistributionMode,
     templates,
-    assigneeId,
-    setAssigneeId,
     collectors,
-    dueAt,
-    setDueAt,
-    description,
-    setDescription,
-    selectedCollectorIds,
-    setSelectedCollectorIds,
-    selectedHospitals,
-    hospitalKeyword,
-    setHospitalKeyword,
-    filteredHospitals,
-    toggleHospital,
-    hospitalSearching,
     saving,
+    setSaving,
+    setFormError,
     collectorFilter,
     setCollectorFilter,
     collectorFilterOptions,
