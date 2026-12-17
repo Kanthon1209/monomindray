@@ -18,7 +18,7 @@
 ### 首次配置
 
 - 仓库开启 Actions，允许工作流使用 `contents: write` 创建 Release。在 Settings → Secrets and variables → Actions 配置 `SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`。使用可访问 Docker 和应用目录的专用账号及无交互部署密钥，端口 22。建议将独立核验过的完整 known_hosts 记录放入 `SSH_KNOWN_HOSTS`，主机名须匹配。未配置时每个新 runner 首次连接会接受新主机密钥。
-- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、`deploy/docker-compose.ecs.yml`。保留现有 `mindray-db` 和 Caddy，API 与 Web 使用现有 `mindray-api:local`、`mindray-web:local` 运行环境，API 配置来自该环境的 `/app/etc`。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。服务器须能通过 HTTPS 访问 GitHub Release 及其下载域名。
+- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 读取实际镜像 ID 并添加本地固定标签，沿用 API 服务记录的 Compose 配置，API 配置来自该环境的 `/app/etc`。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。服务器须能通过 HTTPS 访问 GitHub Release 及其下载域名。
 - Node 运行时、系统依赖、API 配置、代理和 Compose 拓扑变更需单独维护。日常发布无需构建或拉取应用镜像。迁移须兼容上一版程序，并在数据库变更前核对备份。
 
 ### 验证和故障处理

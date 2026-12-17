@@ -15,8 +15,15 @@ export PATH="$testdir/bin:$PATH"
 cat > "$testdir/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 case "$*" in
+ *config_files*)
+   base="$MINDRAY_REMOTE_DIR/deploy/docker-compose.ecs.yml"
+   if [[ -L "$MINDRAY_REMOTE_DIR/.artifacts/releases/current" ]]; then
+     base="$base,$(readlink "$MINDRAY_REMOTE_DIR/.artifacts/releases/current")/override.yml"
+   fi
+   echo "$base" ;;
  *com.docker.compose.project*) echo deploy ;;
- *inspect*) echo image ;;
+ *inspect*) printf 'sha256:%064d\n' 1 ;;
+ 'image tag '*|'exec '*" test "*) exit 0 ;;
  'compose '*config*) "$REAL_DOCKER" "$@";;
  'compose '*up*) echo "$*" >> "$TESTROOT/switches";;
  'exec mindray-api'*) sha256sum mindray;;

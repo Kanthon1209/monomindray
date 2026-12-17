@@ -13,10 +13,9 @@ revision=${BASH_REMATCH[1]}
 
 root=${MINDRAY_REMOTE_DIR:-/home/kanthon/mindray}
 host=${MINDRAY_SITE_HOST:-www.mindcollect.xyz}
-base="$root/deploy/docker-compose.ecs.yml"
 envfile="$root/deploy/.env"
 releases="$root/.artifacts/releases"
-[[ -f "$envfile" && -f "$base" && "$(uname -m)" == x86_64 ]] || {
+[[ -f "$envfile" && "$(uname -m)" == x86_64 ]] || {
   echo 'Expected existing Linux amd64 ECS deployment with Compose and deploy/.env' >&2
   exit 1
 }
@@ -25,21 +24,39 @@ exec 9>"$releases/deploy.lock"
 flock -w 300 9
 project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' mindray-api)
 [[ -n "$project" && "$project" != '<no value>' ]]
-compose=(docker compose -p "$project" --env-file "$envfile" -f "$base")
+# Preserve the active Compose files (including host overrides) and exact image
+# IDs. A mutable local tag can point at a different build than the live container.
+files=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.config_files" }}' mindray-api)
+IFS=, read -ra configs <<< "$files"
+compose=(docker compose -p "$project" --env-file "$envfile")
+previous=()
+base_files=0
+for config in "${configs[@]}"; do
+  [[ -f "$config" ]] || { echo "Missing active Compose file: $config" >&2; exit 1; }
+  if [[ "$config" == "$releases/original.yml" ]]; then
+    continue
+  elif [[ "$config" == "$releases"/build-*/override.yml ]]; then
+    old=$(dirname "$config")
+    previous=(-f "$config")
+  else
+    compose+=(-f "$config")
+    base_files=$((base_files+1))
+  fi
+done
+(( base_files > 0 )) || { echo 'No base Compose file found' >&2; exit 1; }
+declare -A runtime
 for service in api web; do
   container="mindray-$service"
   [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$container")" == "$project" ]]
-  [[ "$(docker inspect -f '{{.Image}}' "$container")" == "$(docker image inspect -f '{{.Id}}' "$container:local")" ]] || {
-    echo "Expected existing $container:local runtime" >&2
-    exit 1
-  }
+  image=$(docker inspect -f '{{.Image}}' "$container")
+  [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+  runtime[$service]="$container:runtime-${image:7:12}"
+  docker image tag "$image" "${runtime[$service]}"
+  echo "Reusing $container runtime ${image:7:12}"
 done
+docker exec mindray-api test -x /app/mindray
+docker exec mindray-web test -s /app/server.js
 
-previous=()
-if [[ -L "$releases/current" ]]; then
-  old=$(readlink -e "$releases/current")
-  previous=(-f "$old/override.yml")
-fi
 stage=$(mktemp -d "$releases/$tag.XXXXXXXX")
 switched=false
 restart() {
@@ -71,15 +88,28 @@ ln -s "$envfile" deploy/.env
 cat > override.yml <<YAML
 services:
   api:
+    image: "${runtime[api]}"
     volumes:
       - "$stage/mindray:/app/mindray:ro"
   web:
+    image: "${runtime[web]}"
     volumes:
       - "$stage/web:/app:ro"
     tmpfs:
       - /app/.next/cache
 YAML
 
+if (( ${#previous[@]} == 0 )); then
+  # Keep the original mounts and images available if the first rollout fails.
+  cat > "$releases/original.yml" <<YAML
+services:
+  api:
+    image: "${runtime[api]}"
+  web:
+    image: "${runtime[web]}"
+YAML
+  previous=(-f "$releases/original.yml")
+fi
 "${compose[@]}" -f "$stage/override.yml" config --quiet
 GOOSE_BIN="$stage/goose" bash scripts/goose-up.sh up
 switched=true
