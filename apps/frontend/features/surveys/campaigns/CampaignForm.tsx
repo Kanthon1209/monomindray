@@ -58,9 +58,9 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
                     onChange={() => setDistributionMode("hospital")}
                   />
                   <span>
-                    <span className="font-medium">按医院派发</span>
+                    <span className="font-medium">指定医院</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      选定医院后锁定客户名，每家一条任务
+                      每家填一次，医院名称自动带入
                     </span>
                   </span>
                 </label>
@@ -73,9 +73,9 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
                     onChange={() => setDistributionMode("collector_open")}
                   />
                   <span>
-                    <span className="font-medium">按采集员派发</span>
+                    <span className="font-medium">自选医院</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      采集员自选医院，可重复填报
+                      采集员逐家填报，可采集多家
                     </span>
                   </span>
                 </label>
@@ -83,12 +83,12 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label>标题</Label>
+                <Label htmlFor="campaign-topic">采集内容</Label>
                 <Input
+                  id="campaign-topic"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="例如：化学发光装机盘点"
-                  required
+                  placeholder="如血球，留空使用模板名"
                 />
               </div>
               <div className="space-y-2">
@@ -142,7 +142,7 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
             {distributionMode === "collector_open" ? (
               <div className="space-y-2">
                 <Label>
-                  采集员（已选 {selectedCollectorIds.length} 人，每人一条可重复填报任务）
+                  采集员（已选 {selectedCollectorIds.length} 人）
                 </Label>
                 <div className="max-h-48 overflow-auto rounded-md border p-2">
                   {collectors.length === 0 ? (
@@ -175,7 +175,7 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
               </div>
             ) : (
               <div className="space-y-2">
-                <Label>医院（已选 {selectedHospitals.length} 家，每家生成一条任务）</Label>
+                <Label>医院（已选 {selectedHospitals.length} 家）</Label>
                 <Input
                   placeholder="输入医院名称搜索"
                   onKeyDown={(e) => {
@@ -209,12 +209,18 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
                         ? "搜索中…"
                         : hospitalKeyword.trim()
                           ? "无匹配医院"
-                          : "输入关键字搜索已有医院（含客户管理新建）"}
+                          : "输入关键词搜索医院"}
                     </p>
                   ) : null}
                 </div>
               </div>
             )}
+            {state.taskTitle ? (
+              <div className="rounded-md bg-muted px-3 py-2 text-sm break-words">
+                <span className="mr-2 text-muted-foreground">任务名称</span>
+                {state.taskTitle}
+              </div>
+            ) : null}
           </fieldset>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-card px-5 py-4">

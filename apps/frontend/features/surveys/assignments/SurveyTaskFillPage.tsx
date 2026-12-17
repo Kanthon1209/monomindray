@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Save, Send } from "lucide-react";
+import { ArrowLeft, CircleCheck, Loader2, Save, Send } from "lucide-react";
 
 import {
   getMySurveyAssignment,
@@ -13,8 +13,7 @@ import {
 } from "@/features/surveys/assignments/api";
 import { SurveyAnswersForm } from "@/features/surveys/answers/SurveyAnswersForm";
 import { isHospitalNameField } from "@/features/surveys/answers/fields";
-import { normalizeSurveyFormAnswers } from "@/features/surveys/answers/validation";
-import { validateSurveyAnswersClient } from "@/features/surveys/answers/validation";
+import { normalizeSurveyFormAnswers, validateSurveyAnswersClient } from "@/features/surveys/answers/validation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +23,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
+import { canFill } from "./taskGroups";
+import { FillGuide } from "./FillGuide";
 
 function assignmentStatusLabel(status: string): string {
   switch (status) {
@@ -48,6 +50,11 @@ export default function SurveyTaskFillPage() {
   const params = useParams();
   const id = String(params.id || "");
   const router = useRouter();
+  const [receipt, setReceipt] = useState<{
+    id: string;
+    name: string;
+    nextId?: string;
+  } | null>(null);
   const [assignment, setAssignment] = useState<SurveyAssignment | null>(null);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
@@ -110,10 +117,12 @@ export default function SurveyTaskFillPage() {
   }, [id]);
 
   useEffect(() => {
+    setReceipt(null);
+    setMessage(null);
     load();
   }, [load]);
 
-  const readOnly = assignment?.status === "submitted"; // rejected 可继续改
+  const readOnly = !assignment || !canFill(assignment);
   const hospitalBound = !!(
     assignment?.hospitalId && Number(assignment.hospitalId) > 0
   );
@@ -153,6 +162,8 @@ export default function SurveyTaskFillPage() {
   };
 
   const onSubmit = async () => {
+    if (!assignment || readOnly || saving) return;
+    setSaving(true);
     setError(null);
     setMessage(null);
     const resolvedHospitalId =
@@ -166,26 +177,28 @@ export default function SurveyTaskFillPage() {
       linkedHospitalId: resolvedHospitalId,
     });
     if (clientError) {
+      setSaving(false);
       showActionFeedback("error", clientError);
       return;
     }
-    setSaving(true);
     const res = await submitSurveyAssignment(id, {
       answers,
       hospitalId: resolvedHospitalId,
     });
     setSaving(false);
-    if (res.error) showActionFeedback("error", res.error);
-    else if (res.nextAssignmentId) {
-      showActionFeedback("message", "已提交审核。正在打开下一份空白填报…");
-      router.push(`/dashboard/surveys/tasks/${res.nextAssignmentId}`);
-    } else {
-      showActionFeedback("message", "已提交审核");
-      await load();
+    if (res.error || !res.submission) {
+      showActionFeedback("error", res.error || "提交失败");
+      return;
     }
+    const nameField = assignment.schema?.fields.find(isHospitalNameField);
+    const name = res.submission.hospitalName || assignment.hospitalName ||
+      (nameField ? String(answers[nameField.key] || "").trim() : "");
+    setAnswers(res.submission.answers);
+    setAssignment({ ...assignment, status: "submitted", reviewNote: undefined });
+    setReceipt({ id, name, nextId: assignment.hospitalOpen ? res.nextAssignmentId : undefined });
   };
 
-  if (loading) {
+  if (loading || (assignment && assignment.id !== id)) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -200,6 +213,32 @@ export default function SurveyTaskFillPage() {
         <Button asChild variant="outline" className="mt-4">
           <Link href="/dashboard/surveys/tasks">返回</Link>
         </Button>
+      </div>
+    );
+  }
+
+  if (receipt?.id === id) {
+    return (
+      <div className="flex flex-1 items-start justify-center overflow-auto p-4 md:p-10">
+        <Card className="w-full max-w-lg gap-5 px-5 py-8 text-center">
+          <CircleCheck className="mx-auto size-12 text-emerald-600" />
+          <div className="space-y-2">
+            <h1 className="text-xl font-semibold">已提交审核</h1>
+            <p className="break-words font-medium">{receipt.name}</p>
+            <p className="text-sm break-words text-muted-foreground">{assignment.campaignTitle}</p>
+          </div>
+          <div className="flex flex-col justify-center gap-2 sm:flex-row sm:flex-wrap">
+            <Button asChild>
+              <Link href="/dashboard/surveys/tasks">返回任务列表</Link>
+            </Button>
+            <Button variant="outline" onClick={() => setReceipt(null)}>查看本次答卷</Button>
+            {receipt.nextId && (
+              <Button asChild variant="outline">
+                <Link href={`/dashboard/surveys/tasks/${receipt.nextId}`}>继续采集下一家</Link>
+              </Button>
+            )}
+          </div>
+        </Card>
       </div>
     );
   }
@@ -226,22 +265,21 @@ export default function SurveyTaskFillPage() {
         {assignment.campaignStatus === "closed" ? (
           <Badge variant="secondary">发放已关闭</Badge>
         ) : null}
+        <div className="ml-auto"><FillGuide /></div>
       </div>
 
       <Card className="gap-4 border-none bg-transparent py-0 shadow-none">
         <CardHeader className="rounded-xl border bg-card px-5 py-4 shadow-sm">
-          <CardTitle>{assignment.campaignTitle}</CardTitle>
-          <CardDescription>
-            {assignment.templateTitle || assignment.templateCode}
-            {assignment.hospitalName
-              ? ` · 医院：${assignment.hospitalName}`
-              : assignment.hospitalOpen
-                ? " · 请输入或选择客户/医院名称（可联想已有医院或直接输入新医院）"
-                : ""}
-            {assignment.reviewNote
-              ? ` · 驳回意见：${assignment.reviewNote}`
-              : ""}
-          </CardDescription>
+          <CardTitle className="break-words">
+            <span className="mr-2 text-sm font-normal text-muted-foreground">任务</span>
+            {assignment.campaignTitle}
+          </CardTitle>
+          {assignment.templateTitle !== assignment.campaignTitle && (
+            <CardDescription>{assignment.templateTitle || assignment.templateCode}</CardDescription>
+          )}
+          {assignment.status === "rejected" && assignment.reviewNote && (
+            <p className="text-sm text-destructive">驳回意见 · {assignment.reviewNote}</p>
+          )}
         </CardHeader>
         <CardContent className="space-y-5 px-0 pb-6">
           <SurveyAnswersForm
@@ -249,11 +287,12 @@ export default function SurveyTaskFillPage() {
             sections={assignment.schema?.sections}
             answers={answers}
             onAnswersChange={setAnswers}
-            disabled={readOnly}
+            disabled={readOnly || saving}
             lockedKeys={lockedKeys}
             hospitalBound={hospitalBound}
             hospitalName={assignment.hospitalName}
             assignmentId={assignment.id}
+            campaignTitle={assignment.campaignTitle}
             linkedHospitalId={linkedHospitalId}
             onLinkedHospitalIdChange={setLinkedHospitalId}
           />
@@ -294,7 +333,7 @@ export default function SurveyTaskFillPage() {
                 <Button
                   type="button"
                   className="min-h-11 w-full sm:w-auto"
-                  disabled={saving || assignment.campaignStatus === "closed"}
+                  disabled={saving}
                   onClick={onSubmit}
                 >
                   {saving ? (

@@ -52,15 +52,20 @@ export function mapAssignment(raw: Schema["SurveyAssignmentInfo"]): SurveyAssign
 }
 
 export async function listMySurveyAssignments(params?: { status?: string }) {
-  const { data, error } = await apiFetch("ListMySurveyAssignments", {
-    omitAll: true,
-    query: { status: params?.status, page: 1, pageSize: 100 },
-  });
-  if (error) return { error, items: [] as SurveyAssignment[], total: 0 };
-  return {
-    items: (data?.items || []).map(mapAssignment),
-    total: data?.total || 0,
-  };
+  const items: SurveyAssignment[] = [];
+  let page = 1;
+  while (true) {
+    const { data, error } = await apiFetch("ListMySurveyAssignments", {
+      omitAll: true,
+      query: { status: params?.status, page, pageSize: 100 },
+    });
+    if (error) return { error, items: [] as SurveyAssignment[], total: 0 };
+    if (!data?.items?.length) break;
+    items.push(...data.items.map(mapAssignment));
+    if (items.length >= data.total) break;
+    page++;
+  }
+  return { items, total: items.length };
 }
 
 export async function getMySurveyAssignment(id: string) {

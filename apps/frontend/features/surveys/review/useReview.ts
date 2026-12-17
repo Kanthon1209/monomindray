@@ -183,7 +183,21 @@ export function useReview() {
       }
       return;
     }
-    if (previewRes.preview?.requiresConfirm) {
+    if (previewRes.preview?.action === "create") {
+      const ok = await confirm.ask({
+        title: "确认新建客户？",
+        description: previewRes.preview.message,
+        confirmLabel: "新建并通过",
+        cancelLabel: "返回核对",
+        destructive: false,
+      });
+      if (!ok) {
+        setActingId(null);
+        ensureDraft(item);
+        setExpandedId(item.id);
+        return;
+      }
+    } else if (previewRes.preview?.requiresConfirm) {
       setActingId(null);
       if (!(await overwriteConfirm.ask(previewRes.preview))) {
         return;

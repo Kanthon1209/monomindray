@@ -15,7 +15,7 @@ export function isHospitalNameField(field: SurveyField): boolean {
   const t = (field.target || "").trim();
   if (t === "hospital.name" || t === "hospital.archive.customerName") return true;
   const key = (field.key || "").toLowerCase();
-  if (key === "name" || key === "hospitalname" || key === "customername") return true;
+  if (["name", "hospitalname", "customername", "hospital_name", "customer_name"].includes(key)) return true;
   const label = field.label || "";
   return label.includes("客户名称") || label.includes("医院名称");
 }

@@ -28,7 +28,14 @@ func (l *SurveyLogic) ListMyAssignments(req *types.ListMySurveyAssignmentsReques
 	}
 	out := make([]types.SurveyAssignmentInfo, 0, len(items))
 	for i := range items {
-		out = append(out, toSurveyAssignmentInfo(&items[i], nil, ""))
+		item := &items[i]
+		if item.HospitalName == "" && len(item.ListAnswers) > 0 {
+			item.HospitalName = extractHospitalNameFromAnswers(item.Schema, item.ListAnswers)
+		}
+		info := toSurveyAssignmentInfo(item, nil, "")
+		// The list groups all records. Only the detail endpoint needs the full form.
+		info.Schema = nil
+		out = append(out, info)
 	}
 	return &types.ListMySurveyAssignmentsResponse{Total: total, Items: out}, nil
 }
@@ -103,9 +110,6 @@ func (l *SurveyLogic) Submit(id int64, req *types.SaveSurveyAnswersRequest) (*ty
 	if err != nil {
 		return nil, err
 	}
-	if a.CampaignStatus == "closed" {
-		return nil, NewCodeError(400, "该发放已关闭，无法提交")
-	}
 	locked := assignmentEffectiveLockedKeys(a)
 	answers := applyLockedAnswers(a.Schema, a.CampaignDefaults, locked, normalizeAnswers(req.Answers))
 	answers = forceAssignedHospitalAnswers(a, answers)
@@ -118,34 +122,32 @@ func (l *SurveyLogic) Submit(id int64, req *types.SaveSurveyAnswersRequest) (*ty
 	if err != nil {
 		return nil, err
 	}
-	if openHospital {
+	if openHospital && (hid == nil || *hid <= 0) {
 		ansName := extractHospitalNameFromAnswers(a.Schema, answers)
-		if ansName == "" && (hid == nil || *hid <= 0) {
+		if ansName == "" {
 			return nil, NewCodeError(400, "请填写医院名称")
+		}
+		if err := validateNewSurveyHospitalName(ansName); err != nil {
+			return nil, err
 		}
 	}
 	sub, err := l.svcCtx.SurveyModel.Submit(l.ctx, id, uid, answers, hid)
 	if err != nil {
 		if strings.Contains(err.Error(), "locked") {
-			return nil, NewCodeError(409, "答卷已审核通过，无法再次提交")
+			return nil, NewCodeError(409, "答卷已提交，请返回任务列表查看")
 		}
 		l.Errorf("submit: %v", err)
 		return nil, ErrInternal
 	}
 
 	resp := &types.SurveySubmissionResponse{Submission: toSurveySubmissionInfo(sub)}
-	// collector_open: after each submit, open a fresh blank task so collector can fill again.
-	if openHospital && a.CampaignStatus == "active" {
-		camp, err := l.svcCtx.SurveyModel.FindCampaignById(l.ctx, a.CampaignId)
+	// A corrected submission belongs to an existing record, not a new collection.
+	if openHospital && a.CampaignStatus == "active" && a.Status != "rejected" {
+		nextID, err := l.svcCtx.SurveyModel.CreateOpenAssignment(l.ctx, a.CampaignId, a.AssigneeId)
 		if err != nil {
-			l.Errorf("find campaign after submit: %v", err)
-		} else if camp != nil && camp.DistributionMode == "collector_open" && camp.Status == "active" {
-			nextID, err := l.svcCtx.SurveyModel.CreateOpenAssignment(l.ctx, a.CampaignId, a.AssigneeId)
-			if err != nil {
-				l.Errorf("spawn next open assignment: %v", err)
-			} else {
-				resp.NextAssignmentId = &nextID
-			}
+			l.Errorf("prepare next open assignment: %v", err)
+		} else if nextID > 0 {
+			resp.NextAssignmentId = &nextID
 		}
 	}
 	return resp, nil
@@ -161,6 +163,9 @@ func (l *SurveyLogic) ensureAssignee(assignmentID, uid int64) (*model.SurveyAssi
 	}
 	if a.AssigneeId != uid {
 		return nil, ErrForbidden
+	}
+	if a.Status == "cancelled" || a.CampaignStatus == "closed" {
+		return nil, NewCodeError(409, "任务已结束，无法修改")
 	}
 	return a, nil
 }

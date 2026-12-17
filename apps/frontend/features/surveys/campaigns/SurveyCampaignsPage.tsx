@@ -209,9 +209,7 @@ function SurveyCampaignsPage() {
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] sm:max-w-[min(48rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b px-6 py-5 pr-10">
             <DialogTitle>新建问卷发放</DialogTitle>
-            <DialogDescription>
-              配置发放方式、模板和接收对象，创建后即可开始采集。
-            </DialogDescription>
+            <DialogDescription className="sr-only">选择医院、模板和采集员</DialogDescription>
           </DialogHeader>
           <div className="flex min-h-0 flex-col">
             <CampaignForm state={state} />

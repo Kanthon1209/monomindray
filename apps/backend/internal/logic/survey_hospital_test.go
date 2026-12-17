@@ -41,3 +41,16 @@ func TestHospitalNamesEqual(t *testing.T) {
 		t.Fatal("different names must not be equal")
 	}
 }
+
+func TestNewSurveyHospitalName(t *testing.T) {
+	for _, name := range []string{"第一人民医院（血球）", "第一人民医院 ( 生化 )", "市医院东院区（免疫）"} {
+		if validateNewSurveyHospitalName(name) == nil {
+			t.Errorf("accepted task name %q", name)
+		}
+	}
+	for _, name := range []string{"第一人民医院", "第一人民医院（东院区）", "市医院(市妇幼保健院)", "血球研究中心"} {
+		if err := validateNewSurveyHospitalName(name); err != nil {
+			t.Errorf("rejected hospital name %q: %v", name, err)
+		}
+	}
+}

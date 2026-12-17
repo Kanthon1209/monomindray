@@ -2,6 +2,7 @@ package logic
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -77,7 +78,10 @@ func (l *SurveyLogic) CreateCampaign(req *types.CreateSurveyCampaignRequest) (*t
 		if len(assigneeIDs) == 0 {
 			return nil, NewCodeError(400, "请至少选择一名采集员")
 		}
-		// Do NOT lock hospital name — collector picks via typeahead.
+		nameKeys := hospitalNameFieldKeys(tpl.Schema)
+		if !slices.ContainsFunc(nameKeys, func(key string) bool { return !slices.Contains(c.LockedKeys, key) }) {
+			return nil, NewCodeError(400, "模板没有可填写的医院名称，请改用指定医院或更换模板")
+		}
 		for _, aid := range assigneeIDs {
 			u, err := l.svcCtx.UserModel.FindById(l.ctx, aid)
 			if err != nil {

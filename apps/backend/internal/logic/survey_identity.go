@@ -3,12 +3,23 @@ package logic
 import (
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 
 	"mindray/internal/model"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// Only reject recognizable survey topics. Parentheses can be part of a campus name.
+var hospitalTopicSuffix = regexp.MustCompile(`(医院|卫生院|卫生服务中心|诊所|检验所|院区)\s*([（(]\s*(血球|血常规|生化|免疫|凝血|血凝|尿液|化学发光|微生物|血细胞)\s*[）)])$`)
+
+func validateNewSurveyHospitalName(name string) error {
+	if match := hospitalTopicSuffix.FindStringSubmatch(strings.TrimSpace(name)); match != nil {
+		return NewCodeError(400, "请填写医院全称，去掉采集项目「"+match[3]+"」")
+	}
+	return nil
+}
 
 func isHospitalNameSchemaField(f schemaFieldMeta) bool {
 	t := strings.TrimSpace(f.Target)
@@ -19,7 +30,7 @@ func isHospitalNameSchemaField(f schemaFieldMeta) bool {
 		return true
 	}
 	k := strings.ToLower(strings.TrimSpace(f.Key))
-	if k == "name" || k == "hospitalname" || k == "customername" {
+	if k == "name" || k == "hospitalname" || k == "customername" || k == "hospital_name" || k == "customer_name" {
 		return true
 	}
 	label := f.Label

@@ -66,6 +66,7 @@ type SurveyAssignment struct {
 	Schema           json.RawMessage
 	SubmissionId     *int64
 	SubmissionStatus string
+	ListAnswers      map[string]any
 }
 
 type SurveySubmission struct {
@@ -157,7 +158,7 @@ type SurveyModel interface {
 	CountLaterApprovedOnHospital(ctx context.Context, hospitalID, excludeID int64, after *time.Time) (int64, error)
 	CountSubmissionsByHospital(ctx context.Context, hospitalID, excludeID int64) (int64, error)
 	CountAssignmentsByHospital(ctx context.Context, hospitalID int64) (int64, error)
-	// CreateOpenAssignment inserts a hospital-unbound todo task + empty draft for multi-fill.
+	// CreateOpenAssignment returns the available blank task for multi-fill, creating it if needed.
 	CreateOpenAssignment(ctx context.Context, campaignID, assigneeID int64) (int64, error)
 }
 

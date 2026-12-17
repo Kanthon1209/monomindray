@@ -164,28 +164,44 @@ export function useCampaigns() {
     });
   };
 
+  const selectedTpl = templates.find((t) => t.id === templateId);
+  const topic = title.trim() || selectedTpl?.title.trim() || "";
+  const hospital = distributionMode === "hospital" && selectedHospitals.length === 1
+    ? selectedHospitalMap[selectedHospitals[0]]?.name
+    : undefined;
+  const taskTitle = hospital && topic && !topic.includes(hospital)
+    ? `${hospital}（${topic}）`
+    : topic;
+
   const onCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    if (!title.trim() || !templateId) {
-      setFormError("请填写标题并选择模板");
+    if (!taskTitle || !templateId) {
+      setFormError("请选择问卷模板");
       return;
     }
     if (distributionMode === "hospital") {
       if (!assigneeId || selectedHospitals.length === 0) {
-        setFormError("按医院派发：请选择采集员，并至少选择一家医院");
+        setFormError("请选择采集员和医院");
         return;
       }
     } else if (selectedCollectorIds.length === 0) {
-      setFormError("发给采集员：请至少选择一名采集员");
+      setFormError("请至少选择一名采集员");
       return;
     }
-    const selectedTpl = templates.find((t) => t.id === templateId);
     const fieldCount = selectedTpl?.schema?.fields?.length ?? 0;
     if (fieldCount === 0) {
       setFormError("所选模板没有字段，请先在「问卷模板」中添加字段");
       return;
     }
+    if (distributionMode === "collector_open" && /医院|卫生院|院区/.test(title) &&
+      !(await confirmDlg.ask({
+        title: "需要指定医院吗？",
+        description: "自选医院时，采集员可以填报多家医院。只采集一家时，请选择「指定医院」。",
+        confirmLabel: "仍用自选医院",
+        cancelLabel: "返回修改",
+        destructive: false,
+      }))) return;
     setSaving(true);
     setFormError(null);
     let dueAtIso: string | undefined;
@@ -203,7 +219,7 @@ export function useCampaigns() {
         distributionMode === "hospital"
           ? {
               templateId: Number(templateId),
-              title: title.trim(),
+              title: taskTitle,
               description: description.trim() || undefined,
               dueAt: dueAtIso,
               distributionMode: "hospital",
@@ -212,7 +228,7 @@ export function useCampaigns() {
             }
           : {
               templateId: Number(templateId),
-              title: title.trim(),
+              title: taskTitle,
               description: description.trim() || undefined,
               dueAt: dueAtIso,
               distributionMode: "collector_open",
@@ -335,6 +351,7 @@ export function useCampaigns() {
 
   return {
     onCreate,
+    taskTitle,
     distributionMode,
     setDistributionMode,
     title,

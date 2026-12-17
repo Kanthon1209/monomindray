@@ -107,7 +107,7 @@ func (m *surveyModel) ListAssignments(ctx context.Context, f SurveyAssignmentFil
 		a.SubmissionId = subID
 		if strings.TrimSpace(a.HospitalName) == "" && len(answersRaw) > 0 {
 			if ans, err := decodeAnswers(answersRaw); err == nil {
-				a.HospitalName = extractHospitalNameFromAnswerMap(ans)
+				a.ListAnswers = ans
 			}
 		}
 		items = append(items, a)
@@ -175,7 +175,25 @@ func (m *surveyModel) CreateOpenAssignment(ctx context.Context, campaignID, assi
 	}
 	defer tx.Rollback(ctx)
 
+	// Serialize the check and insert against other submissions and campaign closure.
+	var active bool
+	err = tx.QueryRow(ctx, `
+		SELECT status='active' AND distribution_mode='collector_open'
+		FROM survey_campaigns WHERE id=$1 FOR UPDATE`, campaignID).Scan(&active)
+	if err != nil || !active {
+		return 0, err
+	}
 	var assignmentID int64
+	err = tx.QueryRow(ctx, `
+		SELECT id FROM survey_assignments
+		WHERE campaign_id=$1 AND assignee_id=$2 AND hospital_id IS NULL AND status='todo'
+		ORDER BY id DESC LIMIT 1`, campaignID, assigneeID).Scan(&assignmentID)
+	if err == nil {
+		return assignmentID, nil
+	}
+	if err != pgx.ErrNoRows {
+		return 0, err
+	}
 	err = tx.QueryRow(ctx, `
 		INSERT INTO survey_assignments (campaign_id, assignee_id, hospital_id, status)
 		VALUES ($1,$2,NULL,'todo')

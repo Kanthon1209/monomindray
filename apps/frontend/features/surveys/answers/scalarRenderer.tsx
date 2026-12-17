@@ -26,6 +26,7 @@ import { DateMaskInput } from "@/components/ui/date-mask-input";
 import type { SurveyAnswersState } from "./useSurveyAnswers";
 
 export function createScalarRenderer({
+  campaignTitle,
   hospitalBound,
   allowLockedEdit,
   hospitalName,
@@ -196,7 +197,7 @@ export function createScalarRenderer({
           <HospitalNameTypeahead
             value={value == null ? "" : String(value)}
             disabled={disabled}
-            placeholder="输入或选择医院名称"
+            placeholder="搜索或填写医院全称"
             onChange={(v) => {
               // Bound identity stays; admin is renaming in place, not re-binding.
               if (!hospitalBound) {
@@ -208,6 +209,11 @@ export function createScalarRenderer({
             onSelectHospital={hospitalBound ? undefined : applyHospitalPick}
             onBlur={hospitalBound ? undefined : lookupHospitalByTypedName}
           />
+          {!hospitalBound && campaignTitle && String(value).trim() === campaignTitle.trim() && (
+            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300" role="status">
+              与任务名称相同，请核对医院全称，去掉采集项目。
+            </p>
+          )}
           {prefillHint && !hospitalBound ? (
             <p className="mt-1 text-xs text-muted-foreground">{prefillHint}</p>
           ) : null}

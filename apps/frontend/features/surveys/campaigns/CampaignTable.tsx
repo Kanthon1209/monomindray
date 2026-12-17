@@ -115,8 +115,8 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {c.distributionMode === "collector_open"
-                        ? "自选医院 · 可重复填"
-                        : "按医院锁定"}
+                        ? "自选医院"
+                        : "指定医院"}
                     </div>
                   </TableCell>
                   <TableCell className="w-[16%]">
@@ -181,7 +181,7 @@ export function CampaignTable({ state }: { state: CampaignsState }) {
             <MobileCardItem key={c.id}>
               <div className="font-medium">{c.title}</div>
               <div className="text-xs text-muted-foreground">
-                {c.distributionMode === "collector_open" ? "自选医院 · 可重复填" : "按医院锁定"}
+                {c.distributionMode === "collector_open" ? "自选医院" : "指定医院"}
               </div>
               <div className="text-sm text-muted-foreground">
                 {templateLabel(c.templateId, c.templateTitle)}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Loader2, RefreshCw } from "lucide-react";
+import { ClipboardList, Plus, Loader2, RefreshCw } from "lucide-react";
 
 import { listMySurveyAssignments, type SurveyAssignment } from "@/features/surveys/assignments/api";
 import { formatTime } from "@/lib/users-admin";
@@ -15,30 +15,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DesktopTable,
-  MobileCardItem,
-  MobileCardList,
-} from "@/components/mobile-data-list";
+import { FillGuide } from "./FillGuide";
+import { canFill, groupTasks, type TaskGroup } from "./taskGroups";
 
 function assignmentStatusBadge(status: string) {
   switch (status) {
     case "todo":
       return <Badge variant="outline">待填写</Badge>;
     case "in_progress":
-      return <Badge variant="warning">填写中</Badge>;
+      return <Badge variant="warning">草稿</Badge>;
     case "submitted":
-      return <Badge variant="success">已提交</Badge>;
+      return <Badge variant="success">待审核</Badge>;
     case "rejected":
-      return <Badge variant="destructive">驳回</Badge>;
+      return <Badge variant="destructive">已驳回</Badge>;
     case "approved":
       return <Badge variant="success">已通过</Badge>;
     case "cancelled":
@@ -48,9 +37,64 @@ function assignmentStatusBadge(status: string) {
   }
 }
 
+function RecordRow({ item }: { item: SurveyAssignment }) {
+  const editable = canFill(item);
+  const action = !editable ? "查看" : item.status === "rejected" ? "修改重提"
+    : item.status === "in_progress" ? "继续填写" : "填写";
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
+      <span className="min-w-24 flex-1 text-sm font-medium break-words">
+        {item.hospitalName || "未填写医院"}
+      </span>
+      {item.campaignStatus === "closed" && ["todo", "in_progress"].includes(item.status)
+        ? <Badge variant="secondary">已结束</Badge>
+        : assignmentStatusBadge(item.status)}
+      <Button asChild size="sm" variant={editable ? "default" : "outline"}>
+        <Link href={`/dashboard/surveys/tasks/${item.id}`}>{action}</Link>
+      </Button>
+    </div>
+  );
+}
+
+function TaskCard({ group }: { group: TaskGroup }) {
+  const { task, blank, pending, history } = group;
+  const first = !pending.length && !history.length;
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-44 flex-1 space-y-1.5">
+          <CardTitle className="break-words">{task.campaignTitle || task.templateTitle}</CardTitle>
+          <CardDescription className="flex flex-wrap items-center gap-2 text-xs">
+            <span>{task.hospitalOpen ? "自选医院" : "指定医院"}</span>
+            {task.templateTitle !== task.campaignTitle && <span>{task.templateTitle || task.templateCode}</span>}
+            {task.campaignStatus === "closed" ? <span>已关闭</span> :
+              task.dueAt && <span>截止 {formatTime(task.dueAt)}</span>}
+          </CardDescription>
+        </div>
+        {blank && (
+          <Button asChild size="sm" variant={first ? "default" : "outline"}>
+            <Link href={`/dashboard/surveys/tasks/${blank.id}`}>
+              <Plus className="size-4" />{first ? "开始采集" : "采集下一家"}
+            </Link>
+          </Button>
+        )}
+      </CardHeader>
+      {pending.map((item) => <RecordRow key={item.id} item={item} />)}
+      {history.length > 2 ? (
+        <details>
+          <summary className="cursor-pointer border-t bg-muted/30 px-4 py-3 text-sm">
+            填报记录（{history.length}）
+          </summary>
+          {history.map((item) => <RecordRow key={item.id} item={item} />)}
+        </details>
+      ) : history.map((item) => <RecordRow key={item.id} item={item} />)}
+    </Card>
+  );
+}
+
 export default function SurveyTasksPage() {
   const [items, setItems] = useState<SurveyAssignment[]>([]);
-  const [total, setTotal] = useState(0);
+  const groups = groupTasks(items);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,7 +104,6 @@ export default function SurveyTasksPage() {
     const res = await listMySurveyAssignments();
     if (res.error) setError(res.error);
     setItems(res.items);
-    setTotal(res.total);
     setLoading(false);
   }, []);
 
@@ -80,100 +123,29 @@ export default function SurveyTasksPage() {
               <div>
                 <CardTitle>我的问卷</CardTitle>
                 <CardDescription>
-                  共 {total} 条采集任务
+                  共 {groups.length} 个任务
                 </CardDescription>
               </div>
             </div>
-            <Button variant="outline" size="icon" aria-label="刷新列表" onClick={load} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
+            <div className="flex items-center gap-1">
+              <FillGuide />
+              <Button variant="outline" size="icon" aria-label="刷新列表" onClick={load} disabled={loading}>
+                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="px-0">
           {error ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
-          <DesktopTable className="@max-[700px]/list:!hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>发放标题</TableHead>
-                  <TableHead>医院</TableHead>
-                  <TableHead>模板</TableHead>
-                  <TableHead>状态</TableHead>
-                  <TableHead>截止</TableHead>
-                  <TableHead className="text-right">操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground">
-                      <Loader2 className="mx-auto h-4 w-4 animate-spin" />
-                    </TableCell>
-                  </TableRow>
-                ) : items.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground">
-                      暂无任务
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">
-                        {item.campaignTitle || "—"}
-                      </TableCell>
-                      <TableCell>{item.hospitalName || (item.hospitalOpen ? "自选医院" : "—")}</TableCell>
-                      <TableCell>{item.templateTitle || item.templateCode}</TableCell>
-                      <TableCell>{assignmentStatusBadge(item.status)}</TableCell>
-                      <TableCell>{formatTime(item.dueAt)}</TableCell>
-                      <TableCell className="text-right">
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/dashboard/surveys/tasks/${item.id}`}>
-                            {item.status === "submitted" ? "查看" : item.status === "rejected" ? "修改" : "填写"}
-                          </Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </DesktopTable>
-
-          <MobileCardList className="@max-[700px]/list:!block">
-            {loading ? (
-              <li className="flex h-24 items-center justify-center">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              </li>
-            ) : items.length === 0 ? (
-              <li className="flex h-24 items-center justify-center text-sm text-muted-foreground">
-                暂无任务
-              </li>
-            ) : (
-              items.map((item) => (
-                <MobileCardItem key={item.id}>
-                  <div className="font-medium">{item.campaignTitle || "—"}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {item.hospitalName || (item.hospitalOpen ? "自选医院" : "—")}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {item.templateTitle || item.templateCode}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    {assignmentStatusBadge(item.status)}
-                    <span className="text-xs text-muted-foreground">
-                      截止 {formatTime(item.dueAt)}
-                    </span>
-                  </div>
-                  <Button asChild className="min-h-10 w-full" variant="outline">
-                    <Link href={`/dashboard/surveys/tasks/${item.id}`}>
-                      {item.status === "submitted" ? "查看" : item.status === "rejected" ? "修改" : "填写"}
-                    </Link>
-                  </Button>
-                </MobileCardItem>
-              ))
-            )}
-          </MobileCardList>
+          {loading ? (
+            <Loader2 className="mx-auto my-8 size-5 animate-spin text-muted-foreground" />
+          ) : groups.length === 0 && !error ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">暂无任务</p>
+          ) : (
+            <div className="space-y-3">
+              {groups.map((group) => <TaskCard key={group.task.id} group={group} />)}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

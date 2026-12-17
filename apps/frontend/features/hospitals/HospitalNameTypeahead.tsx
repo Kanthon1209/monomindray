@@ -136,7 +136,7 @@ export function HospitalNameTypeahead({
               {loading
                 ? "搜索中…"
                 : value.trim()
-                  ? `无匹配医院，将使用「${value.trim()}」`
+                  ? "未找到医院，请核对全称"
                   : "输入关键字搜索已有医院"}
             </li>
           ) : (

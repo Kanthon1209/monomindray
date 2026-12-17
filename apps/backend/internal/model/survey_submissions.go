@@ -152,7 +152,7 @@ func (m *surveyModel) Submit(ctx context.Context, assignmentID, collectorID int6
 			reviewed_at = NULL,
 			review_note = '',
 			updated_at = NOW()
-		WHERE survey_submissions.status IN ('draft','rejected','submitted')
+		WHERE survey_submissions.status IN ('draft','rejected')
 		RETURNING id`, assignmentID, hospitalID, raw, collectorID).Scan(&id)
 	if err != nil {
 		if err == pgx.ErrNoRows {

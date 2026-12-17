@@ -43,6 +43,7 @@ export type SurveyAnswersFormProps = {
   hospitalBound?: boolean;
   hospitalName?: string;
   assignmentId?: string;
+  campaignTitle?: string;
   linkedHospitalId?: number;
   onLinkedHospitalIdChange?: (id: number | undefined) => void;
   className?: string;
@@ -59,6 +60,7 @@ export function useSurveyAnswers({
   hospitalBound = false,
   hospitalName,
   assignmentId,
+  campaignTitle,
   linkedHospitalId,
   onLinkedHospitalIdChange,
   className,
@@ -288,6 +290,7 @@ export function useSurveyAnswers({
   const setAnswers = onAnswersChange;
 
   return {
+    campaignTitle,
     hospitalBound,
     allowLockedEdit,
     hospitalName,

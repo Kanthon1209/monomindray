@@ -140,6 +140,9 @@ func (l *SurveyLogic) buildHospitalPublishPlan(a *model.SurveyAssignment, sub *m
 		return nil, ErrInternal
 	}
 	if existing == nil {
+		if err := validateNewSurveyHospitalName(name); err != nil {
+			return nil, err
+		}
 		if name == "" {
 			return nil, NewCodeError(400, "答卷缺少医院名称，且未绑定医院，无法写入看板")
 		}
