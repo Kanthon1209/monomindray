@@ -1,6 +1,6 @@
 # Mindray
 
-Go + Next.js 单仓项目。日常发布在本机构建并直接同步 ECS。GitHub Actions 仅支持手动触发。
+Go + Next.js 单仓项目。推送 main 后，GitHub Actions 构建应用并发布到 GitHub Releases，ECS 下载并部署。
 
 [文档索引](docs/README.md) · [协作规范](CONTRIBUTING.md) · [AI 约定](AGENTS.md) · [任务看板](docs/planning/BOARD.md) · [变更记录](CHANGELOG.md)
 
@@ -27,7 +27,7 @@ task --list
 | `task api:list -- hospitals` / `task api:show -- GetHospital` | 按模块列出接口 / 查看单个操作及引用类型 |
 | `task check` / `task build` | 测试与静态检查 / 本地编译与前端构建 |
 | `task deploy` / `task deploy:api` / `task deploy:web` | 实际更新 ECS，默认执行数据库迁移 |
-| `task release` | 构建、推送 main、迁移、部署 API 和 Web、核验线上版本与访问状态 |
+| `task release` | 推送当前 main，触发自动发布。上线结果见 Actions |
 
 部署前可用 `task --dry deploy` 核对命令。详细行为见[部署手册](docs/operations/deployment.md)。
 
@@ -74,73 +74,11 @@ cd apps/frontend && npm ci && npm run dev
 - Web: `http://localhost:3000`
 - 经 Caddy: `http://localhost/api/...`、`http://localhost/`
 
-## 开发快同步到 ECS
+## 生产发布
 
-按约定先在本地提交，再执行脚本。脚本直接打包工作区，不执行 Git 操作。运行前检查工作区是否混入无关改动。
+推送到 `main` 后，查看 [ci-cd](https://github.com/Kanthon1209/monomindray/actions/workflows/ci-cd.yml) 对应提交的构建、发布和部署结果。也可在 Actions 选择 main 手动运行。
 
-```powershell
-# Windows（推荐）
-.\scripts\deploy-ecs.ps1              # 构建 + goose up + 重启
-.\scripts\deploy-ecs.ps1 -Target web  # 只更前端（仍会 goose up）
-.\scripts\deploy-ecs.ps1 -Target api
-.\scripts\deploy-ecs.ps1 -SkipBuild
-.\scripts\deploy-ecs.ps1 -SkipMigrate # 跳过数据库迁移
-```
-
-```bash
-# Git Bash / WSL / macOS
-./scripts/deploy-ecs.sh
-SKIP_MIGRATE=1 ./scripts/deploy-ecs.sh
-```
-
-前提：本机已配置 SSH Host `mindray`（或设 `MINDRAY_SSH_HOST`），ECS 目录默认 `/home/kanthon/mindray`。  
-流程：本机构建 → scp → 起 postgres → **`scripts/goose-up.sh`（与 Actions 相同）** → 重启 api/web。
-
-数据库迁移使用 [pressly/goose](https://github.com/pressly/goose)：对比 `apps/backend/migrations` 与库内版本表，只执行未应用的 SQL。手动检查：
-
-```bash
-# 在 ECS 上
-./scripts/goose-up.sh status
-./scripts/goose-up.sh up
-```
-
-日常同步不会更新远程 Git。只有明确要求时才 push，push 不会自动触发部署。
-
-## 生产（ECS）
-
-服务器要求：**正式流水线禁止**在 ECS 上跑 `npm ci` / `go build`。开发快同步用 `docker-compose.ecs.yml` 时，`--build` 仅基于本机已编译产物做轻量镜像层。
-
-```text
-/home/kanthon/mindray/          # 本仓 clone
-└── deploy/.env                 # 仅服务器保存密钥
-```
-
-首次：
-
-```bash
-git clone <monorepo-url> /home/kanthon/mindray
-cd /home/kanthon/mindray/deploy
-cp .env.example .env   # 填真实密钥与 SITE_ADDRESS
-# 先由 CI 推好镜像，或临时手动 docker pull
-IMAGE_TAG=<sha> docker compose up -d
-```
-
-手动从 main 运行 GitHub Actions `ci-cd.yml` 时：
-
-```text
-backend/frontend 检查通过 → 构建并推送 GHCR 镜像
-  → SSH → git fetch + git reset --hard origin/main → compose up postgres → goose up → compose up -d
-```
-
-当前仅启用 workflow_dispatch。PR 和 push 均不会触发。手动运行会发布镜像，只有 main 分支执行 ECS 部署。该流程会覆盖服务器工作树，可能替换尚未 push 的本地发布。
-### GitHub Secrets
-
-| Secret | 含义 |
-|--------|------|
-| `SSH_HOST` | ECS 主机 |
-| `SSH_USER` | SSH 用户 |
-| `SSH_PRIVATE_KEY` | 部署私钥 |
-| `GHCR_USER` / `GHCR_PULL_TOKEN` | 若镜像私有，ECS 拉包用（公开包可省略 login） |
+[部署手册](docs/operations/deployment.md) 说明服务器要求、SSH 授权、Release 压缩包、迁移和回退流程。自动发布使用服务器已有的运行环境。原有本地同步脚本仅用于应急维护。
 
 ### Caddy
 
@@ -148,10 +86,3 @@ backend/frontend 检查通过 → 构建并推送 GHCR 镜像
 - 生产：改 `SITE_ADDRESS`（域名），开放 80/443，自动 HTTPS
 - 路由：`/api/*` → `api:8080`（保留 `/api` 前缀，与后端 `/api/v1/...` 一致），其余 → `web:3000`
 - ECS 快同步配置还映射 pgAdmin 的 5050 端口，实际可用性取决于服务状态和网络配置。
-
-## 镜像
-
-```text
-ghcr.io/kanthon1209/mindray-api:<git-sha>
-ghcr.io/kanthon1209/mindray-web:<git-sha>
-```

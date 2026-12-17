@@ -7,33 +7,35 @@
 - 将 CHANGELOG.md 的未发布内容归入对应版本，随代码一起提交。日常预览可沿用产品版本，用提交号区分。
 - 按下方流程推送、部署、验证。正式发布成功后给已验证的提交创建带注释的 vX.Y.Z 标签，仅向 origin 推送该标签。已发布的标签不移动、不覆盖。
 
-## 选择入口
+## 自动发布
 
-每次部署前在已提交且干净的 main 上执行 `git pull --ff-only origin main`。如果引入远端改动，重新检查差异、发布范围和测试结果。出现分叉、拉取或推送失败时停止发布，解决后重新验证，禁止强推。
+在干净的 main 上运行 `git pull --ff-only origin main`。如果引入新提交，先复核和验证。出现分叉或验证失败时停止，禁止强推。运行 `task release` 或 `git push origin main`。推送新提交会触发 [ci-cd](../../.github/workflows/ci-cd.yml)，其他分支和标签不会部署。可手动选择 main 重建当前版本。
 
-发布 API 和 Web 时运行 `task release`，可用 `task --dry release` 预演。单服务或直接调用部署脚本时，按下方快同步步骤先推送并核对版本。
+1. **build** 检查契约、后端测试、前端类型和 lint，编译 Linux amd64 API 与 Next.js standalone。只打包程序、静态资源、SQL 迁移、已校验的 Goose、迁移脚本和 REVISION。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
+2. **publish** 创建独立的 `build-<SHA>-<run-id>-<attempt>` Release，上传 `mindray-linux-amd64.tar.gz` 和 `.sha256`。正式版本标签单独管理。
+3. **deploy** 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。生产任务串行执行，过时提交跳过。用 Goose 执行待处理迁移，再挂载新程序并重建 API 和 Web 容器。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
 
-release 本机交叉编译 API、执行 npm ci 并构建 Web，复核提交后推送到 origin/main，复用产物部署 API 和 Web，默认执行 Goose 待处理迁移，保持 pgAdmin 状态。随后比对远端提交、API SHA-256 和 Web BUILD_ID，检查登录页、看板与未登录用户接口。自定义站点需设置 MINDRAY_SITE_URL。
+### 首次配置
 
-步骤失败时停止，已完成的推送和迁移不会撤销。核验失败会自动重试，单独复核可在同一构建目录运行 `node scripts/release.mjs verify <完整提交号>`。
+- 仓库开启 Actions，允许工作流使用 `contents: write` 创建 Release。在 Settings → Secrets and variables → Actions 配置 `SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`。使用可访问 Docker 和应用目录的专用账号及无交互部署密钥，端口 22。建议将独立核验过的完整 known_hosts 记录放入 `SSH_KNOWN_HOSTS`，主机名须匹配。未配置时每个新 runner 首次连接会接受新主机密钥。
+- 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、`deploy/docker-compose.ecs.yml`。保留现有 `mindray-db` 和 Caddy，API 与 Web 使用现有 `mindray-api:local`、`mindray-web:local` 运行环境，API 配置来自该环境的 `/app/etc`。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。服务器须能通过 HTTPS 访问 GitHub Release 及其下载域名。
+- Node 运行时、系统依赖、API 配置、代理和 Compose 拓扑变更需单独维护。日常发布无需构建或拉取应用镜像。迁移须兼容上一版程序，并在数据库变更前核对备份。
 
-| 入口 | 作用 |
-|---|---|
-| [PowerShell](../../scripts/deploy-ecs.ps1) | Windows 默认路径。all 更新 api、web、pgadmin，重建 pgpass |
-| [Bash](../../scripts/deploy-ecs.sh) | Linux / macOS。all 更新 api、web |
-| [Goose](../../scripts/goose-up.sh) | 在 ECS 等待数据库并执行迁移，详见[数据库操作](database.md) |
-| [Actions](../../.github/workflows/ci-cd.yml) | 手动发布 GHCR 镜像，仅 main 会同步 ECS 和重置远端工作树 |
-| [旧档案脚本](../../deploy/_apply_archive_deploy.sh) | 直接执行历史 SQL，排除在日常发布之外 |
+### 验证和故障处理
 
-## 日常快同步
+推送完成后，到 Actions 检查对应提交的 deploy 日志。成功标志为 `Verified` 后的完整提交号、API 摘要和 Web BUILD_ID。脚本通过本机 Caddy 验证 www.mindcollect.xyz 的 /login、/dashboard 返回 200，/api/v1/user/profile 返回 401。可用下列命令复核。
 
-1. 检查本地提交、工作区和目标。默认 SSH 别名 mindray，目录 /home/kanthon/mindray，可用 MINDRAY_SSH_HOST、MINDRAY_REMOTE_DIR 覆盖。保留服务器 deploy/.env。
-2. 执行 `git push origin main`，确认 `git ls-remote origin refs/heads/main` 的提交号与已验证的 `git rev-parse HEAD` 一致。快同步脚本本身不执行 Git 同步。用 `task --dry deploy` 核对入口。实际执行 `task deploy`、`task deploy:api` 或 `task deploy:web`。三者默认都启动 PostgreSQL 并执行待应用迁移。单服务目标也会打包共享配置和迁移文件，Compose 可能启动依赖。
-3. 脚本本机构建 Linux Go 程序和 Next.js standalone，打包 SCP 上传，远端解压、迁移并用 Compose 更新目标。依赖锁变化先运行 `task setup`。避免并发执行。
-4. 确认目标容器运行，按实际域名检查页面、重定向和只读 API 的预期响应。脚本中的 dashboard 请求允许失败，DONE 不能证明业务正常。现有 smoke 脚本包含写操作，勿直接用于线上只读检查。
+```bash
+gh run list --workflow ci-cd.yml --commit "$(git rev-parse HEAD)"
+# 在 ECS 上
+cd /home/kanthon/mindray
+cat .artifacts/releases/current/REVISION
+docker exec mindray-api sha256sum /app/mindray
+docker exec mindray-web cat /app/.next/BUILD_ID
+```
 
-如需跳过迁移，直接使用 PowerShell 的 -SkipMigrate 或 Bash 的 SKIP_MIGRATE=1。-SkipBuild 或 SKIP_BUILD=1 会复用旧产物，需先核对来源。
+下载或迁移失败时不切换服务。切换后核验失败时尝试恢复上一次的应用挂载，首次部署则恢复原 Compose 配置。数据库不自动降级。若出现中断或回退失败，核对运行容器、数据库迁移状态和日志后处理。修复网络或密钥后可重跑失败任务。回退代码可用 git revert 提交并推送 main，先确认数据库兼容性。
 
-## 异常处理
+### 应急手动同步
 
-记录提交号、目标、失败步骤和迁移状态。远端覆盖解压不会清理旧文件。同步失败后先检查容器和数据库实际状态。恢复旧应用前确认数据库兼容，再使用已验证的旧产物或对应提交重新构建。暂未实现自动回滚。
+仅在自动发布已暂停且没有部署运行时使用 `scripts/deploy-ecs.sh` 或 Windows 的 `scripts/deploy-ecs.ps1`。这些脚本从本地构建并通过 SCP 上传，可能覆盖当前发布的挂载。恢复自动发布前核对服务器本地运行环境和当前版本。手动操作数据库见[数据库手册](database.md)。

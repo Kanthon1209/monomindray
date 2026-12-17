@@ -96,22 +96,13 @@ tasks:
       - npm --prefix apps/frontend run build
 
   release:
-    desc: 构建并推送 main，部署 API 和 Web，执行迁移和线上核验
+    desc: 推送干净的 main，由 GitHub Actions 构建、发布和部署
     vars:
       COMMIT:
         sh: git rev-parse HEAD
     cmds:
       - node scripts/release.mjs preflight {{.COMMIT}}
-      - cd apps/backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../deploy/artifacts/mindray-api .
-      - npm --prefix apps/frontend ci
-      - NEXT_PUBLIC_API_URL= npm --prefix apps/frontend run build
-      - node scripts/release.mjs preflight {{.COMMIT}}
       - git push origin {{.COMMIT}}:refs/heads/main
-      - platforms: [windows]
-        cmd: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-ecs.ps1 -Target app -SkipBuild
-      - platforms: [linux, darwin]
-        cmd: SKIP_BUILD=1 SKIP_MIGRATE=0 bash scripts/deploy-ecs.sh all
-      - node scripts/release.mjs verify {{.COMMIT}}
 
   deploy:
     desc: 同步 ECS 全栈并执行迁移

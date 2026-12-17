@@ -17,7 +17,7 @@
 2. 让每次提交聚焦一个目的。修改接口时同步检查前后端；修改业务规则时记录边界条件和验证样例。
 3. 按下表检查，再用 `git diff --cached --check` 和 `git diff --cached --stat` 复核暂存内容。避免 `git add .`。
 4. 复核暂存差异，按下方提交规范提交。
-5. 部署前在干净的 main 执行 `git pull --ff-only origin main`，有更新时复核并重新验证。全量发布使用 `task release`，单服务发布先执行 `git push origin main` 并确认远端 main 对应已验证的提交。分叉、同步或验证失败时停止发布，禁止强推。按[部署手册](docs/operations/deployment.md)核对结果。
+5. 部署前在干净的 main 执行 `git pull --ff-only origin main`，有更新时复核并重新验证。分叉、同步或验证失败时停止发布，禁止强推。`task release` 或推送 main 会触发自动部署，按[部署手册](docs/operations/deployment.md)核对该次 Actions 结果。
 
 ## 提交规范
 

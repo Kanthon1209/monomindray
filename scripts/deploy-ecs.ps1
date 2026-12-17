@@ -209,6 +209,6 @@ $remoteScript | & ssh $SshHost "sed 's/\r$//' | bash -s"
 if ($LASTEXITCODE -ne 0) { throw "remote apply failed ($LASTEXITCODE)" }
 
 Remove-Item $tgzLocal -Force -ErrorAction SilentlyContinue
-Write-Step "ECS sync finished. GitHub Actions is manual only."
+Write-Step "Manual ECS sync finished."
 Write-Host "Public: http://115.29.235.41/dashboard"
 Write-Host "pgAdmin: http://115.29.235.41/pgadmin  (or :5050)"

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Exercise the ECS script with synthetic files, real Compose validation and no network or live service changes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+testdir=$(mktemp -d)
+trap 'rm -rf "$testdir"' EXIT
+export MINDRAY_REMOTE_DIR="$testdir/ecs"
+mkdir -p "$testdir"/{bin,ecs/deploy,bundle/web/.next,bundle/scripts}
+cp deploy/docker-compose.ecs.yml "$testdir/ecs/deploy"
+touch "$testdir/ecs/deploy/.env"
+REAL_DOCKER=$(command -v docker)
+export REAL_DOCKER
+export TESTROOT="$testdir"
+export PATH="$testdir/bin:$PATH"
+cat > "$testdir/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+case "$*" in
+ *com.docker.compose.project*) echo deploy ;;
+ *inspect*) echo image ;;
+ 'compose '*config*) "$REAL_DOCKER" "$@";;
+ 'compose '*up*) echo "$*" >> "$TESTROOT/switches";;
+ 'exec mindray-api'*) sha256sum mindray;;
+ 'exec mindray-web'*) cat web/.next/BUILD_ID;;
+ *) exit 1;;
+esac
+DOCKER
+cat > "$testdir/bin/curl" <<'CURL'
+#!/usr/bin/env bash
+case "$*" in
+  *releases/download*) cp "$TESTROOT/test.tar.gz" mindray-linux-amd64.tar.gz ;;
+  *profile) echo 401;;
+  *) echo 200;;
+esac
+CURL
+chmod +x "$testdir"/bin/*
+rev=$(git rev-parse HEAD)
+echo "$rev" > "$testdir/bundle/REVISION"
+echo ok > "$testdir/bundle/web/server.js"
+echo v1 > "$testdir/bundle/web/.next/BUILD_ID"
+touch "$testdir/bundle/"{mindray,goose}
+chmod +x "$testdir/bundle/"{mindray,goose}
+cat > "$testdir/bundle/scripts/goose-up.sh" <<'MIGRATION'
+exit "${MIGRATE:-0}"
+MIGRATION
+tar -C "$testdir/bundle" -czf "$testdir/test.tar.gz" .
+digest=$(sha256sum "$testdir/test.tar.gz"|cut -d' ' -f1)
+run() { bash -s -- owner/repo "build-$rev-123-1" "$1" < scripts/pull-release.sh; }
+run "$digest"
+current="$testdir/ecs/.artifacts/releases/current"
+old=$(readlink "$current")
+if run "$(printf '%064d' 0)"; then exit 1; fi
+if MIGRATE=2 run "$digest"; then exit 1; fi
+[[ $(wc -l < "$testdir/switches") == 1 ]]
+sed -i 's/echo 200/echo 500/' "$testdir/bin/curl"
+echo 'exit 0' > "$testdir/bin/sleep"
+chmod +x "$testdir/bin/sleep"
+if run "$digest"; then exit 1; fi
+[[ "$(readlink "$current")" == "$old" && $(wc -l < "$testdir/switches") == 3 ]]
+tail -1 "$testdir/switches" | grep -F "$old/override.yml"
+echo 'Deployment checks passed'

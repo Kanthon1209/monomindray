@@ -105,4 +105,4 @@ echo DONE
 EOF
 
 rm -f "$tgz"
-step "ECS 同步结束。GitHub Actions 仅手动触发。"
+step "ECS 手动同步结束。"

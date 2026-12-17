@@ -22,7 +22,7 @@
 1. 按改动范围验证。只暂存本次修改，保留用户改动。运行 `task modules:check`，复核提示和暂存差异。交接时只记录目标、路径、验证结果和剩余问题。
 2. 完成修改后自动在本地提交，无需询问。严格遵守[提交规范](CONTRIBUTING.md#提交规范)。标题和正文使用英文 Conventional Commits，标题采用 `type(scope): imperative summary`，例如 `fix(branding): use the official Mindray favicon`，不超过 88 个字符，末尾不加句号。
 3. 每次部署前，在干净的 main 上先执行 `git pull --ff-only origin main`，如有新提交，复核合入内容并重新验证。分支分叉、同步或验证失败时停止发布，保留本地改动，禁止强推或向 legacy 推送。
-4. 按[部署手册](docs/operations/deployment.md)发布，无需询问。全量应用发布用 `task release`，由任务推送后部署。单服务发布前先 `git push origin main`，核对 origin/main 与已验证的 HEAD 一致，再部署对应服务。核验迁移、线上构建和服务状态。日常部署不依赖 Actions。
+4. 按[部署手册](docs/operations/deployment.md)发布，无需询问。运行 `task release` 推送 main 后检查该提交的 GitHub Actions、Release、迁移与线上服务。避免再执行本地同步脚本重复部署。禁止向 legacy 推送。
 5. 无文件变更、仅咨询或只读审查时跳过提交和部署。
 
 汇报改动、验证结果、提交号、部署状态和剩余风险。不得将真实环境配置、凭据、原始业务记录或构建包写入提交和日志。
