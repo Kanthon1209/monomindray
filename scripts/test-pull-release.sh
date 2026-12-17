@@ -92,6 +92,7 @@ current="$testdir/ecs/.artifacts/releases/current"
 old=$(readlink "$current")
 grep -q 'accept-upload .*status=0' "$old/deploy/timings.log"
 run "$digest" --verify-only
+if run "$(printf '%064d' 0)" --verify-only; then exit 1; fi
 if DB_VERSIONS=3 run "$digest" --verify-only; then exit 1; fi
 if run "$(printf '%064d' 0)"; then exit 1; fi
 if DB_VERSIONS=3 MIGRATE=2 run "$digest"; then exit 1; fi
@@ -128,6 +129,14 @@ deploy_mode web web
 deploy_mode web web
 [[ -s "$old/override.yml" ]]
 deploy_mode api api
+# On failed API verification, restore only the API from the last active override.
+last=$(readlink "$current")
+sed -i 's/echo 200/echo 500/' "$testdir/bin/curl"
+if run "$(sha256sum "$testdir/test.tar.gz" | cut -d' ' -f1)" > "$testdir/api-rollback"; then exit 1; fi
+[[ "$(readlink "$current")" == "$last" ]]
+[[ $(tail -2 "$testdir/switches" | grep -c 'force-recreate api$') == 2 ]]
+tail -1 "$testdir/switches" | grep -Fq "$last/override.yml"
+sed -i 's/echo 500/echo 200/' "$testdir/bin/curl"
 [[ $(wc -l < "$testdir/migrations") == "$before" ]]
 DB_VERSIONS=3 deploy_mode full 'api web'
 [[ $(wc -l < "$testdir/migrations") == $((before+1)) ]]
