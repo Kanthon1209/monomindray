@@ -1,6 +1,6 @@
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "next/navigation";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import { type ReviewTab, type DraftState } from "@/features/surveys/review/types";
 import {
   type SurveySubmission,
@@ -20,6 +20,9 @@ export function useReview() {
   const { user } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<ReviewTab>("pending");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
+  const [refresh, setRefresh] = useState(0);
   const [items, setItems] = useState<SurveySubmission[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -40,26 +43,51 @@ export function useReview() {
     }
   }, [user, router]);
 
-  const load = useCallback(async () => {
+  const load = () => {
+    setExpandedId(null);
+    setRefresh((value) => value + 1);
+  };
+
+  const changePage = (next: number) => {
+    setExpandedId(null);
+    setPanelMessage(null);
+    setPage(next);
+  };
+
+  const changeTab = (next: ReviewTab) => {
+    if (next === tab) return;
+    setTab(next);
+    changePage(1);
+    setDrafts({});
+  };
+
+  const changePageSize = (size: number) => {
+    setPageSize(size);
+    changePage(1);
+  };
+
+  useEffect(() => {
+    if (user?.role !== "admin") return;
+    let cancelled = false;
     setLoading(true);
     setError(null);
     const status = tab === "pending" ? "submitted" : "approved";
-    const res = await listSurveySubmissions({ status });
-    if (res.error) setError(res.error);
-    setItems(res.items);
-    setTotal(res.total);
-    setLoading(false);
-  }, [tab]);
-
-  useEffect(() => {
-    if (user?.role === "admin") load();
-  }, [user, load]);
-
-  useEffect(() => {
-    setExpandedId(null);
-    setPanelMessage(null);
-    setDrafts({});
-  }, [tab]);
+    listSurveySubmissions({ status, page, pageSize }).then((res) => {
+      if (cancelled) return;
+      const lastPage = Math.max(1, Math.ceil(res.total / pageSize));
+      if (!res.error && page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      if (res.error) setError(res.error);
+      setItems(res.items);
+      setTotal(res.total);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, tab, page, pageSize, refresh]);
 
   const initDraft = (item: SurveySubmission): DraftState => {
     const existing = draftsRef.current[item.id];
@@ -209,7 +237,7 @@ export function useReview() {
     const res = await approveSurveySubmission(item.id, approveOpts);
     setActingId(null);
     if (res.error) setError(res.error);
-    else await load();
+    else load();
   };
 
   const onReject = async (item: SurveySubmission) => {
@@ -224,7 +252,7 @@ export function useReview() {
     const res = await rejectSurveySubmission(item.id, note);
     setActingId(null);
     if (res.error) setError(res.error);
-    else await load();
+    else load();
   };
 
   const onUnapprove = async (item: SurveySubmission) => {
@@ -251,16 +279,19 @@ export function useReview() {
       }
       return;
     }
-    setExpandedId(null);
     setPanelMessage(res.message || "答卷已回到待审核");
-    await load();
+    load();
   };
 
   return {
     user,
     tab,
     total,
-    setTab,
+    page,
+    setPage: changePage,
+    pageSize,
+    changePageSize,
+    setTab: changeTab,
     load,
     loading,
     error,
