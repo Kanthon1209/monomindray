@@ -1,7 +1,6 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Inbox, RefreshCw, Loader2, Check, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DesktopTable, MobileCardList, MobileCardItem } from "@/components/mobile-data-list";
 import {
   Table,
@@ -24,8 +23,7 @@ export default function SurveyReviewPage() {
     total,
     page,
     setPage,
-    pageSize,
-    changePageSize,
+    pageCount,
     setTab,
     load,
     loading,
@@ -52,10 +50,9 @@ export default function SurveyReviewPage() {
   const selected = items.find((item) => item.id === expandedId);
   const isPending = tab === "pending";
   const emptyLabel = isPending ? "暂无待审答卷" : "暂无已通过记录";
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const busy = loading || actingId !== null;
   const pagination = pageCount > 1 && (
-    <div className="flex items-center gap-2">
+    <div className="mt-3 flex items-center justify-end gap-2">
       <Button
         variant="outline"
         size="sm"
@@ -128,23 +125,6 @@ export default function SurveyReviewPage() {
           </div>
         </CardHeader>
         <CardContent className="px-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <Select
-              value={String(pageSize)}
-              disabled={busy}
-              onValueChange={(value) => changePageSize(Number(value))}
-            >
-              <SelectTrigger className="h-8 w-auto gap-2" aria-label="每页答卷数">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[25, 50, 100, 200].map((size) => (
-                  <SelectItem key={size} value={String(size)}>每页 {size} 份</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {pagination}
-          </div>
           {error && !expandedId ? <p className="mb-3 text-sm text-destructive">{error}</p> : null}
           {panelMessage && !expandedId ? (
             <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -326,7 +306,7 @@ export default function SurveyReviewPage() {
               })
             )}
           </MobileCardList>
-          {pagination && <div className="mt-3 flex justify-end">{pagination}</div>}
+          {pagination}
         </CardContent>
       </Card>
       {selected && (

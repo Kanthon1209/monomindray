@@ -16,12 +16,17 @@ import { useApproveOverwriteDialog } from "@/features/surveys/review/ApproveOver
 import { normalizeSurveyFormAnswers } from "@/features/surveys/answers/validation";
 import { validateSurveyAnswersClient } from "@/features/surveys/answers/validation";
 
+const pageSize = 20;
+
+function pageCountFor(total: number) {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
 export function useReview() {
   const { user } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<ReviewTab>("pending");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
   const [refresh, setRefresh] = useState(0);
   const [items, setItems] = useState<SurveySubmission[]>([]);
   const [total, setTotal] = useState(0);
@@ -61,11 +66,6 @@ export function useReview() {
     setDrafts({});
   };
 
-  const changePageSize = (size: number) => {
-    setPageSize(size);
-    changePage(1);
-  };
-
   useEffect(() => {
     if (user?.role !== "admin") return;
     let cancelled = false;
@@ -74,7 +74,7 @@ export function useReview() {
     const status = tab === "pending" ? "submitted" : "approved";
     listSurveySubmissions({ status, page, pageSize }).then((res) => {
       if (cancelled) return;
-      const lastPage = Math.max(1, Math.ceil(res.total / pageSize));
+      const lastPage = pageCountFor(res.total);
       if (!res.error && page > lastPage) {
         setPage(lastPage);
         return;
@@ -87,7 +87,7 @@ export function useReview() {
     return () => {
       cancelled = true;
     };
-  }, [user, tab, page, pageSize, refresh]);
+  }, [user, tab, page, refresh]);
 
   const initDraft = (item: SurveySubmission): DraftState => {
     const existing = draftsRef.current[item.id];
@@ -289,8 +289,7 @@ export function useReview() {
     total,
     page,
     setPage: changePage,
-    pageSize,
-    changePageSize,
+    pageCount: pageCountFor(total),
     setTab: changeTab,
     load,
     loading,
