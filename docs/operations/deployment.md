@@ -28,13 +28,20 @@
 
 `publish` 创建 `build-<SHA>-<run-id>-<attempt>` Release 并上传归档和 SHA-256。包内 `REVISION`、`API_REVISION`、`BUILD_REVISION` 分别记录部署、API 和前端提交。仓库公开，严禁将生产配置、私钥和真实数据放进产物。
 
-`deploy` 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。未配置代理、下载中断或超过 35 秒时，Actions 从该 Release 取回相同文件，校验后通过 SSH 补传，ECS 再次校验。校验或迁移失败时不会补传。新推送取消旧构建，生产部署串行执行，跳过过时提交。仅当迁移目录、脚本、Goose 二进制均与上一版本相同且数据库内全部已应用的版本号与文件逐一符合时，才跳过 Goose。查询失败或结果不一致时仍运行 Goose。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
+`deploy` 仅部署当前 main。Actions 通过 SSH 发送[部署脚本](../../scripts/pull-release.sh)与校验值，ECS 自行从 GitHub 下载对应版本并验证 SHA-256 和提交号。ECS 在下载前先对本次发布包测速，优先使用预计耗时最短的线路。没有可用线路或下载重试耗尽时，Actions 从该 Release 取回相同文件，校验后通过 SSH 补传，ECS 再次校验。校验或迁移失败时不会补传。新推送取消旧构建，生产部署串行执行，跳过过时提交。仅当迁移目录、脚本、Goose 二进制均与上一版本相同且数据库内全部已应用的版本号与文件逐一符合时，才跳过 Goose。查询失败或结果不一致时仍运行 Goose。保留数据库、代理、监控和服务器配置，不同步服务器 Git 工作树。
 
 ### 首次配置
 
 - 仓库开启 Actions，允许工作流使用 `contents: write` 创建 Release。在 Settings → Secrets and variables → Actions 配置 `SSH_HOST`、`SSH_USER`、`SSH_PRIVATE_KEY`。使用可访问 Docker 和应用目录的专用账号及无交互部署密钥，端口 22。建议将独立核验过的完整 known_hosts 记录放入 `SSH_KNOWN_HOSTS`，主机名须匹配。未配置时每个新 runner 首次连接会接受新主机密钥。
 - 适用于现有 Linux x86_64 ECS，根目录 `/home/kanthon/mindray`，需 Bash、curl、flock、Docker Compose v2、`deploy/.env`、可读取的现用 Compose 文件。保留现有 `mindray-db` 和 Caddy，脚本从运行中的 `mindray-api`、`mindray-web` 解析本地镜像名称并添加固定标签，沿用 API 服务记录的 Compose 配置，每次切换前将运行中 API 的 `/app/etc` 保存在服务器私有版本目录中。迁移沿用 `scripts/goose-up.sh` 的 Alpine 运行环境。ECS 优先使用 `MINDRAY_RELEASE_PROXY`，其次读取部署目录下的 `.artifacts/release-proxy`，再检查 HTTPS / ALL 代理、登录环境、Git 对 github.com 的代理和 Docker 守护进程的代理。非交互 SSH 推荐使用该文件，写入单行完整代理 URL，仅允许部署用户读写（权限 600）。凭据仅保留在服务器。站点健康检查直连本机 Caddy。
 - Node 运行时、系统依赖、API 配置、代理和 Compose 拓扑变更需单独维护。日常发布无需构建或拉取应用镜像。迁移须兼容上一版程序，并在数据库变更前核对备份。
+
+### 发布线路选择
+
+- Actions 把 [测速程序](../../scripts/release-routes.py) 和部署脚本一起发送到 ECS。测速使用 Python 3 和 curl。已有默认代理继续参加测速。若需并行测试多个节点，在服务器将 `.artifacts/release-mihomo.yaml` 链接到部署用户可读的私有 Mihomo 配置，并安装 Mihomo 和 PyYAML。移除该链接即可恢复仅测试默认代理。
+- 程序只使用配置中 `proxies` 列出的独立节点，未展开订阅提供商或代理链。每个节点使用[独立监听端口](https://wiki.metacubex.one/config/inbound/listeners/)，仅监听本机并使用临时口令。运行结束会清理临时实例，原代理和全局选线保持不变。
+- 最多 8 路并发，每条线路请求本次发布包的前 256 KiB，限时 9 秒。只接受返回完整指定范围的 HTTP 206 响应。以首字节耗时加整包字节数除以实测传输速率排序。日志只显示序号、可用数量及测速结果。
+- 最多试下载排名前三的线路，每条限时 75 秒，持续 12 秒低于 128 KiB/s 时提前换线。SSH 补传显示进度，限时 5 分钟。校验失败立即终止，保留线上版本。
 
 ### 验证和故障处理
 

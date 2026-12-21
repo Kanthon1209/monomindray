@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Run from Actions with scoped SSH and Release environment variables.
 set -euo pipefail
+# Send the route probe and deployment script from the same revision.
+if [[ "${1:-}" == --render ]]; then
+  echo "release_routes() { python3 - \"\$@\" <<'RELEASE_ROUTES_PY'"
+  cat scripts/release-routes.py
+  printf '\nRELEASE_ROUTES_PY\n}\n'
+  cat scripts/pull-release.sh
+  exit 0
+fi
+
 head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
 if [[ "$head" != "$GITHUB_SHA" ]]; then
   echo "::notice::Newer main commit detected. Skipping obsolete deployment."
@@ -24,8 +33,10 @@ remote() {
     -o ServerAliveInterval=30 -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking="$check" \
     "$SSH_USER@$SSH_HOST" "$@"
 }
+payload="$RUNNER_TEMP/pull-release.sh"
+bash scripts/ecs-release.sh --render > "$payload"
 deploy() {
-  remote bash -s -- "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_DIGEST" "$@" < scripts/pull-release.sh
+  remote bash -s -- "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RELEASE_DIGEST" "$@" < "$payload"
 }
 if [[ "${1:-}" == --verify-only ]]; then
   deploy --verify-only
@@ -45,6 +56,8 @@ upload=$(remote mktemp /tmp/mindray-release.XXXXXXXXXXXX)
 [[ "$upload" =~ ^/tmp/mindray-release\.[[:alnum:]]{12}$ ]]
 trap 'remote rm -f "$upload" || true; rm -f "$key" "$hosts"' EXIT
 TIMEFORMAT='[timing] ssh-upload %3Rs'
-time remote "cat > $upload" < "$RUNNER_TEMP/$file"
+size=$(stat -c %s "$RUNNER_TEMP/$file")
+echo "Sending $size bytes via SSH (5 minute limit)"
+time remote "timeout 300 dd of=$upload bs=64K status=progress" < "$RUNNER_TEMP/$file"
 TIMEFORMAT='[timing] fallback-deploy %3Rs'
 time deploy "$upload"

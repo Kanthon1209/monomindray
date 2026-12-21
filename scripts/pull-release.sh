@@ -166,17 +166,12 @@ else
   if [[ -z "$proxy" ]]; then
     proxy=$(docker info --format '{{or .HTTPSProxy .HTTPProxy}}' 2>/dev/null || true)
   fi
-  if [[ -z "$proxy" ]]; then
-    echo 'No ECS proxy configured. Requesting SSH delivery.'
+  next_phase proxy-download
+  if ! RELEASE_DEFAULT_PROXY="$proxy" release_routes \
+    "https://github.com/$repo/releases/download/$tag/$file" "$file" "$root/.artifacts/release-mihomo.yaml"; then
+    echo 'ECS routes unavailable. Requesting SSH delivery.'
     exit 42
   fi
-  echo "Pulling $tag via configured ECS proxy"
-  next_phase proxy-download
-  https_proxy="$proxy" curl --proto '=https' --proto-redir '=https' -fsL --connect-timeout 10 --max-time 35 \
-    "https://github.com/$repo/releases/download/$tag/$file" -o "$file" || {
-      echo "Proxy download failed (curl $?)."
-      exit 42
-    }
   unset proxy
 fi
 next_phase checksum

@@ -2,6 +2,7 @@
 # Exercise the ECS script with synthetic files, real Compose validation and no network or live service changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 scripts/test-release-routes.py
 testdir=$(mktemp -d)
 trap 'rm -rf "$testdir"' EXIT
 export MINDRAY_REMOTE_DIR="$testdir/ecs"
@@ -53,7 +54,11 @@ case "$*" in
   *releases/download*)
     [[ "$https_proxy" == "${MINDRAY_RELEASE_PROXY:-http://proxy.invalid:7890}" ]] || exit 1
     [[ -z "${INTERRUPT:-}" ]] || exit 56
-    cp "$TESTROOT/test.tar.gz" mindray-linux-amd64.tar.gz ;;
+    if [[ "$*" == *"--range"* ]]; then
+      printf 'Content-Range: bytes 0-262143/48523193\r\n\r\n206 262144 0.1 0.2'
+    else
+      cp "$TESTROOT/test.tar.gz" mindray-linux-amd64.tar.gz
+    fi ;;
   *profile) echo 401;;
   *) echo 200;;
 esac
@@ -77,12 +82,13 @@ exit "${MIGRATE:-0}"
 MIGRATION
 tar -C "$testdir/bundle" -czf "$testdir/test.tar.gz" .
 digest=$(sha256sum "$testdir/test.tar.gz"|cut -d' ' -f1)
-run() { bash -s -- owner/repo "build-$rev-123-1" "$@" < scripts/pull-release.sh; }
+bash scripts/ecs-release.sh --render > "$testdir/pull-release.sh"
+run() { bash -s -- owner/repo "build-$rev-123-1" "$@" < "$testdir/pull-release.sh"; }
 result=0
 MINDRAY_RELEASE_PROXY=http://override.invalid:7890 INTERRUPT=1 run "$digest" > "$testdir/interrupted" || result=$?
 [[ "$result" == 42 && ! -e "$testdir/switches" ]]
 grep -Eq '^\[timing\] proxy-download [0-9]+ms status=42$' "$testdir/interrupted"
-grep -Fq "Proxy download failed (curl 56)." "$testdir/interrupted"
+grep -Fq "ECS routes unavailable." "$testdir/interrupted"
 if grep -q 'override.invalid' "$testdir/interrupted"; then exit 1; fi
 upload=$(mktemp /tmp/mindray-release.XXXXXXXXXXXX)
 cp "$testdir/test.tar.gz" "$upload"
