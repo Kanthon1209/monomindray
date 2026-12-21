@@ -11,25 +11,36 @@ const colors = [
   "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100",
   "bg-rose-100 text-rose-900 dark:bg-rose-900 dark:text-rose-100",
 ];
-const statuses: Record<string, string> = {
-  todo: "待填写", in_progress: "草稿", submitted: "待审核", approved: "已通过",
-  rejected: "已驳回", cancelled: "已取消",
+const statuses: Record<string, { label: string; dot: string }> = {
+  todo: { label: "待填写", dot: "bg-slate-400" },
+  in_progress: { label: "草稿", dot: "bg-blue-500" },
+  submitted: { label: "待审核", dot: "bg-amber-500" },
+  approved: { label: "已通过", dot: "bg-emerald-500" },
+  rejected: { label: "已驳回", dot: "bg-red-500" },
+  cancelled: { label: "已取消", dot: "bg-zinc-600 dark:bg-zinc-300" },
 };
+
+function clientStatus(item: Client) {
+  return statuses[item.status] ?? { label: "状态未知", dot: "bg-muted-foreground" };
+}
 
 function ClientAvatar({ item }: { item: Client }) {
   const [open, setOpen] = useState(false);
   const name = item.hospitalName || "未命名客户";
+  const status = clientStatus(item);
+  const description = `${name} · ${status.label}`;
   const color = colors[Number(item.hospitalId || item.id) % colors.length];
   const initial = Array.from(name.replace(/^.+?[省市县区](?=.{3})/, ""))[0];
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={name} onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
+        <button type="button" aria-label={description} onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
           className={`relative grid size-8 shrink-0 place-items-center rounded-full border-2 border-card text-xs font-medium transition-transform hover:z-20 hover:-translate-y-0.5 focus-visible:z-10 data-[state=instant-open]:z-10 ${color}`}>
           {initial}
+          <span aria-hidden="true" className={`pointer-events-none absolute bottom-0 left-0 size-2 rounded-full ring-2 ring-card ${status.dot}`} />
         </button>
       </TooltipTrigger>
-      <TooltipContent sideOffset={5} className="max-w-64 break-words">{name}</TooltipContent>
+      <TooltipContent sideOffset={5} className="max-w-64 break-words">{description}</TooltipContent>
     </Tooltip>
   );
 }
@@ -60,7 +71,10 @@ function CollectorRow({ name, clients, empty }: { name: string; clients: Client[
           {clients.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-2 py-2">
               <span className="min-w-0 break-words">{item.hospitalName || "未命名客户"}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{statuses[item.status] || "待填写"}</span>
+              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <span aria-hidden="true" className={`size-2 rounded-full ${clientStatus(item).dot}`} />
+                {clientStatus(item).label}
+              </span>
             </li>
           ))}
         </ul>
