@@ -21,16 +21,25 @@ func (m *surveyModel) AddCampaignAssignments(ctx context.Context, c *SurveyCampa
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var active bool
-	err = tx.QueryRow(ctx, `
-		SELECT status='active' AND distribution_mode='hospital'
-		FROM survey_campaigns WHERE id=$1 FOR UPDATE`, c.Id).Scan(&active)
-	if err == pgx.ErrNoRows || (err == nil && !active) {
-		return ErrCampaignNotAssignable
-	}
+	// Invalidate open editors even when an older client uses append-only allocation.
+	tag, err := tx.Exec(ctx, `UPDATE survey_campaigns SET updated_at=NOW()
+        WHERE id=$1 AND status='active' AND distribution_mode='hospital'`, c.Id)
 	if err != nil {
 		return err
 	}
+	if tag.RowsAffected() != 1 {
+		return ErrCampaignNotAssignable
+	}
+	if err := checkNewHospitals(ctx, tx, c.Id, specs); err != nil {
+		return err
+	}
+	if err := insertCampaignAssignments(ctx, tx, c.Id, c, specs); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func checkNewHospitals(ctx context.Context, tx pgx.Tx, campaignID int64, specs []SurveyAssignmentSpec) error {
 	if len(specs) > 0 {
 		ids := make([]int64, len(specs))
 		for i, spec := range specs {
@@ -39,17 +48,14 @@ func (m *surveyModel) AddCampaignAssignments(ctx context.Context, c *SurveyCampa
 		var exists bool
 		if err := tx.QueryRow(ctx, `
 			SELECT EXISTS(SELECT 1 FROM survey_assignments
-			WHERE campaign_id=$1 AND hospital_id=ANY($2::bigint[]))`, c.Id, ids).Scan(&exists); err != nil {
+			WHERE campaign_id=$1 AND hospital_id=ANY($2::bigint[]))`, campaignID, ids).Scan(&exists); err != nil {
 			return err
 		}
 		if exists {
 			return ErrHospitalAlreadyAssigned
 		}
 	}
-	if err := insertCampaignAssignments(ctx, tx, c.Id, c, specs); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 func IsCollectorChoice(mode string) bool {

@@ -7,6 +7,7 @@ export interface SurveyCampaign {
   templateCode?: string;
   templateTitle?: string;
   title: string;
+  revision: string;
   description?: string;
   dueAt?: string;
   status: string;
@@ -49,6 +50,7 @@ export function mapCampaign(raw: Schema["SurveyCampaignInfo"]): SurveyCampaign {
     templateCode: raw.templateCode || undefined,
     templateTitle: raw.templateTitle || undefined,
     title: raw.title,
+    revision: raw.revision,
     description: raw.description || undefined,
     dueAt: raw.dueAt || undefined,
     status: raw.status,
@@ -114,9 +116,9 @@ export async function createSurveyCampaign(
   return { campaign: mapCampaign(data!.campaign) };
 }
 
-export async function addCampaignAssignments(id: string, allocations: Schema["SurveyCampaignAllocation"][]) {
-  const { data, error } = await apiFetch("AddSurveyCampaignAssignments", {
-    path: { id }, body: { allocations },
+export async function updateSurveyCampaign(id: string, body: Schema["UpdateSurveyCampaignRequest"]) {
+  const { data, error } = await apiFetch("UpdateSurveyCampaign", {
+    path: { id }, body,
   });
   if (error) return { error };
   return { campaign: mapCampaign(data!.campaign) };

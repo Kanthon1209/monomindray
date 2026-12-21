@@ -3,6 +3,7 @@ package logic
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"mindray/internal/model"
 	"mindray/internal/types"
@@ -31,7 +32,7 @@ func toSurveyCampaignInfo(c *model.SurveyCampaign, assigns []types.SurveyAssignm
 		AssignmentCount: c.AssignmentCount, ApprovedCount: c.ApprovedCount,
 		PendingReviewCount: c.PendingReviewCount, RejectedCount: c.RejectedCount,
 		OpenSlotCount: c.OpenSlotCount, ProgressStatus: campaignProgressStatus(c),
-		CreatedAt: formatTime(c.CreatedAt),
+		CreatedAt: formatTime(c.CreatedAt), Revision: c.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		MemberIds: c.MemberIDs, AssigneeNames: c.AssigneeNames, Assignments: assigns,
 	}
 	if c.DueAt != nil {

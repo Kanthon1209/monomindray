@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -21,7 +21,7 @@ function CollectorPicker({ plan }: { plan: AllocationState }) {
         <div className="grid max-h-32 overflow-y-auto p-1 sm:grid-cols-2">
           {!matches.length && <p className="p-2 text-sm text-muted-foreground">未找到采集员</p>}
           {matches.map((user) => {
-            const locked = plan.original.includes(user.id) || !!plan.added[user.id]?.length;
+            const locked = !!plan.clients[user.id]?.length;
             return (
               <label key={user.id}
                 className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted has-[:checked]:bg-primary/5 has-[:disabled]:cursor-default">
@@ -44,10 +44,9 @@ const statuses: Record<string, string> = {
   rejected: "已驳回", cancelled: "已取消",
 };
 
-export function CampaignAllocation({ plan, name }: { plan: AllocationState; name: string }) {
-  const { activeId, nameOf, added, existing, readOnly } = plan;
-  const current = existing.filter((item) => item.assigneeId === activeId);
-  const pending = added[activeId] || [];
+export function CampaignAllocation({ plan }: { plan: AllocationState }) {
+  const { activeId, nameOf, clients, readOnly } = plan;
+  const current = clients[activeId] || [];
   return (
     <>
       {!readOnly && <CollectorPicker plan={plan} />}
@@ -55,49 +54,54 @@ export function CampaignAllocation({ plan, name }: { plan: AllocationState; name
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-medium">客户分配</h3>
-            <span className="text-xs text-muted-foreground">共 {existing.length + plan.newCount} 家</span>
+            <span className="text-xs text-muted-foreground">共 {plan.total} 家</span>
           </div>
           <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
             {plan.members.map((id) => {
-              const count = existing.filter((item) => item.assigneeId === id).length + (added[id]?.length || 0);
+              const count = clients[id]?.length || 0;
               return (
                 <button type="button" key={id} aria-pressed={id === activeId} onClick={() => plan.setActiveId(id)}
                   className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5 aria-pressed:text-primary">
-                  {nameOf(id)}<span className={count ? "text-xs tabular-nums" : "text-xs text-destructive"}>{count ? `${count} 家` : "待分配"}</span>
+                  {nameOf(id)}<span className={count ? "text-xs tabular-nums" : "text-xs text-destructive"}>{count ? `${count} 家` : plan.incomplete.includes(id) ? "待分配" : "0 家"}</span>
                 </button>
               );
             })}
           </div>
           <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
             <p className="text-sm font-medium">{nameOf(activeId)}负责的客户</p>
-            {!readOnly && <ClientSearch key={activeId} plan={plan} name={name} />}
-            {!pending.length && !current.length && (
-              <p className="text-sm text-muted-foreground">尚未分配客户</p>
+            {!readOnly && <ClientSearch key={activeId} plan={plan} />}
+            {!current.length && (
+              <p className="text-sm text-muted-foreground">
+                {plan.unassigned.includes(activeId) && !plan.incomplete.includes(activeId)
+                  ? "保存后，该采集员将退出本任务。也可继续分配客户。" : "尚未分配客户"}
+              </p>
             )}
             <ul className="max-h-56 divide-y overflow-y-auto text-sm">
-              {pending.map((client) => (
-                <li key={client.id} className="flex items-center gap-2 py-1">
-                  <Check className="size-4 shrink-0 text-emerald-600" />
-                  <span className="min-w-0 flex-1 break-words">{client.name}</span>
-                  {plan.members.length > 1 ? (
-                    <select aria-label={`调整${client.name}的采集员`} value={activeId}
-                      className="max-w-28 rounded-md border bg-background px-1 py-1.5 text-xs"
-                      onChange={(e) => plan.moveClient(client, e.target.value)}>
-                      {plan.members.map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
-                    </select>
-                  ) : <Badge variant="success">新增</Badge>}
-                  <button type="button" aria-label={`移除${client.name}`} className="rounded p-2 hover:bg-muted"
-                    onClick={() => plan.removeClient(client.id)}><X className="size-4" /></button>
-                </li>
-              ))}
-              {current.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-2 py-2">
-                  <span className="min-w-0 flex-1 break-words">{item.hospitalName || "未命名客户"}</span>
-                  <Badge variant={item.status === "approved" ? "success" : item.status === "rejected" ? "destructive" : "secondary"}>
-                    {statuses[item.status] || "待填写"}
-                  </Badge>
-                </li>
-              ))}
+              {current.map((client) => {
+                const row = client.original;
+                const editable = !readOnly && plan.canEdit(client);
+                const status = !row ? "新增" : row.assigneeId !== activeId ? "转入" : statuses[row.status] || "待填写";
+                return (
+                  <li key={row ? `assignment-${row.id}` : client.id} className="flex items-center gap-2 py-1.5">
+                    <span className="min-w-0 flex-1 break-words">{client.name}</span>
+                    <Badge variant={!row || row.status === "approved" ? "success" : row.status === "rejected" ? "destructive" : "secondary"}>
+                      {status}
+                    </Badge>
+                    {editable && plan.members.length > 1 && (
+                      <select aria-label={`调整${client.name}的采集员`} value={activeId}
+                        className="max-w-24 rounded-md border bg-background px-1 py-1.5 text-xs"
+                        onChange={(e) => plan.moveClient(client, e.target.value)}>
+                        {plan.members.map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
+                      </select>
+                    )}
+                    {editable && (
+                      <button type="button" aria-label={`移除${client.name}`} title="移除分配"
+                        className="rounded p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => plan.moveClient(client)}><X className="size-4" /></button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>

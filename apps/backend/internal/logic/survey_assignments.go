@@ -92,6 +92,9 @@ func (l *SurveyLogic) SaveDraft(id int64, req *types.SaveSurveyAnswersRequest) (
 	}
 	sub, err := l.svcCtx.SurveyModel.UpsertDraft(l.ctx, id, uid, answers, hid)
 	if err != nil {
+		if err == model.ErrAssignmentChanged {
+			return nil, NewCodeError(409, "任务分配或状态已变化，请刷新任务列表")
+		}
 		if strings.Contains(err.Error(), "locked") {
 			return nil, NewCodeError(409, "答卷已提交或已通过，无法再存草稿")
 		}
@@ -133,6 +136,9 @@ func (l *SurveyLogic) Submit(id int64, req *types.SaveSurveyAnswersRequest) (*ty
 	}
 	sub, err := l.svcCtx.SurveyModel.Submit(l.ctx, id, uid, answers, hid)
 	if err != nil {
+		if err == model.ErrAssignmentChanged {
+			return nil, NewCodeError(409, "任务分配或状态已变化，请刷新任务列表")
+		}
 		if strings.Contains(err.Error(), "locked") {
 			return nil, NewCodeError(409, "答卷已提交，请返回任务列表查看")
 		}

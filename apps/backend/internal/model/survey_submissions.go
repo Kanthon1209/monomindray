@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -78,6 +79,20 @@ func extractHospitalNameFromAnswerMap(answers map[string]any) string {
 	return ""
 }
 
+var ErrAssignmentChanged = errors.New("assignment changed")
+
+func lockCollectorAssignment(ctx context.Context, tx pgx.Tx, id, collectorID int64) error {
+	var owner int64
+	err := tx.QueryRow(ctx, `SELECT a.assignee_id FROM survey_assignments a
+        JOIN survey_campaigns c ON c.id=a.campaign_id
+        WHERE a.id=$1 AND a.status IN ('todo','in_progress','rejected') AND c.status='active'
+        FOR UPDATE OF a`, id).Scan(&owner)
+	if err == pgx.ErrNoRows || (err == nil && owner != collectorID) {
+		return ErrAssignmentChanged
+	}
+	return err
+}
+
 func (m *surveyModel) UpsertDraft(ctx context.Context, assignmentID, collectorID int64, answers map[string]any, hospitalID *int64) (*SurveySubmission, error) {
 	if hospitalID != nil && *hospitalID <= 0 {
 		hospitalID = nil
@@ -91,6 +106,9 @@ func (m *surveyModel) UpsertDraft(ctx context.Context, assignmentID, collectorID
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
+	if err := lockCollectorAssignment(ctx, tx, assignmentID, collectorID); err != nil {
+		return nil, err
+	}
 
 	var id int64
 	err = tx.QueryRow(ctx, `
@@ -137,6 +155,9 @@ func (m *surveyModel) Submit(ctx context.Context, assignmentID, collectorID int6
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
+	if err := lockCollectorAssignment(ctx, tx, assignmentID, collectorID); err != nil {
+		return nil, err
+	}
 
 	var id int64
 	err = tx.QueryRow(ctx, `

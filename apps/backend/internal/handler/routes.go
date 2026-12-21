@@ -100,6 +100,7 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 		{Method: http.MethodGet, Path: "/api/v1/surveys/collector-progress/export", Handler: ListCollectorProgressExportHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/api/v1/surveys/campaigns", Handler: CreateSurveyCampaignHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/api/v1/surveys/campaigns/:id", Handler: GetSurveyCampaignHandler(svcCtx)},
+		{Method: http.MethodPut, Path: "/api/v1/surveys/campaigns/:id", Handler: UpdateSurveyCampaignHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/api/v1/surveys/campaigns/:id/assignments", Handler: AddSurveyCampaignAssignmentsHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/api/v1/surveys/campaigns/:id/close", Handler: CloseSurveyCampaignHandler(svcCtx)},
 		{Method: http.MethodDelete, Path: "/api/v1/surveys/campaigns/:id", Handler: DeleteSurveyCampaignHandler(svcCtx)},

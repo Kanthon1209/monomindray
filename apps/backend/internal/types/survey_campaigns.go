@@ -30,6 +30,7 @@ type (
 		RejectedCount      int                     `json:"rejectedCount"`
 		OpenSlotCount      int                     `json:"openSlotCount"`
 		ProgressStatus     string                  `json:"progressStatus,omitempty"`
+		Revision           string                  `json:"revision"`
 		CreatedAt          string                  `json:"createdAt,omitempty"`
 		MemberIds          []int64                 `json:"memberIds,omitempty"`
 		AssigneeNames      []string                `json:"assigneeNames,omitempty"`
@@ -41,6 +42,17 @@ type (
 	}
 	AddSurveyCampaignAssignmentsRequest struct {
 		Allocations []SurveyCampaignAllocation `json:"allocations"`
+	}
+	SurveyCampaignTransfer struct {
+		AssignmentId int64 `json:"assignmentId"`
+		AssigneeId   int64 `json:"assigneeId"`
+	}
+	UpdateSurveyCampaignRequest struct {
+		Title     string                     `json:"title"`
+		Revision  string                     `json:"revision"`
+		Additions []SurveyCampaignAllocation `json:"additions,optional"`
+		Transfers []SurveyCampaignTransfer   `json:"transfers,optional"`
+		Removals  []int64                    `json:"removals,optional"`
 	}
 	CreateSurveyCampaignRequest struct {
 		TemplateId  int64             `json:"templateId"`

@@ -680,7 +680,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetSurveyCampaign"];
-        put?: never;
+        put: operations["UpdateSurveyCampaign"];
         post?: never;
         delete: operations["DeleteSurveyCampaign"];
         options?: never;
@@ -1508,6 +1508,7 @@ export interface components {
             pendingReviewCount: number;
             progressStatus?: string;
             rejectedCount: number;
+            revision: string;
             status: string;
             templateCode?: string;
             templateId: number;
@@ -1516,6 +1517,10 @@ export interface components {
         };
         SurveyCampaignResponse: {
             campaign: components["schemas"]["SurveyCampaignInfo"];
+        };
+        SurveyCampaignTransfer: {
+            assigneeId: number;
+            assignmentId: number;
         };
         SurveyHospitalPrefillResponse: {
             ambiguous?: boolean;
@@ -1572,6 +1577,13 @@ export interface components {
             scope?: string;
             tags?: string[];
             year?: number;
+        };
+        UpdateSurveyCampaignRequest: {
+            additions?: components["schemas"]["SurveyCampaignAllocation"][];
+            removals?: number[];
+            revision: string;
+            title: string;
+            transfers?: components["schemas"]["SurveyCampaignTransfer"][];
         };
         UpdateSurveySubmissionAnswersRequest: {
             answers: {
@@ -3629,6 +3641,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyCampaignResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateSurveyCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSurveyCampaignRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

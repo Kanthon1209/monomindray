@@ -252,6 +252,10 @@ export const routes = {
     "GET",
     "/api/v1/surveys/campaigns/{id}"
   ],
+  "UpdateSurveyCampaign": [
+    "PUT",
+    "/api/v1/surveys/campaigns/{id}"
+  ],
   "AddSurveyCampaignAssignments": [
     "POST",
     "/api/v1/surveys/campaigns/{id}/assignments"

@@ -86,14 +86,7 @@ func (l *SurveyLogic) AddCampaignAssignments(id int64, req *types.AddSurveyCampa
 	if c.Status != "active" || c.DistributionMode != "hospital" {
 		return nil, NewCodeError(409, "仅进行中的专项任务可追加分配")
 	}
-	tpl, err := l.svcCtx.SurveyModel.FindTemplateById(l.ctx, c.TemplateId)
-	if err != nil {
-		return nil, ErrInternal
-	}
-	if tpl == nil || tpl.Status != "active" {
-		return nil, NewCodeError(409, "问卷模板已停用")
-	}
-	members, specs, err := l.prepareAllocations(tpl, req.Allocations)
+	members, specs, err := l.prepareCampaignAdditions(c, req.Allocations)
 	if err != nil {
 		return nil, err
 	}
@@ -109,4 +102,15 @@ func (l *SurveyLogic) AddCampaignAssignments(id int64, req *types.AddSurveyCampa
 		l.Errorf("add campaign assignments: %v", err)
 		return nil, ErrInternal
 	}
+}
+
+func (l *SurveyLogic) prepareCampaignAdditions(c *model.SurveyCampaign, groups []types.SurveyCampaignAllocation) ([]int64, []model.SurveyAssignmentSpec, error) {
+	tpl, err := l.svcCtx.SurveyModel.FindTemplateById(l.ctx, c.TemplateId)
+	if err != nil {
+		return nil, nil, ErrInternal
+	}
+	if tpl == nil || tpl.Status != "active" {
+		return nil, nil, NewCodeError(409, "问卷模板已停用")
+	}
+	return l.prepareAllocations(tpl, groups)
 }

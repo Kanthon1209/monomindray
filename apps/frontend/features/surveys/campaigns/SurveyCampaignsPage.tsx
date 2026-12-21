@@ -226,13 +226,15 @@ function SurveyCampaignsPage() {
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] sm:max-w-[min(46rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b px-6 py-5 pr-10">
             <DialogTitle className="break-words">
-              {state.managing?.title || (state.distributionMode === "hospital" ? "新建专项采集" : "自由采集")}
+              {state.managing?.status === "active" ? "编辑专项采集" : state.managing?.title || (state.distributionMode === "hospital" ? "新建专项采集" : "自由采集")}
             </DialogTitle>
             <DialogDescription>
               {state.managing
-                ? `${state.managing.templateTitle || "专项采集"} · ${state.managing.memberIds.length} 人 · ${state.managing.assignmentCount} 家客户`
+                ? state.managing.status === "active"
+                  ? `${state.managing.templateTitle || "专项采集"} · 可修改任务名称，或选择采集员调整客户。`
+                  : `${state.managing.templateTitle || "专项采集"} · ${state.managing.memberIds.length} 人 · ${state.managing.assignmentCount} 家客户`
                 : state.distributionMode === "hospital"
-                  ? "每名采集员至少分配一家客户，发放后可以追加。"
+                  ? "每名采集员至少分配一家客户，发放后可调整待填写的客户。"
                   : "一名采集员，自行选择或填写客户。"}
             </DialogDescription>
           </DialogHeader>

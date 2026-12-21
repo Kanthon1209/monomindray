@@ -6,7 +6,7 @@ import { searchHospitalsForSurvey, type HospitalSearchOption } from "../hospital
 import type { AllocationState } from "./useAllocation";
 import { NewClientDialog } from "./NewClientDialog";
 
-export function ClientSearch({ plan, name }: { plan: AllocationState; name: string }) {
+export function ClientSearch({ plan }: { plan: AllocationState }) {
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [result, setResult] = useState<{ term: string; items: HospitalSearchOption[]; error?: string }>();
@@ -25,22 +25,17 @@ export function ClientSearch({ plan, name }: { plan: AllocationState; name: stri
   }, [term]);
 
   const matches = result?.term === term ? result : undefined;
-  const next = plan.unassigned.find((id) => id !== plan.activeId);
-  const pending = plan.added[plan.activeId] || [];
+  const next = plan.incomplete.find((id) => id !== plan.activeId);
+  const current = plan.clients[plan.activeId] || [];
   const canCreate = term && matches && !matches.error;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-36 flex-1">
-          <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
-          <Input className="bg-card pl-9" type="search" placeholder="搜索客户，可用空格分隔关键词"
-            aria-label="搜索客户名称" autoComplete="off" maxLength={200}
-            value={query} onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-        </div>
-        <Button type="button" variant="outline" size="sm" disabled={!name} onClick={() => setQuery(name)}>
-          用任务名搜索
-        </Button>
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
+        <Input className="bg-card pl-9" type="search" placeholder="搜索客户名称，可用空格分隔关键词"
+          aria-label="搜索客户名称" autoComplete="off" maxLength={200}
+          value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
       </div>
       {term && (
         <div className="rounded-lg border bg-card p-1">
@@ -51,12 +46,12 @@ export function ClientSearch({ plan, name }: { plan: AllocationState; name: stri
               </p>
             ) : matches.items.map((client) => {
               const owner = plan.owners.get(client.id);
-              const selected = pending.some((item) => item.id === client.id);
+              const selected = current.find((item) => item.id === client.id && plan.canEdit(item));
               return (
                 <label key={client.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted has-[:disabled]:cursor-default has-[:disabled]:text-muted-foreground">
                   <input type="checkbox" className="size-4 shrink-0" disabled={!!owner && !selected}
-                    checked={selected || owner === plan.activeId}
-                    onChange={() => selected ? plan.removeClient(client.id) : plan.addClient(client)} />
+                    checked={owner === plan.activeId}
+                    onChange={() => selected ? plan.moveClient(selected) : plan.addClient(client)} />
                   <span className="min-w-0 flex-1 break-words">{client.name}
                     <span className="block text-xs text-muted-foreground">
                       {[client.province, client.city, client.district].filter(Boolean).join(" ")}
@@ -69,7 +64,7 @@ export function ClientSearch({ plan, name }: { plan: AllocationState; name: stri
           </div>
           {canCreate && (
             <div className="flex flex-wrap items-center justify-between gap-1 border-t px-2 pt-1">
-              <span className="text-xs text-muted-foreground">{matches.items.length ? "请先核对名称和所在城市" : "没有对应客户？"}</span>
+              <span className="text-xs text-muted-foreground">{matches.items.length ? "请先核对已有客户" : "没有对应客户？"}</span>
               <Button size="sm" type="button" variant="ghost" onClick={() => setCreating(true)}>
                 <Plus className="size-4" />新建客户
               </Button>

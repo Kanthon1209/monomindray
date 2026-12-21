@@ -2294,6 +2294,9 @@
           "rejectedCount": {
             "type": "integer"
           },
+          "revision": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -2319,7 +2322,8 @@
           "approvedCount",
           "pendingReviewCount",
           "rejectedCount",
-          "openSlotCount"
+          "openSlotCount",
+          "revision"
         ],
         "type": "object"
       },
@@ -2331,6 +2335,21 @@
         },
         "required": [
           "campaign"
+        ],
+        "type": "object"
+      },
+      "SurveyCampaignTransfer": {
+        "properties": {
+          "assigneeId": {
+            "type": "integer"
+          },
+          "assignmentId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "assigneeId"
         ],
         "type": "object"
       },
@@ -2515,6 +2534,39 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "UpdateSurveyCampaignRequest": {
+        "properties": {
+          "additions": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyCampaignAllocation"
+            },
+            "type": "array"
+          },
+          "removals": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyCampaignTransfer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "revision"
+        ],
         "type": "object"
       },
       "UpdateSurveySubmissionAnswersRequest": {
@@ -5737,6 +5789,57 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyCampaignResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      },
+      "put": {
+        "operationId": "UpdateSurveyCampaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSurveyCampaignRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

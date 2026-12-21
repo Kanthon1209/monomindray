@@ -127,6 +127,7 @@ type SurveyModel interface {
 	CountCampaignsByTemplate(ctx context.Context, templateID int64, statuses []string) (int64, error)
 
 	CreateCampaignWithAssignments(ctx context.Context, c *SurveyCampaign, specs []SurveyAssignmentSpec) (int64, error)
+	UpdateCampaign(ctx context.Context, c *SurveyCampaign, edits CampaignEdits) error
 	AddCampaignAssignments(ctx context.Context, c *SurveyCampaign, specs []SurveyAssignmentSpec) error
 	ListCampaigns(ctx context.Context, f SurveyCampaignFilter) ([]SurveyCampaign, int64, error)
 	FindCampaignById(ctx context.Context, id int64) (*SurveyCampaign, error)
