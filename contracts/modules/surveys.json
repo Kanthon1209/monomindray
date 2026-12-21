@@ -452,6 +452,9 @@
           "assigneeName": {
             "type": "string"
           },
+          "deletionRevision": {
+            "type": "string"
+          },
           "hospitalId": {
             "type": "integer"
           },
@@ -582,6 +585,15 @@
             },
             "type": "array"
           },
+          "answerDeletions": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyAnswerDeletion"
+            },
+            "type": "array"
+          },
+          "deletionConfirmation": {
+            "type": "string"
+          },
           "removals": {
             "items": {
               "type": "integer"
@@ -603,6 +615,21 @@
         },
         "required": [
           "title",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "SurveyAnswerDeletion": {
+        "properties": {
+          "assignmentId": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignmentId",
           "revision"
         ],
         "type": "object"

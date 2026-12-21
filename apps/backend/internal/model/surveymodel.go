@@ -46,29 +46,30 @@ type SurveyCampaign struct {
 }
 
 type SurveyAssignment struct {
-	Id               int64
-	CampaignId       int64
-	AssigneeId       int64
-	HospitalId       *int64
-	HospitalName     string
-	Status           string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	CampaignTitle    string
-	CampaignStatus   string
-	DistributionMode string
-	DueAt            *time.Time
-	CampaignDefaults map[string]string
-	LockedKeys       []string
-	AssigneeName     string
-	AssigneeEmail    string
-	TemplateId       int64
-	TemplateCode     string
-	TemplateTitle    string
-	Schema           json.RawMessage
-	SubmissionId     *int64
-	SubmissionStatus string
-	ListAnswers      map[string]any
+	Id                  int64
+	CampaignId          int64
+	AssigneeId          int64
+	HospitalId          *int64
+	HospitalName        string
+	Status              string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	CampaignTitle       string
+	CampaignStatus      string
+	DistributionMode    string
+	DueAt               *time.Time
+	CampaignDefaults    map[string]string
+	LockedKeys          []string
+	AssigneeName        string
+	AssigneeEmail       string
+	TemplateId          int64
+	TemplateCode        string
+	TemplateTitle       string
+	Schema              json.RawMessage
+	SubmissionId        *int64
+	SubmissionUpdatedAt *time.Time
+	SubmissionStatus    string
+	ListAnswers         map[string]any
 }
 
 type SurveySubmission struct {

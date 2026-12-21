@@ -35,6 +35,30 @@ func TestValidateCampaignEdits(t *testing.T) {
 	}
 }
 
+func TestCampaignAnswerDeletionConfirmation(t *testing.T) {
+	type request = types.UpdateSurveyCampaignRequest
+	deletion := types.SurveyAnswerDeletion{AssignmentId: 1, Revision: "current"}
+	one := []types.SurveyAnswerDeletion{deletion}
+	valid := request{Title: "task", AnswerDeletions: one, DeletionConfirmation: "删除1份答卷", Removals: []int64{2}}
+	if err := validateCampaignEdits(&valid); err != nil {
+		t.Fatal(err)
+	}
+	for name, req := range map[string]request{
+		"no confirmation":  {Title: "task", AnswerDeletions: one},
+		"wrong count":      {Title: "task", AnswerDeletions: one, DeletionConfirmation: "删除2份答卷"},
+		"missing revision": {Title: "task", AnswerDeletions: []types.SurveyAnswerDeletion{{AssignmentId: 1}}, DeletionConfirmation: "删除1份答卷"},
+		"duplicate":        {Title: "task", AnswerDeletions: []types.SurveyAnswerDeletion{deletion, deletion}, DeletionConfirmation: "删除2份答卷"},
+		"also removed":     {Title: "task", AnswerDeletions: one, DeletionConfirmation: "删除1份答卷", Removals: []int64{1}},
+		"also transferred": {Title: "task", AnswerDeletions: one, DeletionConfirmation: "删除1份答卷", Transfers: []types.SurveyCampaignTransfer{{AssignmentId: 1, AssigneeId: 2}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if validateCampaignEdits(&req) == nil {
+				t.Fatal("unsafe deletion accepted")
+			}
+		})
+	}
+}
+
 type campaignEditStore struct {
 	model.SurveyModel
 	campaign model.SurveyCampaign

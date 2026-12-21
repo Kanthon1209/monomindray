@@ -14,9 +14,10 @@ var (
 )
 
 type CampaignEdits struct {
-	Additions []SurveyAssignmentSpec
-	Transfers map[int64]int64 // assignment ID to new collector
-	Removals  []int64
+	AnswerDeletions []SurveyAnswerDeletion
+	Additions       []SurveyAssignmentSpec
+	Transfers       map[int64]int64 // assignment ID to new collector
+	Removals        []int64
 }
 
 func (m *surveyModel) UpdateCampaign(ctx context.Context, c *SurveyCampaign, edits CampaignEdits) error {
@@ -36,7 +37,7 @@ func (m *surveyModel) UpdateCampaign(ctx context.Context, c *SurveyCampaign, edi
 	if tag.RowsAffected() != 1 {
 		return ErrCampaignChanged
 	}
-	if len(edits.Transfers)+len(edits.Removals)+len(edits.Additions) == 0 {
+	if len(edits.Transfers)+len(edits.Removals)+len(edits.Additions)+len(edits.AnswerDeletions) == 0 {
 		return tx.Commit(ctx)
 	}
 	// A removed hospital cannot be re-added in this request to bypass transfer safeguards.
@@ -59,6 +60,11 @@ func (m *surveyModel) UpdateCampaign(ctx context.Context, c *SurveyCampaign, edi
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM survey_assignments WHERE id=$1`, assignmentID); err != nil {
+			return err
+		}
+	}
+	for _, item := range edits.AnswerDeletions {
+		if err := deleteCampaignAnswer(ctx, tx, c.Id, item); err != nil {
 			return err
 		}
 	}

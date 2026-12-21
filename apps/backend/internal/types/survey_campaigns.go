@@ -11,6 +11,7 @@ type (
 		Status           string `json:"status"`
 		SubmissionId     *int64 `json:"submissionId,omitempty"`
 		SubmissionStatus string `json:"submissionStatus,omitempty"`
+		DeletionRevision string `json:"deletionRevision,omitempty"`
 	}
 	SurveyCampaignInfo struct {
 		Id                 int64                   `json:"id"`
@@ -47,12 +48,18 @@ type (
 		AssignmentId int64 `json:"assignmentId"`
 		AssigneeId   int64 `json:"assigneeId"`
 	}
+	SurveyAnswerDeletion struct {
+		AssignmentId int64  `json:"assignmentId"`
+		Revision     string `json:"revision"`
+	}
 	UpdateSurveyCampaignRequest struct {
-		Title     string                     `json:"title"`
-		Revision  string                     `json:"revision"`
-		Additions []SurveyCampaignAllocation `json:"additions,optional"`
-		Transfers []SurveyCampaignTransfer   `json:"transfers,optional"`
-		Removals  []int64                    `json:"removals,optional"`
+		AnswerDeletions      []SurveyAnswerDeletion     `json:"answerDeletions,optional"`
+		DeletionConfirmation string                     `json:"deletionConfirmation,optional"`
+		Title                string                     `json:"title"`
+		Revision             string                     `json:"revision"`
+		Additions            []SurveyCampaignAllocation `json:"additions,optional"`
+		Transfers            []SurveyCampaignTransfer   `json:"transfers,optional"`
+		Removals             []int64                    `json:"removals,optional"`
 	}
 	CreateSurveyCampaignRequest struct {
 		TemplateId  int64             `json:"templateId"`

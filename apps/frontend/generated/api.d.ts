@@ -1448,10 +1448,15 @@ export interface components {
         SuggestDeviceBrandsResponse: {
             items: string[];
         };
+        SurveyAnswerDeletion: {
+            assignmentId: number;
+            revision: string;
+        };
         SurveyAssignmentBrief: {
             assigneeEmail?: string;
             assigneeId: number;
             assigneeName?: string;
+            deletionRevision?: string;
             hospitalId?: number;
             hospitalName?: string;
             id: number;
@@ -1580,6 +1585,8 @@ export interface components {
         };
         UpdateSurveyCampaignRequest: {
             additions?: components["schemas"]["SurveyCampaignAllocation"][];
+            answerDeletions?: components["schemas"]["SurveyAnswerDeletion"][];
+            deletionConfirmation?: string;
             removals?: number[];
             revision: string;
             title: string;

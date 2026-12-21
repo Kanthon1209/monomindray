@@ -2094,6 +2094,21 @@
         ],
         "type": "object"
       },
+      "SurveyAnswerDeletion": {
+        "properties": {
+          "assignmentId": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "revision"
+        ],
+        "type": "object"
+      },
       "SurveyAssignmentBrief": {
         "properties": {
           "assigneeEmail": {
@@ -2103,6 +2118,9 @@
             "type": "integer"
           },
           "assigneeName": {
+            "type": "string"
+          },
+          "deletionRevision": {
             "type": "string"
           },
           "hospitalId": {
@@ -2543,6 +2561,15 @@
               "$ref": "#/components/schemas/SurveyCampaignAllocation"
             },
             "type": "array"
+          },
+          "answerDeletions": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyAnswerDeletion"
+            },
+            "type": "array"
+          },
+          "deletionConfirmation": {
+            "type": "string"
           },
           "removals": {
             "items": {

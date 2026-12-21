@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -58,7 +58,7 @@ export function CampaignAllocation({ plan }: { plan: AllocationState }) {
           </div>
           <div className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
             {plan.members.map((id) => {
-              const count = clients[id]?.length || 0;
+              const count = plan.counts.get(id) || 0;
               return (
                 <button type="button" key={id} aria-pressed={id === activeId} onClick={() => plan.setActiveId(id)}
                   className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5 aria-pressed:text-primary">
@@ -70,7 +70,7 @@ export function CampaignAllocation({ plan }: { plan: AllocationState }) {
           <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
             <p className="text-sm font-medium">{nameOf(activeId)}负责的客户</p>
             {!readOnly && <ClientSearch key={activeId} plan={plan} />}
-            {!current.length && (
+            {!plan.counts.has(activeId) && (
               <p className="text-sm text-muted-foreground">
                 {plan.unassigned.includes(activeId) && !plan.incomplete.includes(activeId)
                   ? "保存后，该采集员将退出本任务。也可继续分配客户。" : "尚未分配客户"}
@@ -80,13 +80,24 @@ export function CampaignAllocation({ plan }: { plan: AllocationState }) {
               {current.map((client) => {
                 const row = client.original;
                 const editable = !readOnly && plan.canEdit(client);
+                const deleting = row && plan.marked.has(row.id);
                 const status = !row ? "新增" : row.assigneeId !== activeId ? "转入" : statuses[row.status] || "待填写";
                 return (
                   <li key={row ? `assignment-${row.id}` : client.id} className="flex items-center gap-2 py-1.5">
-                    <span className="min-w-0 flex-1 break-words">{client.name}</span>
+                    <span className="min-w-0 flex-1 break-words">
+                      {client.name}
+                      {deleting && <span className="ml-2 text-xs text-destructive">待删除</span>}
+                    </span>
                     <Badge variant={!row || row.status === "approved" ? "success" : row.status === "rejected" ? "destructive" : "secondary"}>
                       {status}
                     </Badge>
+                    {!readOnly && row?.deletionRevision && (
+                      <button type="button" aria-label={`${deleting ? "撤销删除" : "删除"}${client.name}的分配和答卷`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10"
+                        onClick={() => plan.toggleDeletion(row)}>
+                        {deleting ? "撤销删除" : <><Trash2 className="size-3.5" />删除</>}
+                      </button>
+                    )}
                     {editable && plan.members.length > 1 && (
                       <select aria-label={`调整${client.name}的采集员`} value={activeId}
                         className="max-w-24 rounded-md border bg-background px-1 py-1.5 text-xs"

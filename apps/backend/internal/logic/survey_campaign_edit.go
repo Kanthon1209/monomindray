@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +28,15 @@ func validateCampaignEdits(req *types.UpdateSurveyCampaignRequest) error {
 			return NewCodeError(400, "请检查移除的客户是否重复或已转交")
 		}
 		seen[id] = true
+	}
+	if n := len(req.AnswerDeletions); n > 0 && req.DeletionConfirmation != fmt.Sprintf("删除%d份答卷", n) {
+		return NewCodeError(400, "请输入正确的删除确认文字")
+	}
+	for _, item := range req.AnswerDeletions {
+		if item.AssignmentId <= 0 || item.Revision == "" || seen[item.AssignmentId] {
+			return NewCodeError(400, "请核对要删除的答卷，不能重复移除或同时转交")
+		}
+		seen[item.AssignmentId] = true
 	}
 	return nil
 }
@@ -55,6 +65,11 @@ func (l *SurveyLogic) UpdateCampaign(id int64, req *types.UpdateSurveyCampaignRe
 	c.Title = req.Title
 	c.MemberIDs = nil
 	edits := model.CampaignEdits{Transfers: map[int64]int64{}, Removals: req.Removals}
+	for _, item := range req.AnswerDeletions {
+		edits.AnswerDeletions = append(edits.AnswerDeletions, model.SurveyAnswerDeletion{
+			AssignmentID: item.AssignmentId, Revision: item.Revision,
+		})
+	}
 	if len(req.Additions) > 0 {
 		c.MemberIDs, edits.Additions, err = l.prepareCampaignAdditions(c, req.Additions)
 		if err != nil {
@@ -78,7 +93,9 @@ func (l *SurveyLogic) UpdateCampaign(id int64, req *types.UpdateSurveyCampaignRe
 	case model.ErrCampaignChanged:
 		return nil, conflict
 	case model.ErrAssignmentStarted:
-		return nil, NewCodeError(409, "仅待填写的客户可转交或移除，请重新打开任务核对")
+		return nil, NewCodeError(409, "该客户已开始填写，请重新打开任务核对")
+	case model.ErrAnswerChanged:
+		return nil, NewCodeError(409, "答卷已更新或无法删除，请重新打开任务核对")
 	case model.ErrCampaignEmpty:
 		return nil, NewCodeError(400, "请至少保留一家客户")
 	case model.ErrHospitalAlreadyAssigned:

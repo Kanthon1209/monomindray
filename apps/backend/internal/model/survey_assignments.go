@@ -13,7 +13,7 @@ func (m *surveyModel) ListAssignmentsByCampaigns(ctx context.Context, campaignID
 	rows, err := m.conn.Query(ctx, `
 		SELECT a.id, a.campaign_id, a.assignee_id, a.hospital_id, a.status, a.created_at, a.updated_at,
 		       COALESCE(u.name,''), COALESCE(u.email,''), COALESCE(h.name,''),
-		       COALESCE(s.id, 0), COALESCE(s.status, ''),
+		       COALESCE(s.id, 0), COALESCE(s.status, ''), s.updated_at, c.distribution_mode, c.status,
 		       CASE WHEN h.name IS NULL AND a.status <> 'todo' THEN s.answers END,
 		       CASE WHEN h.name IS NULL AND a.status <> 'todo' THEN t.schema END
 		FROM survey_assignments a
@@ -36,7 +36,7 @@ func (m *surveyModel) ListAssignmentsByCampaigns(ctx context.Context, campaignID
 		var answersRaw []byte
 		if err := rows.Scan(
 			&a.Id, &a.CampaignId, &a.AssigneeId, &a.HospitalId, &a.Status, &a.CreatedAt, &a.UpdatedAt,
-			&a.AssigneeName, &a.AssigneeEmail, &a.HospitalName, &subID, &subStatus, &answersRaw, &a.Schema,
+			&a.AssigneeName, &a.AssigneeEmail, &a.HospitalName, &subID, &subStatus, &a.SubmissionUpdatedAt, &a.DistributionMode, &a.CampaignStatus, &answersRaw, &a.Schema,
 		); err != nil {
 			return nil, err
 		}

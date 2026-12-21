@@ -27,24 +27,41 @@ export function useAllocation({ managing, collectors, distributionMode }: Campai
     }
     return initial;
   });
+  const [marked, setMarked] = useState<Set<string>>(() => new Set());
   const free = distributionMode !== "hospital";
   const readOnly = !!managing && managing.status !== "active";
   const names = new Map(original.map((id, index) => [id, managing?.assigneeNames?.[index]]));
   for (const user of collectors) names.set(user.id, user.name || user.email);
   const nameOf = (id: string) => names.get(id) || "原采集员";
 
+  const toggleDeletion = (row: Assignment) => {
+    if (readOnly || !row.deletionRevision) return;
+    setMarked((previous) => {
+      const next = new Set(previous);
+      if (next.has(row.id)) next.delete(row.id);
+      else next.add(row.id);
+      return next;
+    });
+  };
+  const deletions = existing.filter((row) => marked.has(row.id));
   const owners = new Map<string, string>();
   const retained = new Set<string>();
   const transfers = [];
   const allocations = [];
   let newCount = 0;
+  const counts = new Map<string, number>();
   let total = 0;
   for (const id of members) {
     const hospitalIds = [];
     for (const client of clients[id] || []) {
       owners.set(client.id, id);
-      total++;
       const row = client.original;
+      if (row && marked.has(row.id)) {
+        retained.add(row.id);
+        continue;
+      }
+      counts.set(id, (counts.get(id) || 0) + 1);
+      total++;
       if (!row) {
         hospitalIds.push(Number(client.id));
         newCount++;
@@ -56,7 +73,7 @@ export function useAllocation({ managing, collectors, distributionMode }: Campai
     if (hospitalIds.length) allocations.push({ assigneeId: Number(id), hospitalIds });
   }
   const removed = existing.filter((row) => !retained.has(row.id));
-  const unassigned = free ? [] : members.filter((id) => !clients[id]?.length);
+  const unassigned = free ? [] : members.filter((id) => !counts.has(id));
   // Existing members leave automatically when their last client is moved or removed.
   const incomplete = unassigned.filter((id) => !original.includes(id));
   const selectMember = (id: string) => {
@@ -91,7 +108,7 @@ export function useAllocation({ managing, collectors, distributionMode }: Campai
   return {
     members, activeId, setActiveId, clients, free, readOnly, collectors, canEdit,
     unassigned, incomplete, nameOf, owners, selectMember, addClient, moveClient,
-    allocations, newCount, total, transfers, removed,
+    allocations, newCount, total, counts, transfers, removed, marked, deletions, toggleDeletion,
   };
 }
 

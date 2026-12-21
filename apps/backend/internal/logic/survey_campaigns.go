@@ -179,7 +179,7 @@ func (l *SurveyLogic) campaignAssignments(ids []int64) (map[int64][]types.Survey
 			AssigneeName: assigns[i].AssigneeName, AssigneeEmail: assigns[i].AssigneeEmail,
 			HospitalId: assigns[i].HospitalId, HospitalName: assigns[i].HospitalName,
 			Status: assigns[i].Status, SubmissionId: assigns[i].SubmissionId,
-			SubmissionStatus: assigns[i].SubmissionStatus,
+			SubmissionStatus: assigns[i].SubmissionStatus, DeletionRevision: assigns[i].DeletionRevision(),
 		})
 	}
 	return briefs, nil

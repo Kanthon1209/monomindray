@@ -40,6 +40,7 @@ export interface SurveyCampaign {
     status: string;
     submissionId?: string;
     submissionStatus?: string;
+    deletionRevision?: string;
   }[];
 }
 
@@ -78,6 +79,7 @@ export function mapCampaign(raw: Schema["SurveyCampaignInfo"]): SurveyCampaign {
       status: a.status,
       submissionId: a.submissionId != null ? String(a.submissionId) : undefined,
       submissionStatus: a.submissionStatus || undefined,
+      deletionRevision: a.deletionRevision,
     })),
   };
 }
