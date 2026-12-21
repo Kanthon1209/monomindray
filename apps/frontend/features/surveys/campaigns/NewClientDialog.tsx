@@ -34,9 +34,13 @@ export function NewClientDialog({ name, collector, onCancel, onCreated }: {
     try {
       const matches = await searchHospitalsForSurvey(name);
       if (matches.error) return setError(matches.error);
-      const existing = matches.items.find((item) => item.name === name && item.province === province && item.city === city);
-      if (existing) return setError("该城市已有同名客户，请返回列表选择");
-      const res = await createHospital({ name, province, city, type, level: institution ? "不适用" : level, status: "active" });
+      const existing = matches.items.find((item) => item.name === name &&
+        (!province || !city || (item.province === province && item.city === city)));
+      if (existing) return setError("已有同名客户，请返回选择或补充省市");
+      const res = await createHospital({
+        name, province, city, type, level: institution ? "不适用" : level,
+        status: fields.every((field) => field.value) ? "active" : "pending",
+      });
       if (!res.hospital) return setError(res.error || "创建失败，请稍后重试");
       onCreated(res.hospital);
     } catch {
@@ -50,15 +54,16 @@ export function NewClientDialog({ name, collector, onCancel, onCreated }: {
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>新建客户</DialogTitle>
-          <DialogDescription>客户将立即建档并加入{collector}的分配名单。取消发放仍会保留客户档案。</DialogDescription>
+          <DialogDescription>仅凭名称即可建档，其他资料可稍后补全。取消发放仍会保留客户档案。</DialogDescription>
         </DialogHeader>
         <p className="break-words font-medium">{name}</p>
+        <p className="text-sm text-muted-foreground">分配给{collector}</p>
         <div className="grid grid-cols-2 gap-3">
           {fields.map(({ label, value, options, change }) => (
             <label key={label} className="space-y-1 text-sm">{label}
               <select className="block h-9 w-full rounded-md border bg-background px-2" value={value}
                 disabled={saving || !options.length} onChange={(e) => change(e.target.value)}>
-                <option value="">请选择</option>
+                <option value="">待补全</option>
                 {options.map((item) => <option key={item}>{item}</option>)}
               </select>
             </label>
@@ -67,7 +72,7 @@ export function NewClientDialog({ name, collector, onCancel, onCreated }: {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>取消</Button>
-          <Button type="button" disabled={saving || fields.some((field) => !field.value)} onClick={create}>
+          <Button type="button" disabled={saving || !name.trim()} onClick={create}>
             {saving ? "创建中…" : "创建并分配"}
           </Button>
         </div>

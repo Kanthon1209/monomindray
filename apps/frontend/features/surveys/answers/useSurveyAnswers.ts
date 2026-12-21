@@ -29,7 +29,7 @@ import {
   fetchSurveyHospitalPrefill,
 } from "@/features/surveys/hospital-prefill";
 import { regionLabelFromProvince } from "@/lib/hospital-archive";
-import { mergeHospitalPrefillAnswers } from "@/features/surveys/answers/mergePrefill";
+import { mergeHospitalPrefillAnswers, type PrefillMergeMode } from "@/features/surveys/answers/mergePrefill";
 
 export type SurveyAnswersFormProps = {
   fields: SurveyField[];
@@ -212,7 +212,7 @@ export function useSurveyAnswers({
   const requestHospitalPrefill = useCallback(
     async (
       params: { hospitalId?: number; name?: string; province?: string; city?: string },
-      mode: "pick" | "lookup",
+      mode: PrefillMergeMode,
     ) => {
       if (!assignmentId) return { ok: false as const };
       const seq = ++prefillSeqRef.current;
@@ -284,7 +284,7 @@ export function useSurveyAnswers({
     const key = `${assignmentId}:${linkedHospitalId}`;
     if (boundPrefillDoneRef.current === key) return;
     boundPrefillDoneRef.current = key;
-    void requestHospitalPrefill({ hospitalId: linkedHospitalId }, "lookup");
+    void requestHospitalPrefill({ hospitalId: linkedHospitalId }, "bound");
   }, [assignmentId, hospitalBound, linkedHospitalId, disabled, requestHospitalPrefill]);
 
   const setAnswers = onAnswersChange;

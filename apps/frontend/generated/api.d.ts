@@ -1288,16 +1288,16 @@ export interface components {
                 [key: string]: string;
             };
             branchOffice?: string;
-            city: string;
+            city?: string;
             customerCode?: string;
             district?: string;
-            level: string;
+            level?: string;
             name: string;
-            province: string;
+            province?: string;
             region?: string;
             remark?: string;
             status?: string;
-            type: string;
+            type?: string;
         };
         ListAssayProjectOptionsResponse: {
             items: components["schemas"]["AssayProjectOption"][];

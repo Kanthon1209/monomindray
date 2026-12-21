@@ -58,6 +58,7 @@ export function CustomerDialog({ state }: { state: CustomersState }) {
     onDeleteDevice,
     saving,
   } = state;
+  const incomplete = !form.province.trim() || !form.city.trim() || !form.type || !form.level;
   return (
     <>
       <Dialog
@@ -74,7 +75,7 @@ export function CustomerDialog({ state }: { state: CustomersState }) {
             <div className="min-w-0 space-y-1">
               <DialogTitle>{editingId ? "编辑客户" : "新增客户"}</DialogTitle>
               <DialogDescription className="truncate">
-                {editingId ? form.name || "客户档案" : "保存资料后可添加装机设备"}
+                {editingId ? form.name || "客户档案" : "只需填写客户名称，其余资料可稍后补全"}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -152,14 +153,14 @@ export function CustomerDialog({ state }: { state: CustomersState }) {
                         <div className="col-span-2 space-y-1.5">
                           <Label>状态</Label>
                           <Select
-                            value={form.status}
+                            value={incomplete && form.status === "active" ? "pending" : form.status}
                             onValueChange={(v) => setForm({ ...form, status: v })}
                           >
                             <SelectTrigger>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="active">运营中</SelectItem>
+                              <SelectItem value="active" disabled={incomplete}>运营中</SelectItem>
                               <SelectItem value="pending">待确认</SelectItem>
                               <SelectItem value="inactive">停用</SelectItem>
                             </SelectContent>
@@ -173,7 +174,7 @@ export function CustomerDialog({ state }: { state: CustomersState }) {
                               onValueChange={(v) => setForm({ ...form, level: v })}
                             >
                               <SelectTrigger>
-                                <SelectValue />
+                                <SelectValue placeholder="待补全" />
                               </SelectTrigger>
                               <SelectContent>
                                 {levels.map((l) => (
@@ -198,7 +199,7 @@ export function CustomerDialog({ state }: { state: CustomersState }) {
                             onValueChange={(v) => setForm({ ...form, type: v })}
                           >
                             <SelectTrigger>
-                              <SelectValue />
+                              <SelectValue placeholder="待补全" />
                             </SelectTrigger>
                             <SelectContent>
                               {(form.kind === "institution" ? institutionTypes : hospitalTypes).map(
@@ -244,11 +245,8 @@ export function CustomerDialog({ state }: { state: CustomersState }) {
                       </h3>
                       <div className="grid gap-3 sm:grid-cols-3 [&>div]:min-w-0">
                         <div className="space-y-1.5">
-                          <Label>
-                            省份 <span className="text-primary">*</span>
-                          </Label>
+                          <Label>省份</Label>
                           <ComboboxInput
-                            required
                             placeholder="选择或输入省份"
                             value={form.province}
                             options={provinceOptions}
@@ -274,11 +272,8 @@ export function CustomerDialog({ state }: { state: CustomersState }) {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label>
-                            城市 <span className="text-primary">*</span>
-                          </Label>
+                          <Label>城市</Label>
                           <ComboboxInput
-                            required
                             placeholder="选择或输入城市"
                             value={form.city}
                             options={cityOptions}

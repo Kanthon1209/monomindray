@@ -27,14 +27,14 @@ type (
 	}
 	HospitalUpsertRequest struct {
 		Name         string            `json:"name"`
-		Province     string            `json:"province"`
-		City         string            `json:"city"`
-		District     string            `json:"district,omitempty"`
-		Level        string            `json:"level"`
-		Type         string            `json:"type"`
-		Status       string            `json:"status,omitempty"`
-		Address      string            `json:"address,omitempty"`
-		Remark       string            `json:"remark,omitempty"`
+		Province     string            `json:"province,optional"`
+		City         string            `json:"city,optional"`
+		District     string            `json:"district,optional"`
+		Level        string            `json:"level,optional"`
+		Type         string            `json:"type,optional"`
+		Status       string            `json:"status,optional"`
+		Address      string            `json:"address,optional"`
+		Remark       string            `json:"remark,optional"`
 		CustomerCode string            `json:"customerCode,optional"`
 		Region       string            `json:"region,optional"`
 		BranchOffice string            `json:"branchOffice,optional"`

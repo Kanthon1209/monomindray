@@ -35,8 +35,8 @@ export const emptyForm = {
   province: "",
   city: "",
   district: "",
-  level: "三级甲等",
-  type: "综合医院",
+  level: "",
+  type: "",
   status: "active",
   address: "",
   remark: "",
@@ -56,8 +56,8 @@ export function withKind(prev: typeof emptyForm, kind: CustomerKind): typeof emp
   return {
     ...prev,
     kind,
-    type: hospitalTypes.includes(prev.type) ? prev.type : "综合医院",
-    level: prev.level && prev.level !== "不适用" ? prev.level : "三级甲等",
+    type: hospitalTypes.includes(prev.type) ? prev.type : "",
+    level: prev.level && prev.level !== "不适用" ? prev.level : "",
   };
 }
 

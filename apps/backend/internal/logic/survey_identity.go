@@ -156,22 +156,6 @@ func extractHospitalNameFromAnswers(schemaJSON json.RawMessage, answers map[stri
 	return ""
 }
 
-func cityFromBranchOrDefault(branchOffice, province string) string {
-	b := strings.TrimSpace(branchOffice)
-	b = strings.TrimSuffix(b, "分公司")
-	b = strings.TrimSpace(b)
-	if b != "" {
-		if strings.HasSuffix(b, "市") || strings.HasSuffix(b, "地区") || strings.HasSuffix(b, "州") || strings.HasSuffix(b, "县") {
-			return b
-		}
-		return b + "市"
-	}
-	if strings.TrimSpace(province) == "" || strings.TrimSpace(province) == defaultDashboardProvince {
-		return "合肥市"
-	}
-	return strings.TrimSpace(province)
-}
-
 func isAllowedHospitalLevel(level string) bool {
 	switch strings.TrimSpace(level) {
 	case "三级甲等", "三级乙等", "二级甲等", "二级乙等", "一级":

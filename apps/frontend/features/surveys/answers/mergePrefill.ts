@@ -1,6 +1,6 @@
 import type { SurveyField } from "@/features/surveys/schema";
 
-export type PrefillMergeMode = "pick" | "lookup";
+export type PrefillMergeMode = "pick" | "lookup" | "bound";
 
 function isDeviceLike(value: unknown): boolean {
   if (Array.isArray(value)) return true;
@@ -159,6 +159,8 @@ export function mergeHospitalPrefillAnswers(opts: {
       if (empty || stillAuto) next[key] = incoming;
       continue;
     }
+    // Bound tasks may explicitly leave a field blank for the collector to verify.
+    if (opts.mode === "bound" && current === "") continue;
     if (!mapped) {
       if (empty) next[key] = incoming;
       continue;

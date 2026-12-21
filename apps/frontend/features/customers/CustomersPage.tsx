@@ -18,6 +18,11 @@ import { useCustomers } from "./useCustomers";
 import { CustomerDialog } from "./CustomerDialog";
 import { AddDeviceDialog } from "./AddDeviceDialog";
 
+function customerLocation(h: { type: string; province: string; city: string }) {
+  const region = [h.province, h.city].filter(Boolean).join(" · ") || "地区待补全";
+  return h.type ? `${kindLabel(kindFromType(h.type))} · ${region}` : region;
+}
+
 function CustomersPage() {
   const state = useCustomers();
   const {
@@ -139,13 +144,13 @@ function CustomersPage() {
                         <TableCell>
                           <div className="break-all font-medium">{h.name}</div>
                           <div className="text-xs text-muted-foreground">
-                            {kindLabel(kindFromType(h.type))} · {h.province} · {h.city}
+                            {customerLocation(h)}
                           </div>
                         </TableCell>
                         <TableCell className="text-sm">
-                          {kindFromType(h.type) === "hospital" ? h.level : "机构"}
+                          {kindFromType(h.type) === "hospital" ? h.level || "级别待补全" : "机构"}
                           <br />
-                          <span className="text-muted-foreground">{h.type}</span>
+                          <span className="text-muted-foreground">{h.type || "类型待补全"}</span>
                         </TableCell>
                         <TableCell className="text-sm">
                           {h.deviceCount} 台
@@ -212,10 +217,10 @@ function CustomersPage() {
                           {statusBadge(h.status)}
                         </div>
                         <span className="text-xs text-muted-foreground">
-                          {kindLabel(kindFromType(h.type))} · {h.province} · {h.city}
+                          {customerLocation(h)}
                         </span>
                         <div className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-                          <span>{kindFromType(h.type) === "hospital" ? h.level : h.type}</span>
+                          <span>{kindFromType(h.type) === "hospital" ? h.level || "级别待补全" : h.type}</span>
                           <span>{h.deviceCount} 台</span>
                         </div>
                       </button>

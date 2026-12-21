@@ -1485,11 +1485,7 @@
           }
         },
         "required": [
-          "name",
-          "province",
-          "city",
-          "level",
-          "type"
+          "name"
         ],
         "type": "object"
       },

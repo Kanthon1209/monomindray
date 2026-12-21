@@ -111,10 +111,10 @@ func (l *SurveyLogic) resolvePrefillHospital(a *model.SurveyAssignment, req *typ
 	if province != "" || city != "" {
 		filtered := make([]model.Hospital, 0, len(items))
 		for i := range items {
-			if province != "" && strings.TrimSpace(items[i].Province) != province {
+			if province != "" && items[i].Province != "" && strings.TrimSpace(items[i].Province) != province {
 				continue
 			}
-			if city != "" && strings.TrimSpace(items[i].City) != city {
+			if city != "" && items[i].City != "" && strings.TrimSpace(items[i].City) != city {
 				continue
 			}
 			filtered = append(filtered, items[i])

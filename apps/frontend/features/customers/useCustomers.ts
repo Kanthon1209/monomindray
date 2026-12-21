@@ -277,6 +277,7 @@ export function useCustomers() {
     }
     if (!editingId && res.hospital) {
       setEditingId(res.hospital.id);
+      setForm((prev) => ({ ...prev, status: res.hospital.status }));
       setKeyword("");
       setPage(1);
       await loadDevices(res.hospital.id);

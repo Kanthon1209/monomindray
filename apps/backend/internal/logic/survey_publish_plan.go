@@ -105,7 +105,6 @@ func (l *SurveyLogic) buildHospitalPublishPlan(a *model.SurveyAssignment, sub *m
 	}
 	province := strings.TrimSpace(cols["province"])
 	city := strings.TrimSpace(cols["city"])
-	branchHint := firstNonEmpty(cols["branchOffice"], cols["branch_office"], archiveString(archive, "branchOffice"))
 
 	var existing *model.Hospital
 	var err error
@@ -130,7 +129,7 @@ func (l *SurveyLogic) buildHospitalPublishPlan(a *model.SurveyAssignment, sub *m
 			byName, findErr := l.svcCtx.HospitalModel.FindByName(l.ctx, name)
 			if findErr != nil {
 				err = findErr
-			} else if byName != nil && (province == "" || strings.EqualFold(strings.TrimSpace(byName.Province), province)) {
+			} else if byName != nil && (province == "" || byName.Province == "" || strings.EqualFold(strings.TrimSpace(byName.Province), province)) {
 				existing = byName
 			}
 		}
@@ -145,12 +144,6 @@ func (l *SurveyLogic) buildHospitalPublishPlan(a *model.SurveyAssignment, sub *m
 		}
 		if name == "" {
 			return nil, NewCodeError(400, "答卷缺少医院名称，且未绑定医院，无法写入看板")
-		}
-		if province == "" {
-			province = defaultDashboardProvince
-		}
-		if city == "" {
-			city = cityFromBranchOrDefault(branchHint, province)
 		}
 	} else {
 		if name == "" {
@@ -172,21 +165,6 @@ func (l *SurveyLogic) buildHospitalPublishPlan(a *model.SurveyAssignment, sub *m
 	if !isAllowedHospitalType(typ) {
 		typ = ""
 	}
-	if level == "" {
-		if existing != nil && isAllowedHospitalLevel(existing.Level) {
-			level = existing.Level
-		} else {
-			level = "二级甲等"
-		}
-	}
-	if typ == "" {
-		if existing != nil && isAllowedHospitalType(existing.Type) {
-			typ = existing.Type
-		} else {
-			typ = "综合医院"
-		}
-	}
-
 	mergedArchive := map[string]any{}
 	if existing != nil && existing.Archive != nil {
 		for k, v := range existing.Archive {
@@ -264,11 +242,12 @@ func (l *SurveyLogic) buildHospitalPublishPlan(a *model.SurveyAssignment, sub *m
 		if after.BranchOffice == "" {
 			after.BranchOffice = existing.BranchOffice
 		}
-		if existing.Status != "" && after.Status == "" {
+		if existing.Status == "inactive" {
 			after.Status = existing.Status
 		}
 	}
 
+	markIncompleteHospital(&after)
 	return &hospitalPublishPlan{
 		Existing:   existing,
 		After:      after,

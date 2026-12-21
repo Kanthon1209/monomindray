@@ -173,6 +173,13 @@ func (l *HospitalLogic) Create(req *types.HospitalUpsertRequest) (*types.Hospita
 	if err := l.validateUpsert(req); err != nil {
 		return nil, err
 	}
+	matches, err := l.svcCtx.HospitalModel.ListByExactName(l.ctx, req.Name)
+	if err != nil {
+		return nil, ErrInternal
+	}
+	if err := checkNewHospitalLocation(matches, req.Province, req.City); err != nil {
+		return nil, err
+	}
 	status := normalizeStatus(req.Status, "pending")
 	province := strings.TrimSpace(req.Province)
 	region := resolveRegionFromProvince(province, req.Region)
@@ -185,6 +192,7 @@ func (l *HospitalLogic) Create(req *types.HospitalUpsertRequest) (*types.Hospita
 		BranchOffice: strings.TrimSpace(req.BranchOffice),
 		CreatedBy: ptrInt64(uid), UpdatedBy: ptrInt64(uid),
 	}
+	markIncompleteHospital(h)
 	id, err := l.svcCtx.HospitalModel.Insert(l.ctx, h)
 	if err != nil {
 		l.Errorf("create hospital: %v", err)
@@ -215,6 +223,11 @@ func (l *HospitalLogic) Update(id int64, req *types.HospitalUpsertRequest) (*typ
 	if existing == nil {
 		return nil, NewCodeError(404, "医院不存在")
 	}
+	// An abbreviated request must not discard previously required profile details.
+	req.Province = firstNonEmpty(req.Province, existing.Province)
+	req.City = firstNonEmpty(req.City, existing.City)
+	req.Level = firstNonEmpty(req.Level, existing.Level)
+	req.Type = firstNonEmpty(req.Type, existing.Type)
 	status := normalizeStatus(req.Status, existing.Status)
 	province := strings.TrimSpace(req.Province)
 	region := resolveRegionFromProvince(province, req.Region)
@@ -227,6 +240,7 @@ func (l *HospitalLogic) Update(id int64, req *types.HospitalUpsertRequest) (*typ
 		BranchOffice: strings.TrimSpace(req.BranchOffice),
 		Archive: existing.Archive, UpdatedBy: ptrInt64(uid),
 	}
+	markIncompleteHospital(h)
 	if h.CustomerCode == "" {
 		h.CustomerCode = existing.CustomerCode
 	}
@@ -344,11 +358,34 @@ func (l *HospitalLogic) attachAttributes(items []model.Hospital, out []types.Hos
 }
 
 func (l *HospitalLogic) validateUpsert(req *types.HospitalUpsertRequest) error {
-	if strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.Province) == "" || strings.TrimSpace(req.City) == "" {
-		return NewCodeError(400, "医院名称、省份、城市不能为空")
+	req.Name = strings.TrimSpace(req.Name)
+	req.Province = strings.TrimSpace(req.Province)
+	req.City = strings.TrimSpace(req.City)
+	req.Level = strings.TrimSpace(req.Level)
+	req.Type = strings.TrimSpace(req.Type)
+	if req.Name == "" {
+		return NewCodeError(400, "请输入客户名称")
 	}
-	if req.Level == "" || req.Type == "" {
-		return NewCodeError(400, "医院级别和类型不能为空")
+	if req.Level != "" && !isAllowedHospitalLevel(req.Level) {
+		return NewCodeError(400, "请选择有效的医院级别")
+	}
+	if req.Type != "" && !isAllowedHospitalType(req.Type) {
+		return NewCodeError(400, "请选择有效的客户类型")
 	}
 	return nil
+}
+
+func checkNewHospitalLocation(matches []model.Hospital, province, city string) error {
+	for _, h := range matches {
+		if h.Province == "" || h.City == "" || province == "" || city == "" || (h.Province == province && h.City == city) {
+			return NewCodeError(409, "已有同名客户，请核对已有档案和所在省市")
+		}
+	}
+	return nil
+}
+
+func markIncompleteHospital(h *model.Hospital) {
+	if h.Status != "inactive" && (h.Province == "" || h.City == "" || h.Level == "" || h.Type == "") {
+		h.Status = "pending"
+	}
 }
