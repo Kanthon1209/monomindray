@@ -44,7 +44,7 @@ type RecordActions = {
 };
 
 function RecordRow({ item, actions }: { item: SurveyAssignment; actions: RecordActions }) {
-  const deletable = item.hospitalOpen && item.campaignStatus === "active" && item.submissionId &&
+  const deletable = item.distributionMode === "collector_open" && item.campaignStatus === "active" && item.submissionId &&
     ["in_progress", "submitted", "rejected"].includes(item.status);
   const editable = canFill(item);
   const action = !editable ? "查看" : item.status === "rejected" ? "修改重提"
@@ -83,9 +83,9 @@ function TaskCard({ group, actions }: { group: TaskGroup; actions: RecordActions
         <div className="min-w-44 flex-1 space-y-1.5">
           <CardTitle className="break-words">{task.campaignTitle || task.templateTitle}</CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-2 text-xs">
-            <span>{task.hospitalOpen ? "自由采集" : `专项采集 · ${pending.length + history.length} 家客户`}</span>
+            <span>{task.hospitalOpen ? (task.distributionMode === "collector_single" ? "自由采集 · 仅一家" : "自由采集 · 多家") : `专项采集 · ${pending.length + history.length} 家客户`}</span>
             {task.templateTitle !== task.campaignTitle && <span>{task.templateTitle || task.templateCode}</span>}
-            {task.campaignStatus === "closed" ? <span>已关闭</span> :
+            {task.campaignStatus === "closed" ? <span>已结束</span> :
               task.dueAt && <span>截止 {formatTime(task.dueAt)}</span>}
           </CardDescription>
         </div>

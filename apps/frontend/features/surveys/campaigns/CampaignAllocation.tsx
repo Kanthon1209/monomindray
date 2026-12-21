@@ -1,68 +1,10 @@
-import { useEffect, useState } from "react";
-import { Check, Plus, Search, X } from "lucide-react";
+import { useState } from "react";
+import { Check, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import { searchHospitalsForSurvey, type HospitalSearchOption } from "@/features/surveys/hospital-prefill";
+import { ClientSearch } from "./ClientSearch";
 import type { AllocationState } from "./useAllocation";
-
-function ClientSearch({ plan }: { plan: AllocationState }) {
-  const [query, setQuery] = useState("");
-  const [items, setItems] = useState<HospitalSearchOption[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const term = query.trim();
-  useEffect(() => {
-    if (!term) return;
-    let cancelled = false;
-    setLoading(true);
-    setError("");
-    const timer = window.setTimeout(async () => {
-      const result = await searchHospitalsForSurvey(term, 40);
-      if (cancelled) return;
-      setItems(result.items);
-      setError(result.error || "");
-      setLoading(false);
-    }, 200);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [term]);
-
-  return (
-    <div className="space-y-2">
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
-        <Input className="pl-9" placeholder="搜索客户名称" aria-label="搜索客户名称" autoComplete="off"
-          value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-      </div>
-      {term && (
-        <div className="max-h-44 overflow-y-auto rounded-lg border bg-card p-1">
-          {loading || error || !items.length ? (
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">{loading ? "搜索中…" : error || "未找到客户"}</p>
-          ) : items.map((client) => {
-            const owner = plan.owners.get(client.id);
-            return (
-              <button type="button" key={client.id} disabled={!!owner}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-sm enabled:hover:bg-muted disabled:text-muted-foreground"
-                onClick={() => plan.addClient(client)}>
-                <span className="min-w-0 break-words">{client.name}
-                  <span className="block text-xs text-muted-foreground">
-                    {[client.province, client.city, client.district].filter(Boolean).join(" ")}
-                  </span>
-                </span>
-                {owner ? <span className="shrink-0 text-xs">已分给{plan.nameOf(owner)}</span> :
-                  <Plus className="size-4 shrink-0 text-primary" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function CollectorPicker({ plan }: { plan: AllocationState }) {
   const [keyword, setKeyword] = useState("");
@@ -70,7 +12,7 @@ function CollectorPicker({ plan }: { plan: AllocationState }) {
     `${user.name} ${user.email}`.toLowerCase().includes(keyword.trim().toLowerCase()));
   return (
     <div className="space-y-2">
-      <Label htmlFor="collector-query">{plan.single ? "采集员" : `参与采集员 · ${plan.members.length} 人`}</Label>
+      <Label htmlFor="collector-query">{plan.free ? "采集员" : `参与采集员 · ${plan.members.length} 人`}</Label>
       <div className="overflow-hidden rounded-lg border">
         <Input id="collector-query" className="rounded-none border-0 border-b shadow-none focus-visible:ring-inset"
           autoComplete="off" placeholder="搜索姓名或邮箱" value={keyword}
@@ -83,7 +25,7 @@ function CollectorPicker({ plan }: { plan: AllocationState }) {
             return (
               <label key={user.id}
                 className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted has-[:checked]:bg-primary/5 has-[:disabled]:cursor-default">
-                <input type={plan.single ? "radio" : "checkbox"} name="collector"
+                <input type={plan.free ? "radio" : "checkbox"} name="collector"
                   checked={plan.members.includes(user.id)} disabled={locked}
                   onChange={() => plan.selectMember(user.id)} />
                 <span className="shrink-0">{user.name}</span>
@@ -102,14 +44,14 @@ const statuses: Record<string, string> = {
   rejected: "已驳回", cancelled: "已取消",
 };
 
-export function CampaignAllocation({ plan }: { plan: AllocationState }) {
+export function CampaignAllocation({ plan, name }: { plan: AllocationState; name: string }) {
   const { activeId, nameOf, added, existing, readOnly } = plan;
   const current = existing.filter((item) => item.assigneeId === activeId);
   const pending = added[activeId] || [];
   return (
     <>
       {!readOnly && <CollectorPicker plan={plan} />}
-      {!plan.single && activeId && (
+      {!plan.free && activeId && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-medium">客户分配</h3>
@@ -121,14 +63,14 @@ export function CampaignAllocation({ plan }: { plan: AllocationState }) {
               return (
                 <button type="button" key={id} aria-pressed={id === activeId} onClick={() => plan.setActiveId(id)}
                   className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-muted aria-pressed:border-primary/40 aria-pressed:bg-primary/5 aria-pressed:text-primary">
-                  {nameOf(id)}<span className="text-xs tabular-nums">{count} 家</span>
+                  {nameOf(id)}<span className={count ? "text-xs tabular-nums" : "text-xs text-destructive"}>{count ? `${count} 家` : "待分配"}</span>
                 </button>
               );
             })}
           </div>
           <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
             <p className="text-sm font-medium">{nameOf(activeId)}负责的客户</p>
-            {!readOnly && <ClientSearch key={activeId} plan={plan} />}
+            {!readOnly && <ClientSearch key={activeId} plan={plan} name={name} />}
             {!pending.length && !current.length && (
               <p className="text-sm text-muted-foreground">尚未分配客户</p>
             )}
@@ -137,7 +79,13 @@ export function CampaignAllocation({ plan }: { plan: AllocationState }) {
                 <li key={client.id} className="flex items-center gap-2 py-1">
                   <Check className="size-4 shrink-0 text-emerald-600" />
                   <span className="min-w-0 flex-1 break-words">{client.name}</span>
-                  <Badge variant="success">新增</Badge>
+                  {plan.members.length > 1 ? (
+                    <select aria-label={`调整${client.name}的采集员`} value={activeId}
+                      className="max-w-28 rounded-md border bg-background px-1 py-1.5 text-xs"
+                      onChange={(e) => plan.moveClient(client, e.target.value)}>
+                      {plan.members.map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
+                    </select>
+                  ) : <Badge variant="success">新增</Badge>}
                   <button type="button" aria-label={`移除${client.name}`} className="rounded p-2 hover:bg-muted"
                     onClick={() => plan.removeClient(client.id)}><X className="size-4" /></button>
                 </li>

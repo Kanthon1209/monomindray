@@ -37,7 +37,7 @@ export function FillGuide() {
           <div>
             <dt>提交后去哪看？</dt>
             <dd className="text-muted-foreground">
-              回到「我的问卷」查看审核状态。驳回后可修改重提，自由采集还可以继续填报下一家。
+              回到「我的问卷」查看审核状态。驳回后可修改重提，多家自由采集可以继续填报下一家。
             </dd>
           </div>
         </dl>

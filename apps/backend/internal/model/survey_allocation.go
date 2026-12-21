@@ -52,6 +52,10 @@ func (m *surveyModel) AddCampaignAssignments(ctx context.Context, c *SurveyCampa
 	return tx.Commit(ctx)
 }
 
+func IsCollectorChoice(mode string) bool {
+	return mode == "collector_single" || mode == "collector_open"
+}
+
 func insertCampaignAssignments(ctx context.Context, tx pgx.Tx, id int64, c *SurveyCampaign, specs []SurveyAssignmentSpec) error {
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO survey_campaign_members(campaign_id, assignee_id)
@@ -62,7 +66,7 @@ func insertCampaignAssignments(ctx context.Context, tx pgx.Tx, id int64, c *Surv
 		if spec.AssigneeID <= 0 {
 			return fmt.Errorf("invalid assignment spec")
 		}
-		if c.DistributionMode != "collector_open" && spec.HospitalID <= 0 {
+		if !IsCollectorChoice(c.DistributionMode) && spec.HospitalID <= 0 {
 			return fmt.Errorf("invalid assignment spec: hospital required")
 		}
 		var hospitalArg any

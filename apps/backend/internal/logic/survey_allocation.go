@@ -27,6 +27,9 @@ func validateAllocations(groups []types.SurveyCampaignAllocation) error {
 			return NewCodeError(400, "请选择有效且不重复的采集员")
 		}
 		users[group.AssigneeId] = true
+		if len(group.HospitalIds) == 0 {
+			return NewCodeError(400, "每名采集员至少分配一家客户。由采集员自选客户时，请使用自由采集")
+		}
 		for _, id := range group.HospitalIds {
 			if id <= 0 || hospitals[id] {
 				return NewCodeError(400, "请检查客户是否有效或重复分配")

@@ -1466,6 +1466,7 @@ export interface components {
             campaignId: number;
             campaignStatus?: string;
             campaignTitle?: string;
+            distributionMode?: string;
             dueAt?: string;
             hospitalId?: number;
             hospitalName?: string;

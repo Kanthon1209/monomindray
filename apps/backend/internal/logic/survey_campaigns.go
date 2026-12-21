@@ -29,7 +29,7 @@ func (l *SurveyLogic) CreateCampaign(req *types.CreateSurveyCampaignRequest) (*t
 	if mode == "" {
 		mode = "hospital"
 	}
-	if mode != "hospital" && mode != "collector_open" {
+	if mode != "hospital" && !model.IsCollectorChoice(mode) {
 		return nil, NewCodeError(400, "发放方式无效")
 	}
 
@@ -69,7 +69,7 @@ func (l *SurveyLogic) CreateCampaign(req *types.CreateSurveyCampaignRequest) (*t
 
 	var specs []model.SurveyAssignmentSpec
 
-	if mode == "collector_open" {
+	if model.IsCollectorChoice(mode) {
 		ids := uniqueInt64(append(req.AssigneeIds, req.AssigneeId))
 		if len(ids) != 1 || len(req.Allocations) > 0 || len(req.HospitalIds) > 0 {
 			return nil, NewCodeError(400, "自由采集请选择一名采集员")
@@ -88,8 +88,8 @@ func (l *SurveyLogic) CreateCampaign(req *types.CreateSurveyCampaignRequest) (*t
 		if len(allocations) == 0 {
 			// Existing clients send a single collector and a list of hospitals.
 			ids := uniqueInt64(append(req.AssigneeIds, req.AssigneeId))
-			if len(ids) != 1 || len(req.HospitalIds) == 0 {
-				return nil, NewCodeError(400, "请选择采集员和客户")
+			if len(ids) != 1 {
+				return nil, NewCodeError(400, "请选择采集员")
 			}
 			allocations = []types.SurveyCampaignAllocation{{AssigneeId: ids[0], HospitalIds: req.HospitalIds}}
 		} else if req.AssigneeId != 0 || len(req.HospitalIds) > 0 || len(req.AssigneeIds) > 0 {
@@ -127,9 +127,17 @@ func (l *SurveyLogic) ListCampaigns(req *types.ListSurveyCampaignsRequest) (*typ
 	if err != nil {
 		return nil, ErrInternal
 	}
+	ids := make([]int64, len(items))
+	for i := range items {
+		ids[i] = items[i].Id
+	}
+	briefs, err := l.campaignAssignments(ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]types.SurveyCampaignInfo, 0, len(items))
 	for i := range items {
-		out = append(out, toSurveyCampaignInfo(&items[i], nil))
+		out = append(out, toSurveyCampaignInfo(&items[i], briefs[items[i].Id]))
 	}
 	return &types.ListSurveyCampaignsResponse{Total: total, Items: out}, nil
 }
@@ -145,13 +153,28 @@ func (l *SurveyLogic) GetCampaign(id int64) (*types.SurveyCampaignResponse, erro
 	if c == nil {
 		return nil, NewCodeError(404, "发放不存在")
 	}
-	assigns, err := l.svcCtx.SurveyModel.ListAssignmentsByCampaign(l.ctx, id)
+	briefs, err := l.campaignAssignments([]int64{id})
+	if err != nil {
+		return nil, err
+	}
+	return &types.SurveyCampaignResponse{Campaign: toSurveyCampaignInfo(c, briefs[id])}, nil
+}
+
+func (l *SurveyLogic) campaignAssignments(ids []int64) (map[int64][]types.SurveyAssignmentBrief, error) {
+	briefs := make(map[int64][]types.SurveyAssignmentBrief)
+	if len(ids) == 0 {
+		return briefs, nil
+	}
+	assigns, err := l.svcCtx.SurveyModel.ListAssignmentsByCampaigns(l.ctx, ids)
 	if err != nil {
 		return nil, ErrInternal
 	}
-	briefs := make([]types.SurveyAssignmentBrief, 0, len(assigns))
 	for i := range assigns {
-		briefs = append(briefs, types.SurveyAssignmentBrief{
+		id := assigns[i].CampaignId
+		if assigns[i].HospitalName == "" && len(assigns[i].ListAnswers) > 0 {
+			assigns[i].HospitalName = extractHospitalNameFromAnswers(assigns[i].Schema, assigns[i].ListAnswers)
+		}
+		briefs[id] = append(briefs[id], types.SurveyAssignmentBrief{
 			Id: assigns[i].Id, AssigneeId: assigns[i].AssigneeId,
 			AssigneeName: assigns[i].AssigneeName, AssigneeEmail: assigns[i].AssigneeEmail,
 			HospitalId: assigns[i].HospitalId, HospitalName: assigns[i].HospitalName,
@@ -159,7 +182,7 @@ func (l *SurveyLogic) GetCampaign(id int64) (*types.SurveyCampaignResponse, erro
 			SubmissionStatus: assigns[i].SubmissionStatus,
 		})
 	}
-	return &types.SurveyCampaignResponse{Campaign: toSurveyCampaignInfo(c, briefs)}, nil
+	return briefs, nil
 }
 
 func (l *SurveyLogic) CloseCampaign(id int64) (*types.SurveyCampaignResponse, error) {

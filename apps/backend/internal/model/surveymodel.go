@@ -56,6 +56,7 @@ type SurveyAssignment struct {
 	UpdatedAt        time.Time
 	CampaignTitle    string
 	CampaignStatus   string
+	DistributionMode string
 	DueAt            *time.Time
 	CampaignDefaults map[string]string
 	LockedKeys       []string
@@ -131,7 +132,7 @@ type SurveyModel interface {
 	FindCampaignById(ctx context.Context, id int64) (*SurveyCampaign, error)
 	ListCollectorProgress(ctx context.Context) ([]CollectorProgress, error)
 	ListCollectorProgressExport(ctx context.Context) ([]CollectorProgress, []CollectorProgressDetail, error)
-	ListAssignmentsByCampaign(ctx context.Context, campaignID int64) ([]SurveyAssignment, error)
+	ListAssignmentsByCampaigns(ctx context.Context, campaignIDs []int64) ([]SurveyAssignment, error)
 	CloseCampaign(ctx context.Context, id int64) error
 	DeleteCampaign(ctx context.Context, id int64) error
 

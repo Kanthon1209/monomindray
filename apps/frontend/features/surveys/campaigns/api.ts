@@ -12,8 +12,8 @@ export interface SurveyCampaign {
   status: string;
   defaults?: Record<string, string>;
   lockedKeys?: string[];
-  /** hospital = pin hospitals; collector_open = assignee picks hospital, multi-fill */
-  distributionMode?: "hospital" | "collector_open" | string;
+  /** Free collection may be limited to one customer or repeatable. */
+  distributionMode?: "hospital" | "collector_single" | "collector_open" | string;
   assignmentCount: number;
   /** Submissions already approved for this campaign. */
   approvedCount: number;
@@ -106,7 +106,7 @@ export async function getSurveyCampaign(id: string) {
 
 export async function createSurveyCampaign(
   payload: Schema["CreateSurveyCampaignRequest"] & {
-    distributionMode?: "hospital" | "collector_open";
+    distributionMode?: "hospital" | "collector_single" | "collector_open";
   },
 ) {
   const { data, error } = await apiFetch("CreateSurveyCampaign", { body: payload });

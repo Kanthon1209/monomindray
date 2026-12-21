@@ -9,17 +9,21 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (m *surveyModel) ListAssignmentsByCampaign(ctx context.Context, campaignID int64) ([]SurveyAssignment, error) {
+func (m *surveyModel) ListAssignmentsByCampaigns(ctx context.Context, campaignIDs []int64) ([]SurveyAssignment, error) {
 	rows, err := m.conn.Query(ctx, `
 		SELECT a.id, a.campaign_id, a.assignee_id, a.hospital_id, a.status, a.created_at, a.updated_at,
 		       COALESCE(u.name,''), COALESCE(u.email,''), COALESCE(h.name,''),
-		       COALESCE(s.id, 0), COALESCE(s.status, ''), COALESCE(s.answers, '{}'::jsonb)
+		       COALESCE(s.id, 0), COALESCE(s.status, ''),
+		       CASE WHEN h.name IS NULL AND a.status <> 'todo' THEN s.answers END,
+		       CASE WHEN h.name IS NULL AND a.status <> 'todo' THEN t.schema END
 		FROM survey_assignments a
+		JOIN survey_campaigns c ON c.id=a.campaign_id
+		JOIN survey_templates t ON t.id=c.template_id
 		LEFT JOIN users u ON u.id = a.assignee_id
 		LEFT JOIN survey_submissions s ON s.assignment_id = a.id
 		LEFT JOIN hospitals h ON h.id = COALESCE(s.hospital_id, a.hospital_id)
-		WHERE a.campaign_id=$1
-		ORDER BY a.id`, campaignID)
+		WHERE a.campaign_id=ANY($1::bigint[])
+		ORDER BY a.id`, campaignIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -32,13 +36,13 @@ func (m *surveyModel) ListAssignmentsByCampaign(ctx context.Context, campaignID 
 		var answersRaw []byte
 		if err := rows.Scan(
 			&a.Id, &a.CampaignId, &a.AssigneeId, &a.HospitalId, &a.Status, &a.CreatedAt, &a.UpdatedAt,
-			&a.AssigneeName, &a.AssigneeEmail, &a.HospitalName, &subID, &subStatus, &answersRaw,
+			&a.AssigneeName, &a.AssigneeEmail, &a.HospitalName, &subID, &subStatus, &answersRaw, &a.Schema,
 		); err != nil {
 			return nil, err
 		}
 		if strings.TrimSpace(a.HospitalName) == "" && len(answersRaw) > 0 {
 			if ans, err := decodeAnswers(answersRaw); err == nil {
-				a.HospitalName = extractHospitalNameFromAnswerMap(ans)
+				a.ListAnswers = ans
 			}
 		}
 		if subID > 0 {
@@ -71,7 +75,7 @@ func (m *surveyModel) ListAssignments(ctx context.Context, f SurveyAssignmentFil
 	args = append(args, limit, offset)
 	rows, err := m.conn.Query(ctx, fmt.Sprintf(`
 		SELECT a.id, a.campaign_id, a.assignee_id, a.hospital_id, a.status, a.created_at, a.updated_at,
-		       COALESCE(c.title,''), COALESCE(c.status,''), c.due_at,
+		       COALESCE(c.title,''), COALESCE(c.status,''), c.distribution_mode, c.due_at,
 		       COALESCE(u.name,''), COALESCE(u.email,''), COALESCE(h.name,''),
 		       COALESCE(t.id,0), COALESCE(t.code,''), COALESCE(t.title,''), COALESCE(t.schema, '{}'::jsonb),
 		       s.id, COALESCE(s.status,''), COALESCE(s.answers, '{}'::jsonb)
@@ -96,7 +100,7 @@ func (m *surveyModel) ListAssignments(ctx context.Context, f SurveyAssignmentFil
 		var answersRaw []byte
 		if err := rows.Scan(
 			&a.Id, &a.CampaignId, &a.AssigneeId, &a.HospitalId, &a.Status, &a.CreatedAt, &a.UpdatedAt,
-			&a.CampaignTitle, &a.CampaignStatus, &a.DueAt,
+			&a.CampaignTitle, &a.CampaignStatus, &a.DistributionMode, &a.DueAt,
 			&a.AssigneeName, &a.AssigneeEmail, &a.HospitalName,
 			&a.TemplateId, &a.TemplateCode, &a.TemplateTitle, &schema,
 			&subID, &a.SubmissionStatus, &answersRaw,
@@ -122,7 +126,7 @@ func (m *surveyModel) FindAssignmentById(ctx context.Context, id int64) (*Survey
 	var defaultsRaw, lockedRaw []byte
 	err := m.conn.QueryRow(ctx, `
 		SELECT a.id, a.campaign_id, a.assignee_id, a.hospital_id, a.status, a.created_at, a.updated_at,
-		       COALESCE(c.title,''), COALESCE(c.status,''), c.due_at,
+		       COALESCE(c.title,''), COALESCE(c.status,''), c.distribution_mode, c.due_at,
 		       COALESCE(c.defaults, '{}'::jsonb), COALESCE(c.locked_keys, '[]'::jsonb),
 		       COALESCE(u.name,''), COALESCE(u.email,''), COALESCE(h.name,''),
 		       COALESCE(t.id,0), COALESCE(t.code,''), COALESCE(t.title,''), COALESCE(t.schema, '{}'::jsonb),
@@ -135,7 +139,7 @@ func (m *surveyModel) FindAssignmentById(ctx context.Context, id int64) (*Survey
 		LEFT JOIN survey_submissions s ON s.assignment_id = a.id
 		WHERE a.id=$1`, id).Scan(
 		&a.Id, &a.CampaignId, &a.AssigneeId, &a.HospitalId, &a.Status, &a.CreatedAt, &a.UpdatedAt,
-		&a.CampaignTitle, &a.CampaignStatus, &a.DueAt,
+		&a.CampaignTitle, &a.CampaignStatus, &a.DistributionMode, &a.DueAt,
 		&defaultsRaw, &lockedRaw,
 		&a.AssigneeName, &a.AssigneeEmail, &a.HospitalName,
 		&a.TemplateId, &a.TemplateCode, &a.TemplateTitle, &schema,

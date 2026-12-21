@@ -13,8 +13,8 @@
 | 字段映射、模板校验 | surveys/templates/fieldMapping、schemaRules、fieldActions | logic/survey_validation |
 | 模板分组、拖拽排序 | surveys/templates/TemplateEditor、sectionActions | logic/survey_templates |
 | 设备与 EQA 题块 | surveys/templates/BlockDialog、blockActions、specialBlocks | logic/survey_device_validation |
-| 问卷发放、关闭 | surveys/campaigns/useCampaigns、CampaignForm、CampaignTable | logic/survey_campaigns、model/survey_campaigns |
-| 专项采集参与人、客户分配与追加 | surveys/campaigns/useAllocation、CampaignAllocation | logic/survey_allocation、model/survey_allocation |
+| 问卷发放、自由采集、结束采集 | surveys/campaigns/useCampaigns、CampaignForm、CampaignTable、CampaignClients | logic/survey_campaigns、model/survey_campaigns |
+| 专项采集参与人、客户分配与追加 | surveys/campaigns/useAllocation、CampaignAllocation、ClientSearch、NewClientDialog | logic/survey_allocation、model/survey_allocation、model/hospital_search |
 | 采集进度与导出 | surveys/progress/campaign-progress-panel、survey-progress-export | logic/survey_progress、model/survey_progress |
 | 任务、草稿、提交与删除 | surveys/assignments/SurveyTasksPage、SurveyTaskFillPage、api | logic/survey_assignments、model/survey_submissions、survey_delete |
 | 答题表单与校验 | surveys/answers/SurveyAnswersForm、scalarRenderer、validation | logic/survey_validation |

@@ -8,6 +8,7 @@ export interface SurveyAssignment {
   campaignId: string;
   campaignTitle?: string;
   campaignStatus?: string;
+  distributionMode?: string;
   dueAt?: string;
   status: string;
   hospitalId?: string;
@@ -34,6 +35,7 @@ export function mapAssignment(raw: Schema["SurveyAssignmentInfo"]): SurveyAssign
     campaignId: String(raw.campaignId),
     campaignTitle: raw.campaignTitle || undefined,
     campaignStatus: raw.campaignStatus || undefined,
+    distributionMode: raw.distributionMode,
     dueAt: raw.dueAt || undefined,
     status: raw.status,
     hospitalId,

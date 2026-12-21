@@ -73,7 +73,7 @@ func toSurveyAssignmentInfo(a *model.SurveyAssignment, answers map[string]any, n
 	}
 	hospitalOpen := a.HospitalId == nil || (a.HospitalId != nil && *a.HospitalId <= 0)
 	info := types.SurveyAssignmentInfo{
-		Id: a.Id, CampaignId: a.CampaignId, CampaignTitle: a.CampaignTitle, CampaignStatus: a.CampaignStatus,
+		Id: a.Id, CampaignId: a.CampaignId, CampaignTitle: a.CampaignTitle, CampaignStatus: a.CampaignStatus, DistributionMode: a.DistributionMode,
 		Status: a.Status, HospitalId: a.HospitalId, HospitalName: a.HospitalName, HospitalOpen: hospitalOpen,
 		TemplateId: a.TemplateId, TemplateCode: a.TemplateCode, TemplateTitle: a.TemplateTitle,
 		Schema: schema, SubmissionId: a.SubmissionId, SubmissionStatus: a.SubmissionStatus,

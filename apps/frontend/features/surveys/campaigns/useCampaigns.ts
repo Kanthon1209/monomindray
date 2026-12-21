@@ -53,7 +53,7 @@ export function useCampaigns() {
     setOpen(open);
   };
   const [saving, setSaving] = useState(false);
-  const [distributionMode, setDistributionMode] = useState<"hospital" | "collector_open">(
+  const [distributionMode, setDistributionMode] = useState<"hospital" | "collector_single" | "collector_open">(
     "hospital",
   );
   const [search, setSearch] = useState("");
@@ -98,7 +98,7 @@ export function useCampaigns() {
     if (user?.role === "admin") load();
   }, [user, load]);
 
-  const openForm = (mode: "hospital" | "collector_open") => {
+  const openForm = (mode: "hospital" | "collector_single" | "collector_open") => {
     setManaging(null);
     setDistributionMode(mode);
     setShowForm(true);
@@ -131,6 +131,12 @@ export function useCampaigns() {
   };
 
   const onClose = async (id: string) => {
+    if (!await confirmDlg.ask({
+      title: "结束采集？",
+      description: "结束后不能再填报、修改或追加客户，已有任务和答卷会保留。",
+      confirmLabel: "结束采集",
+      destructive: false,
+    })) return;
     setSaving(true);
     const res = await closeSurveyCampaign(id);
     setSaving(false);
@@ -142,13 +148,13 @@ export function useCampaigns() {
     const approved = c.approvedCount ?? 0;
     const pending = c.pendingReviewCount ?? 0;
     const tip =
-      `确定删除发放「${c.title}」？\n` +
-      `将同时删除其全部任务与答卷（待审核 ${pending} · 已通过 ${approved} · 驳回 ${c.rejectedCount ?? 0}）。\n` +
-      `注意：已审核并写入客户/设备的数据不会回滚。`;
+      `确定永久删除「${c.title}」？\n` +
+      `将同时删除所有分配记录和答卷（待审核 ${pending} · 已通过 ${approved} · 驳回 ${c.rejectedCount ?? 0}）。\n` +
+      `已写入客户和设备档案的数据将保留。`;
     const ok = await confirmDlg.ask({
-      title: "删除发放",
+      title: "永久删除任务及答卷？",
       description: tip,
-      confirmLabel: "删除",
+      confirmLabel: "永久删除",
     });
     if (!ok) return;
     setSaving(true);
@@ -179,8 +185,10 @@ export function useCampaigns() {
   const visibleItems = useMemo(() => {
     const term = search.trim().toLowerCase();
     return items.filter((c) => {
-      if (modeFilter !== "all" && c.distributionMode !== modeFilter) return false;
-      if (term && ![c.title, templateLabel(c.templateId, c.templateTitle), ...campaignCollectorNames(c)]
+      if (modeFilter === "hospital" && c.distributionMode !== "hospital") return false;
+      if (modeFilter === "free" && c.distributionMode === "hospital") return false;
+      if (term && ![c.title, templateLabel(c.templateId, c.templateTitle), ...campaignCollectorNames(c),
+        ...(c.assignments || []).map((item) => item.hospitalName || "")]
         .some((value) => value.toLowerCase().includes(term))) return false;
       if (collectorFilter !== "all" && !campaignCollectorNames(c).includes(collectorFilter)) {
         return false;

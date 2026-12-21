@@ -10,6 +10,7 @@ type (
 		CampaignId       int64           `json:"campaignId"`
 		CampaignTitle    string          `json:"campaignTitle,omitempty"`
 		CampaignStatus   string          `json:"campaignStatus,omitempty"`
+		DistributionMode string          `json:"distributionMode,omitempty"`
 		DueAt            string          `json:"dueAt,omitempty"`
 		Status           string          `json:"status"`
 		HospitalId       *int64          `json:"hospitalId,omitempty"`

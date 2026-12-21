@@ -3,6 +3,7 @@
 -- rewritten on survey_templates (017 only remapped customerLevel/usageLocation).
 -- Drop retired mindrayProjects/newProjects fields; repair immuno empty targets.
 
+-- +goose StatementBegin
 DO $mig$
 DECLARE
     r RECORD;
@@ -47,6 +48,7 @@ BEGIN
         WHERE id = r.id;
     END LOOP;
 END $mig$;
+-- +goose StatementEnd
 
 UPDATE survey_templates
 SET schema = jsonb_set(
@@ -128,6 +130,7 @@ SET schema = jsonb_set(
 WHERE code = 'immuno_archive_v1';
 
 -- +goose Down
+-- +goose StatementBegin
 DO $mig$
 DECLARE
     r RECORD;
@@ -156,6 +159,7 @@ BEGIN
         UPDATE survey_templates SET schema = s::jsonb, updated_at = NOW() WHERE id = r.id;
     END LOOP;
 END $mig$;
+-- +goose StatementEnd
 
 DELETE FROM collectable_fields
 WHERE code IN (

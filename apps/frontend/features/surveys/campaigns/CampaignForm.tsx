@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Loader2, Send } from "lucide-react";
+import { Check, ChevronDown, Copy, Loader2, Send } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -17,7 +17,20 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
   const [description, setDescription] = useState("");
   const plan = useAllocation(state);
   const template = templates.find((item) => item.id === templateId);
-  const name = title.trim() || template?.title || "";
+  const name = managing?.title || title.trim() || template?.title || "";
+  const [attempted, setAttempted] = useState(false);
+  const missing = attempted && plan.unassigned[0];
+  const error = missing ? `请为${plan.nameOf(missing)}分配至少一家客户。由采集员自选客户时，请使用自由采集。` : state.formError;
+  const [copied, setCopied] = useState(false);
+  const copyName = async () => {
+    try {
+      await navigator.clipboard.writeText(name);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setFormError("复制失败，请手动复制任务名称");
+    }
+  };
   const newMembers = plan.members.length - plan.original.length;
 
   const onSave = async (e: React.FormEvent) => {
@@ -26,17 +39,23 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
     setFormError(null);
     if (!managing && !template?.schema.fields.length) return setFormError("请选择包含题目的模板");
     if (!plan.members.length) return setFormError("请选择采集员");
-    if (managing && !plan.allocations.length) return setFormError("请添加采集员或客户");
-    if (plan.single && /医院|卫生院|院区/.test(title) && !(await confirmDlg.ask({
-      title: "需要指定客户吗？",
-      description: "专项采集可以为采集员指定客户，自由采集由采集员自行选择。",
-      confirmLabel: "仍用自由采集",
-      cancelLabel: "改为专项采集",
-      destructive: false,
-    }))) {
-      state.setDistributionMode("hospital");
+    if (plan.unassigned.length) {
+      const id = plan.unassigned[0];
+      plan.setActiveId(id);
+      setAttempted(true);
+      if (!managing && plan.members.length === 1 && await confirmDlg.ask({
+        title: "尚未分配客户",
+        description: "专项采集至少分配一家客户。若由采集员自选客户，可改为自由采集。",
+        confirmLabel: "改为自由采集",
+        cancelLabel: "继续分配",
+        destructive: false,
+      })) {
+        state.setDistributionMode("collector_single");
+        setFormError(null);
+      }
       return;
     }
+    if (managing && !plan.allocations.length) return setFormError("请先添加客户");
     setSaving(true);
     try {
       const result = managing
@@ -45,7 +64,7 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
             title: name, templateId: Number(templateId), distributionMode,
             dueAt: dueAt ? new Date(dueAt).toISOString() : undefined,
             description: description.trim() || undefined,
-            ...(plan.single ? { assigneeId: Number(plan.members[0]) } : { allocations: plan.allocations }),
+            ...(plan.free ? { assigneeId: Number(plan.members[0]) } : { allocations: plan.allocations }),
           });
       if (result.error) return setFormError(result.error);
       await state.afterSave();
@@ -63,9 +82,15 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
           {!managing && (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-2">
-                <Label htmlFor="campaign-topic">任务名称</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="campaign-topic">任务名称</Label>
+                  <button type="button" onClick={copyName} disabled={!name}
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary" aria-label="复制任务名称">
+                    {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}{copied ? "已复制" : "复制"}
+                  </button>
+                </div>
                 <Input id="campaign-topic" value={title} onChange={(e) => setTitle(e.target.value)}
-                  maxLength={200} placeholder={plan.single ? "如全市设备调查" : "如第三季度血球情况采集"} />
+                  maxLength={200} placeholder={plan.free ? "如全市设备调查" : "如第三季度血球情况采集"} />
               </div>
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="template">问卷模板</Label>
@@ -80,7 +105,21 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
               </div>
             </div>
           )}
-          <CampaignAllocation plan={plan} />
+          {plan.free && (
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="采集数量">
+              {(["collector_single", "collector_open"] as const).map((mode) => (
+                <button key={mode} type="button" aria-pressed={mode === distributionMode}
+                  onClick={() => state.setDistributionMode(mode)}
+                  className="rounded-xl border p-3 text-left text-sm font-medium aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:text-primary">
+                  {mode === "collector_single" ? "仅一家" : "多家"}
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                    {mode === "collector_single" ? "提交后完成采集" : "可继续采集下一家"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          <CampaignAllocation plan={plan} name={name} />
           {!managing && (
             <details className="group">
               <summary className="flex cursor-pointer list-none items-center gap-1 text-sm text-muted-foreground">
@@ -95,12 +134,12 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
         </fieldset>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
-        {state.formError ? (
-          <p role="alert" className="mr-auto text-sm text-destructive">{state.formError}</p>
+        {error ? (
+          <p role="alert" className="mr-auto w-full text-sm text-destructive">{error}</p>
         ) : (
           <p className="mr-auto min-w-0 text-xs text-muted-foreground" aria-live="polite">
-            {plan.readOnly ? "任务已关闭" : managing ? `新增 ${newMembers} 人 · ${plan.newCount} 家客户`
-              : plan.single ? (plan.members[0] ? `发给${plan.nameOf(plan.members[0])}` : "请选择采集员")
+            {plan.readOnly ? "任务已结束" : managing ? `新增 ${newMembers} 人 · ${plan.newCount} 家客户`
+              : plan.free ? (plan.members[0] ? `发给${plan.nameOf(plan.members[0])}` : "请选择采集员")
                 : `${plan.members.length} 人 · ${plan.newCount} 家客户`}
           </p>
         )}
@@ -110,7 +149,7 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
         {!plan.readOnly && (
           <Button type="submit" disabled={saving || (!!managing && !plan.allocations.length)}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-            {managing ? "保存分配" : plan.single ? "确认发放" : "创建任务"}
+            {managing ? "保存分配" : plan.free ? "确认发放" : "创建任务"}
           </Button>
         )}
       </div>

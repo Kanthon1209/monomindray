@@ -2150,6 +2150,9 @@
           "campaignTitle": {
             "type": "string"
           },
+          "distributionMode": {
+            "type": "string"
+          },
           "dueAt": {
             "type": "string"
           },

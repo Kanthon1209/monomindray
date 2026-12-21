@@ -260,7 +260,7 @@ export default function SurveyTaskFillPage() {
         {assignment.hospitalName ? (
           <Badge variant="secondary">{assignment.hospitalName}</Badge>
         ) : assignment.hospitalOpen ? (
-          <Badge variant="outline">自由采集</Badge>
+          <Badge variant="outline">自由采集 · {assignment.distributionMode === "collector_single" ? "仅一家" : "多家"}</Badge>
         ) : null}
         {assignment.campaignStatus === "closed" ? (
           <Badge variant="secondary">发放已关闭</Badge>

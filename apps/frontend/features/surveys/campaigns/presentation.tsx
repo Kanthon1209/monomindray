@@ -30,7 +30,7 @@ export const CAMPAIGN_STATUS_FILTERS = [
   { value: "approved", label: "已通过" },
   { value: "rejected", label: "有驳回" },
   { value: "active", label: "进行中" },
-  { value: "closed", label: "已关闭" },
+  { value: "closed", label: "已结束" },
 ] as const;
 
 export function reviewProgressLabel(c: SurveyCampaign) {
@@ -64,7 +64,7 @@ export function campaignStatusBadge(c: SurveyCampaign) {
     case "rejected":
       return <Badge variant="destructive">有驳回</Badge>;
     case "closed":
-      return <Badge variant="outline">已关闭</Badge>;
+      return <Badge variant="outline">已结束</Badge>;
     case "draft":
       return <Badge variant="secondary">草稿</Badge>;
     case "active":

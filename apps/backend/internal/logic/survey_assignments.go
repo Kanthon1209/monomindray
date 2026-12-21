@@ -142,7 +142,7 @@ func (l *SurveyLogic) Submit(id int64, req *types.SaveSurveyAnswersRequest) (*ty
 
 	resp := &types.SurveySubmissionResponse{Submission: toSurveySubmissionInfo(sub)}
 	// A corrected submission belongs to an existing record, not a new collection.
-	if openHospital && a.CampaignStatus == "active" && a.Status != "rejected" {
+	if shouldContinueCollection(a) {
 		nextID, err := l.svcCtx.SurveyModel.CreateOpenAssignment(l.ctx, a.CampaignId, a.AssigneeId)
 		if err != nil {
 			l.Errorf("prepare next open assignment: %v", err)
@@ -151,6 +151,11 @@ func (l *SurveyLogic) Submit(id int64, req *types.SaveSurveyAnswersRequest) (*ty
 		}
 	}
 	return resp, nil
+}
+
+func shouldContinueCollection(a *model.SurveyAssignment) bool {
+	return a.DistributionMode == "collector_open" && a.CampaignStatus == "active" &&
+		a.Status != "rejected" && (a.HospitalId == nil || *a.HospitalId <= 0)
 }
 
 func (l *SurveyLogic) ensureAssignee(assignmentID, uid int64) (*model.SurveyAssignment, error) {
