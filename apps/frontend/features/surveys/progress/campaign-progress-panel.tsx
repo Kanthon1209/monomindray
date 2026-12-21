@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { SubmissionLog } from "./SubmissionLog";
 import { ArrowUpRight, CheckCircle2, CircleDashed, FileCheck2, Hospital, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,25 +89,38 @@ function CollectorCard({ item, onOpen }: { item: CollectorProgressItem; onOpen: 
   );
 }
 
-type View = "cards" | "pdf";
+const views = { cards: "卡片", pdf: "PDF 报表", log: "日志" };
+type View = keyof typeof views;
+
+function isView(value: string | null): value is View {
+  return value !== null && Object.hasOwn(views, value);
+}
 
 export function CampaignProgressPanel({ refreshNonce, filters, onFilter }: Props) {
   const { user } = useAuth();
   const storageKey = `survey-progress:view:${user?.id}`;
   const [preferred, setPreferred] = useState<View | null>(null);
-  const [view, setView] = useState<View>("cards");
+  const requested = useSearchParams().get("view");
+  const view = isView(requested) ? requested : preferred ?? "cards";
   const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     let saved: View = "cards";
     try {
-      if (localStorage.getItem(storageKey) === "pdf") saved = "pdf";
+      const value = localStorage.getItem(storageKey);
+      if (isView(value)) saved = value;
     } catch {
       // Browsers may block local storage.
     }
     setPreferred(saved);
-    setView(saved);
   }, [storageKey]);
+
+  function switchView(mode: View) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", mode);
+    window.history.replaceState(null, "", url);
+    setSaveFailed(false);
+  }
 
   function saveDefault() {
     try {
@@ -150,11 +165,11 @@ export function CampaignProgressPanel({ refreshNonce, filters, onFilter }: Props
     <div className="min-w-0 space-y-3 tabular-nums">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg bg-muted p-1" role="group" aria-label="显示风格">
-          {(["cards", "pdf"] as const).map((mode) => (
+          {(Object.keys(views) as View[]).map((mode) => (
             <Button key={mode} size="sm" variant="ghost" aria-pressed={view === mode}
               className="h-7 aria-pressed:bg-card aria-pressed:shadow-sm"
-              onClick={() => { setView(mode); setSaveFailed(false); }}>
-              {mode === "cards" ? "卡片" : "PDF 报表"}
+              onClick={() => switchView(mode)}>
+              {views[mode]}
             </Button>
           ))}
         </div>
@@ -182,6 +197,8 @@ export function CampaignProgressPanel({ refreshNonce, filters, onFilter }: Props
           <p>没有符合条件的采集员</p>
           <Button variant="outline" size="sm" onClick={() => onFilter(initialFilters)}>清空筛选</Button>
         </div>
+      ) : view === "log" ? (
+        <SubmissionLog details={details} />
       ) : (
         <>
           <Overview items={items} />

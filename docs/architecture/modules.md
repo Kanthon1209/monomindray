@@ -15,6 +15,7 @@
 | 设备与 EQA 题块 | surveys/templates/BlockDialog、blockActions、specialBlocks | logic/survey_device_validation |
 | 问卷发放、自由采集、结束采集 | surveys/distribution、surveys/campaigns/useCampaigns、CampaignForm、CampaignTable、CampaignClients | logic/survey_campaigns、model/survey_campaigns |
 | 专项采集参与人、任务改名、客户追加、转交、移除与删除答卷 | surveys/campaigns/useAllocation、CampaignAllocation、DeleteAnswersDialog、ClientSearch、NewClientDialog | logic/survey_allocation、logic/survey_campaign_edit、model/survey_allocation、model/survey_campaign_edit、model/survey_campaign_answer_delete、model/hospital_search |
+| 答卷提交日志与热力图 | surveys/progress/SubmissionLog、SubmissionHeatmap、submission-activity | logic/survey_progress、model/survey_progress |
 | 采集进度与导出 | surveys/progress/campaign-progress-panel、CollectorProgressDialog、progress、progress-report、survey-progress-export、survey-progress-layout | logic/survey_progress、model/survey_progress |
 | 采集员问卷只读查看 | surveys/preview/SurveyPreviewPage、CollectorTasks | handler/survey_preview、logic/survey_preview、authx/survey_preview |
 | 任务、草稿、提交与删除 | surveys/assignments/SurveyTasksPage、SurveyTaskFillPage、api | logic/survey_assignments、model/survey_submissions、survey_delete |

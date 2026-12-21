@@ -96,7 +96,7 @@ function SurveyCampaignsPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    导出格式
+                    {tab === "progress" ? "导出进度报表" : "导出格式"}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem disabled={exporting} onSelect={() => void onExport("pdf")}>
