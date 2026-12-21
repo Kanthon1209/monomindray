@@ -16,8 +16,9 @@
 1. 核对分支、工作区和目标。跨会话工作用[任务看板](docs/planning/BOARD.md)记录范围和验收条件。
 2. 让每次提交聚焦一个目的。修改接口时同步检查前后端；修改业务规则时记录边界条件和验证样例。
 3. 按下表检查，再用 `git diff --cached --check` 和 `git diff --cached --stat` 复核暂存内容。避免 `git add .`。
-4. 复核暂存差异，按下方提交规范提交。
+4. 正式发布新改动前，按[版本管理](docs/operations/deployment.md#版本管理)同步更新产品版本、锁文件和变更记录。复核暂存差异，按下方提交规范提交。
 5. 部署前在干净的 main 执行 `git pull --ff-only origin main`，有更新时复核并重新验证。分叉、同步或验证失败时停止发布，禁止强推。`task release` 或推送 main 会触发自动部署，按[部署手册](docs/operations/deployment.md)核对该次 Actions 结果。
+6. 生产验证通过后，给已验证的提交创建带注释的产品版本标签，仅向 origin 推送该标签并核对远端提交号。
 
 ## 提交规范
 

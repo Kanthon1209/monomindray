@@ -2,16 +2,20 @@
 
 ## 版本管理
 
-- 产品版本以 `apps/frontend/package.json` 的 version 为准。系统设置显示该版本及构建时的前端提交号。仅部署 API 时，前端提交号不变。
-- 正式发布前在 apps/frontend 下执行 `npm version patch --no-git-tag-version` 同步版本和锁文件。修复使用 patch，新增兼容功能使用 minor，不兼容变更使用 major。0.x 为迭代期，稳定后再确定 1.0.0。
-- 将 CHANGELOG.md 的未发布内容归入对应版本，随代码一起提交。日常预览可沿用产品版本，用提交号区分。
-- 按下方流程推送、部署、验证。正式发布成功后给已验证的提交创建带注释的 vX.Y.Z 标签，仅向 origin 推送该标签。已发布的标签不移动、不覆盖。
+每次生产发布新改动都要更新产品版本，包括后端或部署脚本的更新。仅本地预览、不触发生产发布的文档改动、只验证现有部署或重试同一提交时沿用原版本。系统设置显示 `apps/frontend/package.json` 的版本及前端构建提交号。
+
+1. 提交前按本次发布中影响最大的改动选择级别。修复或兼容性维护用 `patch`，新增兼容功能用 `minor`，不兼容变更用 `major`。在 `apps/frontend` 执行 `npm version minor --no-git-tag-version`（以新增功能为例）。同一批发布只升一次。
+2. 核对 `package.json`、`package-lock.json` 顶层和根包版本一致。将本次变更写入根目录 `CHANGELOG.md` 的对应版本并注明日期。检查本地与 origin 的目标标签未被占用，随代码一起提交版本文件和变更记录。
+3. 按下方流程部署，确认 Actions、Release、数据库迁移和服务检查通过，核对系统设置的产品版本及线上部署提交。构建标签 `build-…` 不能代替产品版本标签。
+4. 在仓库根目录执行 `git tag -a vX.Y.Z <已验证的提交号> -m "Release vX.Y.Z"`，再执行 `git push origin refs/tags/vX.Y.Z`。用 `git ls-remote --tags origin "refs/tags/vX.Y.Z*"` 核对解引用后的提交号。仅推送本次标签。已发布的标签不移动、不覆盖。部署失败不打标签。
 
 ## 自动发布
 
 在干净的 main 上运行 `git pull --ff-only origin main`。如果引入新提交，先复核和验证。出现分叉或验证失败时停止，禁止强推。运行 `task release` 或 `git push origin main`。推送新提交会触发 [ci-cd](../../.github/workflows/ci-cd.yml)，其他分支和标签不会部署。可手动选择 main 重建当前版本。
 
 ### 如何选择构建与部署范围
+
+下表按实际文件差异判断。正式升版会同时修改 npm 清单和锁文件，触发完整构建，让系统设置同步显示新版本。
 
 | 改动范围 | 行为 |
 |---|---|

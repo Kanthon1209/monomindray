@@ -1,6 +1,6 @@
 # Mindray
 
-Go + Next.js 单仓项目。推送 main 后，GitHub Actions 按改动范围构建并部署。仅修改应用一端时复用另一端，部署脚本改动仅验证线上版本，纯文档改动跳过生产发布。可手动运行完整发布。
+Go + Next.js 单仓项目。推送 main 后，GitHub Actions 按改动范围构建并部署。每次向生产发布新改动都要[更新产品版本](docs/operations/deployment.md#版本管理)。升版会触发完整构建。
 
 [文档索引](docs/README.md) · [协作规范](CONTRIBUTING.md) · [AI 约定](AGENTS.md) · [任务看板](docs/planning/BOARD.md) · [变更记录](CHANGELOG.md)
 
@@ -75,6 +75,8 @@ cd apps/frontend && npm ci && npm run dev
 - 经 Caddy: `http://localhost/api/...`、`http://localhost/`
 
 ## 生产发布
+
+提交前同步更新产品版本、锁文件和[变更记录](CHANGELOG.md)。部署验证通过后，为已验证的提交创建带注释的版本标签并推送到 origin。
 
 推送到 `main` 后，查看 [ci-cd](https://github.com/Kanthon1209/monomindray/actions/workflows/ci-cd.yml) 对应提交的构建、发布和部署结果。也可在 Actions 选择 main 手动运行。
 
