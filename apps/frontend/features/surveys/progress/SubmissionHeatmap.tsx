@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { dayLabel, weekdayNames, type submissionActivity } from "./submission-activity";
 
 const levels = [
-  [0, "bg-[#ebedf0] dark:bg-[#293039]", "0 份"],
-  [1, "bg-[#9be9a8] dark:bg-[#0e4429]", "1–2 份"],
-  [3, "bg-[#40c463] dark:bg-[#006d32]", "3–5 份"],
-  [6, "bg-[#30a14e] dark:bg-[#26a641]", "6–10 份"],
-  [11, "bg-[#216e39] dark:bg-[#39d353]", "11 份及以上"],
+  [0, "bg-[#eff2f5] dark:bg-[#293039]", "0 份"],
+  [1, "bg-[#aceebb] dark:bg-[#0e4429]", "1–2 份"],
+  [3, "bg-[#4ac26b] dark:bg-[#006d32]", "3–5 份"],
+  [6, "bg-[#2da44e] dark:bg-[#26a641]", "6–10 份"],
+  [11, "bg-[#116329] dark:bg-[#39d353]", "11 份及以上"],
 ] as const;
 
 type Props = {
@@ -26,8 +26,15 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
 
   useLayoutEffect(() => {
     const el = viewport.current;
-    const latest = el?.querySelector<HTMLButtonElement>('button[tabindex="0"]');
-    if (el && latest) el.scrollLeft = latest.offsetLeft + latest.offsetWidth + 4 - el.clientWidth;
+    if (!el) return;
+    const revealDate = () => {
+      const activeDay = el.querySelector<HTMLButtonElement>('button[tabindex="0"]');
+      if (activeDay) el.scrollLeft = activeDay.offsetLeft + activeDay.offsetWidth + 3 - el.clientWidth;
+    };
+    revealDate();
+    const observer = new ResizeObserver(revealDate);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [last.day, firstDay]);
 
   function preview(button: HTMLButtonElement, text: string) {
@@ -40,16 +47,16 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
   return (
     <>
       <div className="relative" onMouseLeave={() => setTip(undefined)}>
-        <div ref={viewport} className="relative scroll-pl-9 overflow-x-auto" onScroll={() => setTip(undefined)}>
-          <div className="grid min-w-[1250px] gap-[3px] p-1 text-[11px] leading-none text-muted-foreground @xl/survey:min-w-[560px] @xl/survey:gap-0.5 @3xl/survey:gap-[3px]"
-            style={{ gridTemplateColumns: `1.75rem repeat(${weeks}, minmax(0, 1fr))` }}>
-            <div className="sticky left-0 z-10 col-start-1 row-[1/9] grid grid-rows-subgrid bg-card">
-              {weekdayNames.map((name, i) => i % 2 === 0 && (
+        <div ref={viewport} className="relative scroll-pl-9 overflow-x-auto [scrollbar-width:thin]! [&::-webkit-scrollbar]:block! [&::-webkit-scrollbar]:h-2!" onScroll={() => setTip(undefined)}>
+          <div className="mx-auto grid w-max gap-[3px] p-[3px] text-xs leading-[10px]"
+            style={{ gridTemplateColumns: `28px repeat(${weeks}, 10px)`, gridTemplateRows: "16px repeat(7, 10px)" }}>
+            <div className="sticky left-0 z-10 col-start-1 row-[1/9] grid grid-rows-subgrid bg-card shadow-[2px_0_var(--card)]">
+              {weekdayNames.map((name, i) => i % 2 === 1 && (
                 <span key={name} className="flex items-center" style={{ gridRow: i + 2 }}>周{name}</span>
               ))}
             </div>
             {days.map(({ day, month, week }) => month && (
-              <span key={day} className="pb-1 whitespace-nowrap" style={{
+              <span key={day} className="whitespace-nowrap leading-4" style={{
                 gridRow: 1, gridColumn: `${Math.min(week, weeks - 3) + 2} / span 3`,
                 textAlign: week > weeks - 3 ? "right" : "left",
               }}>{month}月</span>
@@ -62,7 +69,7 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
                 <button key={day} type="button" disabled={day > today} tabIndex={day === active ? 0 : -1}
                   aria-label={`${day.slice(0, 4)}年${label}`} aria-pressed={day === selected}
                   style={{ gridRow: weekday + 2, gridColumn: week + 2 }}
-                  className={`aspect-square w-full max-w-5 cursor-pointer rounded-[3px] border border-black/5 hover:outline-2 hover:outline-foreground/60 focus-visible:outline-2 focus-visible:outline-foreground disabled:invisible aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-1 aria-pressed:ring-offset-card ${shade}`}
+                  className={`size-[10px] cursor-pointer rounded-[2px] border border-black/5 hover:outline-2 hover:outline-foreground/60 focus-visible:outline-2 focus-visible:outline-foreground disabled:invisible aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-1 aria-pressed:ring-offset-card ${shade}`}
                   onMouseEnter={(e) => preview(e.currentTarget, label)}
                   onFocus={(e) => preview(e.currentTarget, label)}
                   onBlur={() => setTip(undefined)}
@@ -80,12 +87,12 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
         {tip && <div aria-hidden className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md bg-foreground px-2.5 py-1.5 text-xs whitespace-nowrap text-background shadow-md"
           style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>北京时间 · 每份答卷按最后提交时间统计</span>
-        <div className="ml-auto flex items-center gap-1" aria-label="每日提交份数">
+      <div className="mx-auto flex max-w-[723px] flex-wrap items-center justify-between gap-1 px-1 pt-1 text-xs leading-[18px] text-[#59636e] dark:text-muted-foreground">
+        <span>北京时间 · 按最后提交时间统计</span>
+        <div className="ml-auto flex items-center gap-[3px]" aria-label="每日提交份数">
           少
           {levels.map(([min, shade, label]) => (
-            <span key={min} role="img" aria-label={label} title={label} className={`size-3 rounded-[3px] border border-black/5 ${shade}`} />
+            <span key={min} role="img" aria-label={label} title={label} className={`size-[10px] rounded-[2px] border border-black/5 ${shade}`} />
           ))}
           多
         </div>

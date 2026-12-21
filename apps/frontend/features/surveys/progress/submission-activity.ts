@@ -3,21 +3,25 @@ import { formatShanghaiDateTime } from "@/lib/datetime";
 
 // Calendar arithmetic uses UTC midnight for a Shanghai calendar date, never local browser time.
 const DAY = 86_400_000;
-export const weekdayNames = ["一", "二", "三", "四", "五", "六", "日"];
+export const weekdayNames = ["日", "一", "二", "三", "四", "五", "六"];
+
+function dateKey(local: string) {
+  return local.slice(0, 10).replaceAll("/", "-");
+}
 
 export function shanghaiDay(timestamp: string) {
-  return formatShanghaiDateTime(timestamp).slice(0, 10).replaceAll("/", "-");
+  return dateKey(formatShanghaiDateTime(timestamp));
 }
 
 export function dayLabel(day: string) {
   const date = new Date(day);
-  return `${date.getUTCMonth() + 1}月${date.getUTCDate()}日 周${weekdayNames[(date.getUTCDay() + 6) % 7]}`;
+  return `${date.getUTCMonth() + 1}月${date.getUTCDate()}日 周${weekdayNames[date.getUTCDay()]}`;
 }
 
 export function calendar(today: string, year: string) {
   const start = year ? Date.parse(`${year}-01-01`) : Date.parse(today) - 364 * DAY;
   const end = year ? Date.parse(`${year}-12-31`) : Date.parse(today);
-  const offset = (new Date(start).getUTCDay() + 6) % 7;
+  const offset = new Date(start).getUTCDay();
   const days = Array.from({ length: (end - start) / DAY + 1 }, (_, i) => {
     const date = new Date(start + i * DAY);
     return {
@@ -44,10 +48,12 @@ export function submissionActivity(details: CollectorProgressDetail[], today: st
   const byDay = new Map<string, ActivityDay>();
   const people = new Set<string>();
   const years = new Set([today.slice(0, 4), year].filter(Boolean));
+  const periods = [0, 0, 0, 0];
   let count = 0;
   for (const row of details) {
     if (!row.submittedAt || !Number.isFinite(Date.parse(row.submittedAt))) continue;
-    const day = shanghaiDay(row.submittedAt);
+    const local = formatShanghaiDateTime(row.submittedAt);
+    const day = dateKey(local);
     if (day > today) continue;
     years.add(day.slice(0, 4));
     if (day < range.days[0].day || day > range.days[range.days.length - 1].day) continue;
@@ -60,6 +66,7 @@ export function submissionActivity(details: CollectorProgressDetail[], today: st
     records.push(row);
     entry.people.set(row.userId, records);
     byDay.set(day, entry);
+    periods[Math.floor(Number(local.slice(11, 13)) / 6)]++;
     people.add(row.userId);
     count++;
   }
@@ -69,5 +76,5 @@ export function submissionActivity(details: CollectorProgressDetail[], today: st
     const month = day.slice(0, 7);
     months.set(month, (months.get(month) ?? 0) + count);
   }
-  return { range, byDay, days, months, count, people: people.size, years: [...years].sort().reverse() };
+  return { range, byDay, days, months, count, periods, people: people.size, years: [...years].sort().reverse() };
 }

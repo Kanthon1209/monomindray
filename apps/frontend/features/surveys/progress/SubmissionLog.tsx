@@ -1,27 +1,29 @@
-import { Fragment, useMemo, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronRight, FileText, X } from "lucide-react";
+import { Fragment, useMemo, useRef, useState } from "react";
+import { ChevronsDownUp, ChevronsUpDown, FileText, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatShanghaiDateTime } from "@/lib/datetime";
 import type { CollectorProgressDetail } from "./api";
 import { type ActivityDay, dayLabel, shanghaiDay, submissionActivity } from "./submission-activity";
 import { SubmissionHeatmap } from "./SubmissionHeatmap";
+import { SubmissionOverview } from "./SubmissionOverview";
 
-function CollectorEntry({ records, peak }: { records: CollectorProgressDetail[]; peak: number }) {
+function CollectorEntry({ records, total }: { records: CollectorProgressDetail[]; total: number }) {
+  const share = records.length / total;
+  const color = share >= 0.5 ? "bg-[#116329] dark:bg-[#39d353]" : share >= 0.25 ? "bg-[#2da44e]" : "bg-[#aceebb] dark:bg-[#006d32]";
   const [open, setOpen] = useState(false);
   return (
     <li>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
-        <ChevronRight className={`size-3.5 shrink-0 text-muted-foreground ${open ? "rotate-90" : ""}`} />
-        <span className="truncate font-medium">{records[0].name}</span>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{records.length} 份</span>
-        <span aria-hidden className="w-1/4 shrink-0 rounded-full bg-muted">
-          <span className="block h-1.5 rounded-full bg-[#30a14e] dark:bg-[#40c463]" style={{ width: `${100 * records.length / peak}%` }} />
+        className="group flex min-h-6 w-full items-center gap-2 py-1 text-left text-sm leading-[1.25]">
+        <span className="truncate text-[#0969da] group-hover:underline group-aria-expanded:underline dark:text-blue-400">{records[0].name}</span>
+        <span className="shrink-0 text-xs text-[#59636e] underline decoration-[#d1d9e0] underline-offset-2 dark:text-muted-foreground">{records.length} 份</span>
+        <span role="img" aria-label={`占当天提交量的 ${Math.round(share * 100)}%`} className="ml-auto w-1/4 shrink-0">
+          <span className={`block h-2 min-w-px rounded-full ${color}`} style={{ width: `${100 * share}%` }} />
         </span>
       </button>
       {open && (
-        <ul className="my-1 divide-y rounded-lg bg-muted/50 px-3 text-xs @xl/survey:ml-7">
+        <ul className="my-2 divide-y rounded-md border bg-card px-3 text-xs">
           {[...records].sort((a, b) => Date.parse(b.submittedAt!) - Date.parse(a.submittedAt!)).map((row) => (
             <li key={row.assignmentId} className="flex items-start gap-3 py-2.5">
               <time dateTime={row.submittedAt} className="pt-0.5 text-muted-foreground">{formatShanghaiDateTime(row.submittedAt).slice(11, 16)}</time>
@@ -46,31 +48,31 @@ function DailyEntry({ entry, expanded }: { entry: ActivityDay; expanded: boolean
   const [all, setAll] = useState(false);
   const collectors = [...people.entries()].sort((a, b) => b[1].length - a[1].length);
   return (
-    <div className="relative ml-3 border-l pb-2 pl-5 last:border-transparent">
-      <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/60"
+    <div className="relative ml-4 border-l-2 border-[#d8dee4] py-4 pl-[23px] dark:border-border">
+      <button type="button" className="flex w-full items-center gap-2 text-left text-[#59636e] hover:text-foreground dark:text-muted-foreground"
         aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="absolute -left-3.5 grid size-7 place-items-center rounded-full bg-muted text-muted-foreground ring-4 ring-card">
-          <FileText className="size-3.5" />
+        <span className="absolute -left-[15px] grid size-7 place-items-center rounded-full bg-[#f6f8fa] ring-2 ring-background dark:bg-muted">
+          <FileText className="size-4" />
         </span>
-        <span className="flex flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <time dateTime={day} className="text-sm font-medium">{dayLabel(day)}</time>
-          <span className="text-sm">{people.size} 人提交 <strong>{count}</strong> 份</span>
-          <span className="flex basis-full flex-wrap gap-x-3 text-xs text-muted-foreground @xl/survey:ml-auto @xl/survey:basis-auto">
+        <span className="flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
+          <time dateTime={day}>{dayLabel(day)}</time>
+          <span>{people.size} 人提交 {count} 份答卷</span>
+          <span className="flex basis-full flex-wrap gap-x-2 text-xs @lg/log:ml-auto @lg/log:basis-auto">
             <span>已通过 {approved}</span>
             {pending > 0 && <span className="text-amber-700 dark:text-amber-400">待审核 {pending}</span>}
             {rejected > 0 && <span className="text-destructive">已驳回 {rejected}</span>}
           </span>
         </span>
-        <ChevronDown className={`size-4 text-muted-foreground ${open ? "rotate-180" : ""}`} />
+        {open ? <ChevronsDownUp className="size-4" /> : <ChevronsUpDown className="size-4" />}
       </button>
       {open && (
         <>
-          <ul>
+          <ul className="mt-1">
             {(all ? collectors : collectors.slice(0, 4)).map(([id, records]) => (
-              <CollectorEntry key={id} records={records} peak={collectors[0][1].length} />
+              <CollectorEntry key={id} records={records} total={count} />
             ))}
           </ul>
-          {people.size > 4 && <Button variant="link" size="sm" className="text-xs" onClick={() => setAll(!all)}>
+          {people.size > 4 && <Button variant="link" size="sm" className="h-7 px-0 text-xs text-[#0969da] dark:text-blue-400" onClick={() => setAll(!all)}>
             {all ? "收起采集员" : `查看全部 ${people.size} 位采集员`}
           </Button>}
         </>
@@ -80,61 +82,92 @@ function DailyEntry({ entry, expanded }: { entry: ActivityDay; expanded: boolean
 }
 
 export function SubmissionLog({ details }: { details: CollectorProgressDetail[] }) {
+  const graph = useRef<HTMLElement>(null);
+  const timeline = useRef<HTMLElement>(null);
   const [year, setYear] = useState("");
   const [selected, setSelected] = useState("");
   const [limit, setLimit] = useState(14);
   const today = shanghaiDay(new Date().toISOString());
   const activity = useMemo(() => submissionActivity(details, today, year), [details, today, year]);
-  const { count, people, days, months, years } = activity;
+  const { count, days, months, years } = activity;
   const visible = selected ? days.filter((d) => d.day === selected) : days.slice(0, limit);
+
+  function selectDate(day: string) {
+    setSelected(day);
+    const log = timeline.current;
+    if (day && log && log.getBoundingClientRect().top > window.innerHeight - 160) {
+      log.scrollIntoView({ block: "start" });
+    }
+  }
+
+  function changeYear(value: string) {
+    if (graph.current && graph.current.getBoundingClientRect().top < 60) {
+      graph.current.scrollIntoView({ block: "start" });
+    }
+    setYear(value);
+    setSelected("");
+    setLimit(14);
+  }
+
   return (
-    <div className="min-w-0 space-y-4">
-      <section aria-label="提交热力图" className="min-w-0 space-y-3 rounded-xl border bg-card p-4 shadow-xs @xl/survey:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="font-semibold">提交 <span className="text-xl">{count}</span> 份答卷</h2>
-            <span className="text-xs text-muted-foreground">{people} 位采集员 · {days.length} 天有提交</span>
+    <div className="@container/log grid min-w-0 grid-cols-1 text-[#1f2328] @min-[680px]/survey:grid-cols-[minmax(0,5fr)_minmax(0,1fr)] dark:text-foreground">
+      <div className="min-w-0">
+        <section ref={graph} aria-label="提交热力图" className="scroll-mt-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-base leading-6 font-normal">{year ? `${year} 年` : "近一年"}提交 {count} 份答卷</h2>
+            <select aria-label="日志时间范围" value={year} className="h-8 rounded-md border bg-card px-2 text-xs @min-[680px]/survey:hidden"
+              onChange={(e) => changeYear(e.target.value)}>
+              <option value="">近一年</option>
+              {years.map((y) => <option key={y} value={y}>{y} 年</option>)}
+            </select>
           </div>
-          <select aria-label="日志时间范围" value={year} className="h-8 rounded-lg border bg-background px-2 text-sm"
-            onChange={(e) => { setYear(e.target.value); setSelected(""); setLimit(14); }}>
-            <option value="">近一年</option>
-            {years.map((y) => <option key={y} value={y}>{y} 年</option>)}
-          </select>
-        </div>
-        <SubmissionHeatmap activity={activity} today={today} selected={selected} onSelect={setSelected} />
-      </section>
-      <section aria-label="提交日志" className="rounded-xl border bg-card p-4 shadow-xs @xl/survey:p-5">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <CalendarDays className="size-4 text-muted-foreground" />
-          <h2 className="font-semibold">提交日志</h2>
-          {selected ? (
-            <Button size="sm" variant="secondary" className="ml-auto h-7 text-xs" onClick={() => setSelected("")}>
-              {dayLabel(selected)}<X className="size-3" /><span className="sr-only">清除日期</span>
-            </Button>
-          ) : <span className="ml-auto text-xs text-muted-foreground">点击热力图查看当天记录</span>}
-        </div>
-        {!visible.length && <p className="py-8 text-center text-sm text-muted-foreground">
-          {selected ? "当天没有提交记录" : "所选范围内暂无提交记录"}
-        </p>}
-        {visible.map((entry, i) => {
-          const month = entry.day.slice(0, 7);
-          return (
-            <Fragment key={`${year}-${selected}-${entry.day}`}>
-              {month !== visible[i - 1]?.day.slice(0, 7) && (
-                <h3 className="mb-2 flex items-center gap-3 text-xs font-medium">
-                  {month.slice(0, 4)} 年 {Number(month.slice(5))} 月
-                  <span className="h-px flex-1 bg-border" />
-                  {!selected && <span className="font-normal text-muted-foreground">{months.get(month)} 份</span>}
-                </h3>
-              )}
-              <DailyEntry entry={entry} expanded={i === 0} />
-            </Fragment>
-          );
-        })}
-        {!selected && days.length > limit && (
-          <Button variant="outline" className="mt-3 w-full" onClick={() => setLimit(limit + 14)}>查看更多日期</Button>
-        )}
-      </section>
+          <div className="rounded-md border border-[#d1d9e0] bg-card dark:border-border">
+            <div className="px-2 pt-3 pb-2">
+              <SubmissionHeatmap activity={activity} today={today} selected={selected} onSelect={selectDate} />
+            </div>
+            <SubmissionOverview activity={activity} onSelect={selectDate} />
+          </div>
+        </section>
+        <section ref={timeline} aria-label="提交日志" className="mt-8 scroll-mt-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base leading-6 font-normal">提交日志</h2>
+            {selected && (
+              <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => setSelected("")}>
+                {dayLabel(selected)}<X className="size-3" /><span className="sr-only">清除日期</span>
+              </Button>
+            )}
+          </div>
+          {!visible.length && <p className="py-8 text-center text-sm text-muted-foreground">
+            {selected ? "当天没有提交记录" : "所选范围内暂无提交记录"}
+          </p>}
+          {visible.map((entry, i) => {
+            const month = entry.day.slice(0, 7);
+            return (
+              <Fragment key={`${year}-${selected}-${entry.day}`}>
+                {month !== visible[i - 1]?.day.slice(0, 7) && (
+                  <h3 className="flex items-center gap-4 py-2 pl-2 text-xs font-semibold">
+                    {month.slice(0, 4)} 年 {Number(month.slice(5))} 月
+                    <span className="h-px flex-1 bg-[#d1d9e0] dark:bg-border" />
+                    {!selected && <span className="font-normal text-muted-foreground">{months.get(month)} 份</span>}
+                  </h3>
+                )}
+                <DailyEntry entry={entry} expanded={i === 0} />
+              </Fragment>
+            );
+          })}
+          {!selected && days.length > limit && (
+            <Button variant="outline" className="mt-3 h-[38px] w-full rounded-md border-[#d1d9e0] bg-card text-xs text-[#0969da] shadow-none dark:border-border dark:text-blue-400" onClick={() => setLimit(limit + 14)}>查看更多日期</Button>
+          )}
+        </section>
+      </div>
+      <nav aria-label="日志年份" className="sticky top-4 hidden self-start pl-8 @min-[680px]/survey:block">
+        {["", ...years].map((y) => (
+          <button key={y} type="button" aria-pressed={year === y} onClick={() => changeYear(y)}
+            className="mb-2 block w-full rounded-md px-4 py-2 text-left text-xs leading-[18px] whitespace-nowrap text-[#59636e] hover:bg-muted aria-pressed:bg-[#0969da] aria-pressed:text-white dark:text-muted-foreground dark:aria-pressed:text-white">
+            {y || "近一年"}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

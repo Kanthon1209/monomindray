@@ -162,7 +162,7 @@ export function CampaignProgressPanel({ refreshNonce, filters, onFilter }: Props
   if (error) return <p role="alert" className="text-sm text-destructive">{error}</p>;
   if (!data.items.length) return <p className="text-sm text-muted-foreground">暂无采集任务</p>;
   return (
-    <div className="min-w-0 space-y-3 tabular-nums">
+    <div className={view === "log" ? "mx-auto w-[clamp(min(100%,640px),calc(100%_-_95px),896px)] min-w-0 space-y-6 tabular-nums" : "min-w-0 space-y-3 tabular-nums"}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg bg-muted p-1" role="group" aria-label="显示风格">
           {(Object.keys(views) as View[]).map((mode) => (
@@ -175,7 +175,7 @@ export function CampaignProgressPanel({ refreshNonce, filters, onFilter }: Props
         </div>
         {preferred !== view && <Button size="sm" variant="ghost" onClick={saveDefault}>设为默认</Button>}
         {saveFailed && <span role="alert" className="text-xs text-destructive">无法保存默认风格</span>}
-        <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center gap-2 basis-full @3xl/survey:basis-auto">
+        <div className={`ml-auto flex min-w-0 flex-1 flex-wrap items-center gap-2 basis-full ${view === "log" ? "@5xl/survey:basis-auto" : "@3xl/survey:basis-auto"}`}>
           <select aria-label="按任务筛选" className="h-9 min-w-0 flex-1 basis-full truncate @lg/survey:basis-44 rounded-lg border bg-background px-2 text-sm"
             value={filters.campaign} onChange={(e) => onFilter({ ...filters, campaign: e.target.value })}>
             <option value="">全部任务</option>
