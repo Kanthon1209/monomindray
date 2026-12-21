@@ -1,11 +1,12 @@
 import type { CollectorProgressDetail, CollectorProgressItem } from "@/features/surveys/progress/api";
+import { breakdown, modeName, progressNote, progressOrder } from "./progress";
 import { formatShanghaiDateTime } from "@/lib/datetime";
 import {
   compactProgressCanvases,
   progressCanvases,
 } from "./survey-progress-layout";
 
-const FILE_STEM = "问卷发放-任务提交进展";
+const FILE_STEM = "问卷发放-任务达成进展";
 
 export type ProgressExportKind =
   | "pdf"
@@ -17,7 +18,7 @@ export type ProgressExportKind =
 type SummaryRow = {
   name: string;
   email: string;
-  campaigns: number;
+  ratios: string[];
   assigned: number;
   submitted: number;
   pending: number;
@@ -97,7 +98,7 @@ export function buildProgressExportReport(
     return {
       name: p.name,
       email: p.email || "",
-      campaigns: p.campaigns.length,
+      ratios: breakdown(p.campaigns).map((m) => m.ratio),
       assigned,
       submitted: p.submittedCount,
       pending: p.pendingReviewCount,
@@ -109,7 +110,6 @@ export function buildProgressExportReport(
   });
   const totalNums = people.reduce(
     (acc, p) => {
-      acc.campaigns += p.campaigns;
       acc.assigned += p.assigned;
       acc.submitted += p.submitted;
       acc.pending += p.pending;
@@ -119,7 +119,6 @@ export function buildProgressExportReport(
       return acc;
     },
     {
-      campaigns: 0,
       assigned: 0,
       submitted: 0,
       pending: 0,
@@ -131,36 +130,32 @@ export function buildProgressExportReport(
   const total: SummaryRow = {
     name: "合计",
     email: "",
+    ratios: breakdown(items.flatMap((item) => item.campaigns)).map((m) => m.ratio),
     ...totalNums,
     rate:
       totalNums.assigned > 0 ? totalNums.submitted / totalNums.assigned : 0,
   };
-  const order: Record<string, number> = {
-    待审: 0,
-    已通过: 1,
-    驳回: 2,
-    未提交: 3,
-  };
-  const idx = new Map(people.map((p, i) => [p.name, i]));
-  const detail: DetailRow[] = details
-    .map((d) => ({
-      collector: d.name,
-      email: d.email || "",
-      campaign: d.campaignTitle,
-      template: d.templateTitle || "",
-      hospital: (d.hospitalName || "").trim(),
-      progress: d.progress,
-      submittedAt: fmtTime(d.submittedAt),
-      review: d.reviewStatus || "—",
-      reviewedAt: fmtTime(d.reviewedAt),
-    }))
-    .sort(
-      (a, b) =>
-        (idx.get(a.collector) ?? 0) - (idx.get(b.collector) ?? 0) ||
-        a.campaign.localeCompare(b.campaign, "zh-CN") ||
-        (order[a.progress] ?? 9) - (order[b.progress] ?? 9),
-    )
-    .filter((row) => row.progress !== "可继续");
+  const idx = new Map(items.map((p, i) => [p.userId, i]));
+  const campaigns = new Map(items.flatMap((p) => p.campaigns.map((c) => [c.campaignId, c] as const)));
+  const detail: DetailRow[] = [...details]
+    .sort((a, b) =>
+      (idx.get(a.userId) ?? 0) - (idx.get(b.userId) ?? 0) ||
+      Number(b.campaignId) - Number(a.campaignId) ||
+      progressOrder[a.progress] - progressOrder[b.progress])
+    .map((d) => {
+      const task = campaigns.get(d.campaignId);
+      return {
+        collector: d.name,
+        email: d.email || "",
+        campaign: task ? `${d.campaignTitle} · ${modeName(task)}${task.campaignStatus === "closed" ? " · 已结束" : ""}` : d.campaignTitle,
+        template: d.templateTitle || "",
+        hospital: (d.hospitalName || "").trim(),
+        progress: d.progress,
+        submittedAt: fmtTime(d.submittedAt),
+        review: d.reviewStatus || "—",
+        reviewedAt: fmtTime(d.reviewedAt),
+      };
+    });
   const now = shanghaiParts();
   const hash = shortHash(
     [
@@ -221,7 +216,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   };
 
   const ws1 = wb.addWorksheet("采集员汇总");
-  ws1.getCell("A1").value = "问卷发放 · 任务提交进展 — 采集员汇总";
+  ws1.getCell("A1").value = "问卷发放 · 任务达成进展 — 采集员汇总";
   ws1.getCell("A1").font = { bold: true, size: 14 };
   ws1.getCell("A2").value =
     `导出时间：${report.exportedAt}（北京时间）    编号：${report.fileTag}    数据来源：问卷发放`;
@@ -229,16 +224,19 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   const cols1 = [
     "采集员",
     "邮箱",
-    "发放数",
-    "分到",
-    "已提交",
-    "待审",
-    "已通过",
-    "驳回",
-    "未提交",
-    "提交率",
+    "专项（家）",
+    "自由一家（项）",
+    "自由多家（项）",
+    "待审（份）",
+    "通过（份）",
+    "驳回（份）",
+    "未达成",
+    "达成率",
+    "目标数",
+    "已达成",
+    "有效提交（份）",
   ];
-  const widths1 = [12, 28, 9, 9, 9, 9, 9, 9, 9, 10];
+  const widths1 = [14, 30, 14, 17, 17, 14, 14, 14, 11, 12, 11, 11, 17];
   cols1.forEach((c, i) => {
     const cell = ws1.getCell(4, i + 1);
     cell.value = c;
@@ -254,14 +252,15 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     const vals = [
       p.name,
       p.email,
-      p.campaigns,
-      p.assigned,
-      p.submitted,
+      ...p.ratios,
       p.pending,
       p.approved,
       p.rejected,
       p.inProgress,
       p.rate,
+      p.assigned,
+      p.submitted,
+      p.pending + p.approved,
     ];
     vals.forEach((v, i) => {
       const cell = ws1.getCell(r, i + 1);
@@ -277,14 +276,15 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   [
     "合计",
     "",
-    t.campaigns,
-    t.assigned,
-    t.submitted,
+    ...t.ratios,
     t.pending,
     t.approved,
     t.rejected,
     t.inProgress,
     t.rate,
+    t.assigned,
+    t.submitted,
+    t.pending + t.approved,
   ].forEach((v, i) => {
     const cell = ws1.getCell(tr, i + 1);
     cell.value = v as string | number;
@@ -299,12 +299,12 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     };
   });
   ws1.getCell(tr, 10).numFmt = "0.0%";
-  ws1.autoFilter = { from: "A4", to: `J${tr - 1}` };
-  ws1.getCell(tr + 2, 1).value = "说明：提交率 = 已提交 ÷ 分到。";
+  ws1.autoFilter = { from: "A4", to: `M${tr - 1}` };
+  ws1.getCell(tr + 2, 1).value = "各列为已达成 / 目标。" + progressNote;
   ws1.getCell(tr + 2, 1).font = { color: { argb: "FF737373" }, size: 10 };
 
   const ws2 = wb.addWorksheet("任务明细");
-  ws2.getCell("A1").value = "问卷发放 · 任务提交进展 — 任务明细";
+  ws2.getCell("A1").value = "问卷发放 · 任务达成进展 — 任务明细";
   ws2.getCell("A1").font = { bold: true, size: 14 };
   ws2.getCell("A2").value =
     `导出时间：${report.exportedAt}（北京时间）    编号：${report.fileTag}    数据来源：问卷发放`;
@@ -338,7 +338,8 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     已通过: "FFDCFCE7",
     驳回: "FFFEE2E2",
     已驳回: "FFFEE2E2",
-    未提交: "FFDBEAFE",
+    待重提: "FFFEE2E2",
+    草稿: "FFDBEAFE",
   };
   const fontMap: Record<string, string> = {
     待审: "FF92400E",
@@ -346,7 +347,8 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     已通过: "FF166534",
     驳回: "FF991B1B",
     已驳回: "FF991B1B",
-    未提交: "FF1E40AF",
+    待重提: "FF991B1B",
+    草稿: "FF1E40AF",
   };
   report.detail.forEach((d, idx) => {
     const r = 5 + idx;
@@ -391,7 +393,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   const last = 4 + report.detail.length;
   ws2.autoFilter = { from: "A4", to: `J${last}` };
   ws2.getCell(last + 2, 1).value =
-    "说明：提交进展与「进度」页口径一致（待审 / 已通过 / 驳回 / 未提交）。医院 / 客户取任务绑定的医院；提交前尚未绑定医院的任务显示为「—」。时间为北京时间。";
+    "自由多家保留每份填报记录，空白续填入口不计入明细。时间为北京时间。";
   ws2.getCell(last + 2, 1).font = { color: { argb: "FF737373" }, size: 10 };
 
   const buf = await wb.xlsx.writeBuffer();

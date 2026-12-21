@@ -2,6 +2,8 @@ package types
 
 type (
 	CollectorProgressCampaign struct {
+		CreatedAt          string `json:"createdAt"`
+		DistributionMode   string `json:"distributionMode"`
 		CampaignId         int64  `json:"campaignId"`
 		CampaignTitle      string `json:"campaignTitle"`
 		CampaignStatus     string `json:"campaignStatus,omitempty"`

@@ -2,6 +2,8 @@ import { apiFetch } from "@/lib/authorized-api";
 import { type Schema } from "@/lib/api";
 
 export interface CollectorProgressCampaign {
+  distributionMode: string;
+  createdAt: string;
   campaignId: string;
   campaignTitle: string;
   campaignStatus?: string;
@@ -86,6 +88,8 @@ export function mapCollectorProgressDetail(
 export function mapCollectorProgress(raw: Schema["CollectorProgressItem"]): CollectorProgressItem {
   const mapCampaign = (c: Schema["CollectorProgressCampaign"]): CollectorProgressCampaign => ({
     campaignId: String(c.campaignId),
+    distributionMode: c.distributionMode,
+    createdAt: c.createdAt,
     campaignTitle: c.campaignTitle || "",
     campaignStatus: c.campaignStatus || undefined,
     assignedCount: c.assignedCount ?? 0,

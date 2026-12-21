@@ -22,7 +22,10 @@ import {
 } from "@/features/surveys/progress/survey-progress-export";
 import { listCollectorProgressExport } from "@/features/surveys/progress/api";
 
+import { filterProgress, initialFilters } from "../progress/progress";
+
 export function useCampaigns() {
+  const [progressFilters, setProgressFilters] = useState(initialFilters);
   const confirmDlg = useConfirmDialog();
   const { user } = useAuth();
   const router = useRouter();
@@ -221,11 +224,12 @@ export function useCampaigns() {
         setError(res.error);
         return;
       }
-      if (res.items.length === 0) {
+      const data = tab === "progress" ? filterProgress(res.items, res.details, progressFilters) : res;
+      if (data.items.length === 0) {
         setError("暂无采集任务可导出");
         return;
       }
-      await exportCollectorProgress(kind, res.items, res.details);
+      await exportCollectorProgress(kind, data.items, data.details);
     } catch (e) {
       setError(e instanceof Error ? e.message : "导出失败");
     } finally {
@@ -278,6 +282,8 @@ export function useCampaigns() {
     load,
     error,
     progressNonce,
+    progressFilters,
+    setProgressFilters,
     confirmDlg,
   };
 }

@@ -747,6 +747,12 @@
           "campaignTitle": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
+          "distributionMode": {
+            "type": "string"
+          },
           "inProgressCount": {
             "type": "integer"
           },
@@ -764,6 +770,8 @@
           }
         },
         "required": [
+          "createdAt",
+          "distributionMode",
           "campaignId",
           "campaignTitle",
           "assignedCount",

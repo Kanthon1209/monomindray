@@ -21,6 +21,8 @@ type CollectorProgress struct {
 }
 
 type CollectorProgressCampaign struct {
+	CreatedAt          time.Time
+	DistributionMode   string
 	CampaignId         int64
 	CampaignTitle      string
 	CampaignStatus     string
@@ -34,210 +36,74 @@ type CollectorProgressCampaign struct {
 }
 
 type collectorProgressRow struct {
-	UserID           int64
-	Name             string
-	Email            string
-	CampaignID       int64
-	CampaignTitle    string
-	CampaignStatus   string
-	AssignmentID     int64
-	AssignmentStatus string
-	HospitalID       *int64
-	SubStatus        string
+	UserID                  int64
+	Name                    string
+	Email                   string
+	CreatedAt               time.Time
+	DistributionMode        string
+	CampaignID              int64
+	CampaignTitle           string
+	CampaignStatus          string
+	AssignmentID            int64
+	AssignmentStatus        string
+	TemplateTitle           string
+	HospitalName            string
+	SubmittedAt, ReviewedAt *time.Time
+	Schema, Answers         []byte
+	SubStatus               string
 }
 
 type CollectorProgressDetail struct {
-	AssignmentId  int64
-	UserId        int64
-	Name          string
-	Email         string
-	CampaignId    int64
-	CampaignTitle string
-	TemplateTitle string
-	HospitalName  string
-	Progress      string
-	SubmittedAt   *time.Time
-	ReviewStatus  string
-	ReviewedAt    *time.Time
-}
-
-type collectorProgressExportRow struct {
-	collectorProgressRow
-	TemplateTitle string
-	HospitalName  string
-	SubmittedAt   *time.Time
-	ReviewedAt    *time.Time
+	Schema, Answers []byte
+	AssignmentId    int64
+	UserId          int64
+	Name            string
+	Email           string
+	CampaignId      int64
+	CampaignTitle   string
+	TemplateTitle   string
+	HospitalName    string
+	Progress        string
+	SubmittedAt     *time.Time
+	ReviewStatus    string
+	ReviewedAt      *time.Time
 }
 
 func (m *surveyModel) ListCollectorProgress(ctx context.Context) ([]CollectorProgress, error) {
-	rows, err := m.conn.Query(ctx, `
-		SELECT u.id,
-		       COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(u.email), ''), '未知'),
-		       COALESCE(u.email, ''),
-		       c.id, c.title, c.status,
-		       a.id, a.status, a.hospital_id,
-		       COALESCE(s.status, '')
-		FROM survey_assignments a
-		JOIN users u ON u.id = a.assignee_id
-		JOIN survey_campaigns c ON c.id = a.campaign_id
-		LEFT JOIN survey_submissions s ON s.assignment_id = a.id
-		ORDER BY COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(u.email), ''), '未知'), c.id, a.id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var raw []collectorProgressRow
-	for rows.Next() {
-		var r collectorProgressRow
-		if err := rows.Scan(
-			&r.UserID, &r.Name, &r.Email,
-			&r.CampaignID, &r.CampaignTitle, &r.CampaignStatus,
-			&r.AssignmentID, &r.AssignmentStatus, &r.HospitalID, &r.SubStatus,
-		); err != nil {
-			return nil, err
-		}
-		raw = append(raw, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	type key struct {
-		UserID     int64
-		CampaignID int64
-	}
-	type bucket struct {
-		meta collectorProgressRow
-		rows []collectorProgressRow
-	}
-	groups := map[key]*bucket{}
-	order := []key{}
-	for _, r := range raw {
-		k := key{UserID: r.UserID, CampaignID: r.CampaignID}
-		b, ok := groups[k]
-		if !ok {
-			b = &bucket{meta: r}
-			groups[k] = b
-			order = append(order, k)
-		}
-		b.rows = append(b.rows, r)
-	}
-
-	isFinished := func(subStatus string) bool {
-		return subStatus == "submitted" || subStatus == "approved" || subStatus == "rejected"
-	}
-	isOpenSlot := func(items []collectorProgressRow, idx int) bool {
-		r := items[idx]
-		if r.AssignmentStatus != "todo" {
-			return false
-		}
-		if r.HospitalID != nil {
-			return false
-		}
-		if r.SubStatus != "" && r.SubStatus != "draft" {
-			return false
-		}
-		for i, other := range items {
-			if i == idx {
-				continue
-			}
-			if isFinished(other.SubStatus) {
-				return true
-			}
-		}
-		return false
-	}
-
-	outByUser := map[int64]*CollectorProgress{}
-	userOrder := []int64{}
-	for _, k := range order {
-		b := groups[k]
-		camp := CollectorProgressCampaign{
-			CampaignId:     b.meta.CampaignID,
-			CampaignTitle:  b.meta.CampaignTitle,
-			CampaignStatus: b.meta.CampaignStatus,
-		}
-		for i, r := range b.rows {
-			if isOpenSlot(b.rows, i) {
-				camp.OpenSlotCount++
-				continue
-			}
-			camp.AssignedCount++
-			switch r.SubStatus {
-			case "submitted":
-				camp.SubmittedCount++
-				camp.PendingReviewCount++
-			case "approved":
-				camp.SubmittedCount++
-				camp.ApprovedCount++
-			case "rejected":
-				camp.SubmittedCount++
-				camp.RejectedCount++
-			default:
-				camp.InProgressCount++
-			}
-		}
-		item, ok := outByUser[k.UserID]
-		if !ok {
-			item = &CollectorProgress{
-				UserId:    b.meta.UserID,
-				Name:      b.meta.Name,
-				Email:     b.meta.Email,
-				Campaigns: []CollectorProgressCampaign{},
-			}
-			outByUser[k.UserID] = item
-			userOrder = append(userOrder, k.UserID)
-		}
-		item.AssignedCount += camp.AssignedCount
-		item.SubmittedCount += camp.SubmittedCount
-		item.PendingReviewCount += camp.PendingReviewCount
-		item.ApprovedCount += camp.ApprovedCount
-		item.RejectedCount += camp.RejectedCount
-		item.InProgressCount += camp.InProgressCount
-		item.OpenSlotCount += camp.OpenSlotCount
-		item.Campaigns = append(item.Campaigns, camp)
-	}
-
-	out := make([]CollectorProgress, 0, len(userOrder))
-	for _, id := range userOrder {
-		out = append(out, *outByUser[id])
-	}
-	return out, nil
+	items, _, err := m.collectorProgress(ctx, false)
+	return items, err
 }
 
 func (m *surveyModel) ListCollectorProgressExport(ctx context.Context) ([]CollectorProgress, []CollectorProgressDetail, error) {
+	return m.collectorProgress(ctx, true)
+}
+
+func (m *surveyModel) collectorProgress(ctx context.Context, details bool) ([]CollectorProgress, []CollectorProgressDetail, error) {
 	rows, err := m.conn.Query(ctx, `
-		SELECT u.id,
-		       COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(u.email), ''), '未知'),
-		       COALESCE(u.email, ''),
-		       c.id, c.title, c.status,
-		       a.id, a.status, a.hospital_id,
-		       COALESCE(s.status, ''),
-		       COALESCE(t.title, ''),
-		       COALESCE(NULLIF(TRIM(h.name), ''), ''),
-		       s.submitted_at, s.reviewed_at
-		FROM survey_assignments a
-		JOIN users u ON u.id = a.assignee_id
-		JOIN survey_campaigns c ON c.id = a.campaign_id
-		LEFT JOIN survey_templates t ON t.id = c.template_id
-		LEFT JOIN survey_submissions s ON s.assignment_id = a.id
-		LEFT JOIN hospitals h ON h.id = COALESCE(a.hospital_id, s.hospital_id)
-		ORDER BY COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(u.email), ''), '未知'), c.id, a.id`)
+        SELECT u.id, COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(u.email), ''), '未知'),
+               COALESCE(u.email, ''), c.id, c.title, c.status, c.distribution_mode, c.created_at,
+               a.id, a.status, COALESCE(s.status, ''), COALESCE(t.title, ''),
+               COALESCE(TRIM(h.name), ''), s.submitted_at, s.reviewed_at,
+               CASE WHEN $1 AND h.id IS NULL AND a.status <> 'todo' THEN t.schema END,
+               CASE WHEN $1 AND h.id IS NULL AND a.status <> 'todo' THEN s.answers END
+        FROM survey_assignments a
+        JOIN users u ON u.id = a.assignee_id
+        JOIN survey_campaigns c ON c.id = a.campaign_id
+        LEFT JOIN survey_templates t ON t.id = c.template_id
+        LEFT JOIN survey_submissions s ON s.assignment_id = a.id
+        LEFT JOIN hospitals h ON h.id = COALESCE(a.hospital_id, s.hospital_id)
+        WHERE a.status <> 'cancelled' AND c.status <> 'draft'
+        ORDER BY 2, u.id, c.id DESC, a.id DESC`, details)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rows.Close()
-
-	var raw []collectorProgressExportRow
+	var raw []collectorProgressRow
 	for rows.Next() {
-		var r collectorProgressExportRow
-		if err := rows.Scan(
-			&r.UserID, &r.Name, &r.Email,
-			&r.CampaignID, &r.CampaignTitle, &r.CampaignStatus,
-			&r.AssignmentID, &r.AssignmentStatus, &r.HospitalID, &r.SubStatus,
-			&r.TemplateTitle, &r.HospitalName, &r.SubmittedAt, &r.ReviewedAt,
-		); err != nil {
+		var r collectorProgressRow
+		if err := rows.Scan(&r.UserID, &r.Name, &r.Email, &r.CampaignID, &r.CampaignTitle, &r.CampaignStatus,
+			&r.DistributionMode, &r.CreatedAt, &r.AssignmentID, &r.AssignmentStatus, &r.SubStatus, &r.TemplateTitle,
+			&r.HospitalName, &r.SubmittedAt, &r.ReviewedAt, &r.Schema, &r.Answers); err != nil {
 			return nil, nil, err
 		}
 		raw = append(raw, r)
@@ -245,141 +111,77 @@ func (m *surveyModel) ListCollectorProgressExport(ctx context.Context) ([]Collec
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
+	items, records := summarizeProgress(raw, details)
+	return items, records, nil
+}
 
-	type key struct {
-		UserID     int64
-		CampaignID int64
-	}
-	type bucket struct {
-		meta collectorProgressExportRow
-		rows []collectorProgressExportRow
-	}
-	groups := map[key]*bucket{}
-	order := []key{}
-	for _, r := range raw {
-		k := key{UserID: r.UserID, CampaignID: r.CampaignID}
-		b, ok := groups[k]
-		if !ok {
-			b = &bucket{meta: r}
-			groups[k] = b
-			order = append(order, k)
+// Rows are contiguous by collector and campaign. Both endpoints use the same
+// grouping so repeated free submissions never increase the requested workload.
+func summarizeProgress(rows []collectorProgressRow, details bool) ([]CollectorProgress, []CollectorProgressDetail) {
+	var people []CollectorProgress
+	var records []CollectorProgressDetail
+	for len(rows) > 0 {
+		r := rows[0]
+		end := 1
+		for end < len(rows) && rows[end].UserID == r.UserID && rows[end].CampaignID == r.CampaignID {
+			end++
 		}
-		b.rows = append(b.rows, r)
-	}
-
-	isFinished := func(subStatus string) bool {
-		return subStatus == "submitted" || subStatus == "approved" || subStatus == "rejected"
-	}
-	isOpenSlot := func(items []collectorProgressExportRow, idx int) bool {
-		r := items[idx]
-		if r.AssignmentStatus != "todo" {
-			return false
+		group := rows[:end]
+		rows = rows[end:]
+		if len(people) == 0 || people[len(people)-1].UserId != r.UserID {
+			people = append(people, CollectorProgress{UserId: r.UserID, Name: r.Name, Email: r.Email})
 		}
-		if r.HospitalID != nil {
-			return false
-		}
-		if r.SubStatus != "" && r.SubStatus != "draft" {
-			return false
-		}
-		for i, other := range items {
-			if i == idx {
-				continue
-			}
-			if isFinished(other.SubStatus) {
-				return true
-			}
-		}
-		return false
-	}
-	progressOf := func(open bool, subStatus string) (progress, review string) {
-		if open {
-			return "可继续", "—"
-		}
-		switch subStatus {
-		case "submitted":
-			return "待审", "待审核"
-		case "approved":
-			return "已通过", "已通过"
-		case "rejected":
-			return "驳回", "已驳回"
-		default:
-			return "未提交", "—"
-		}
-	}
-
-	outByUser := map[int64]*CollectorProgress{}
-	userOrder := []int64{}
-	var details []CollectorProgressDetail
-	for _, k := range order {
-		b := groups[k]
-		camp := CollectorProgressCampaign{
-			CampaignId:     b.meta.CampaignID,
-			CampaignTitle:  b.meta.CampaignTitle,
-			CampaignStatus: b.meta.CampaignStatus,
-		}
-		for i, r := range b.rows {
-			open := isOpenSlot(b.rows, i)
-			prog, rev := progressOf(open, r.SubStatus)
-			det := CollectorProgressDetail{
-				AssignmentId:  r.AssignmentID,
-				UserId:        r.UserID,
-				Name:          r.Name,
-				Email:         r.Email,
-				CampaignId:    r.CampaignID,
-				CampaignTitle: r.CampaignTitle,
-				TemplateTitle: r.TemplateTitle,
-				HospitalName:  r.HospitalName,
-				Progress:      prog,
-				ReviewStatus:  rev,
-			}
-			if isFinished(r.SubStatus) {
-				det.SubmittedAt = r.SubmittedAt
-				det.ReviewedAt = r.ReviewedAt
-			}
-			details = append(details, det)
-			if open {
+		person := &people[len(people)-1]
+		camp := CollectorProgressCampaign{CreatedAt: r.CreatedAt, CampaignId: r.CampaignID, CampaignTitle: r.CampaignTitle,
+			CampaignStatus: r.CampaignStatus, DistributionMode: r.DistributionMode}
+		// A blank assignment includes a draft row even before the collector
+		// starts. Keep one placeholder only if there are no actual records.
+		for i, row := range group {
+			if r.DistributionMode == "collector_open" && row.AssignmentStatus == "todo" &&
+				(row.SubStatus == "" || row.SubStatus == "draft") &&
+				(i < len(group)-1 || camp.AssignedCount > 0) {
 				camp.OpenSlotCount++
 				continue
 			}
 			camp.AssignedCount++
-			switch r.SubStatus {
-			case "submitted":
-				camp.SubmittedCount++
-				camp.PendingReviewCount++
-			case "approved":
-				camp.SubmittedCount++
+			progress, review := "未填写", "—"
+			switch {
+			case row.SubStatus == "approved":
 				camp.ApprovedCount++
-			case "rejected":
-				camp.SubmittedCount++
+				progress, review = "已通过", "已通过"
+			case row.SubStatus == "submitted":
+				camp.PendingReviewCount++
+				progress, review = "待审核", "待审核"
+			case row.SubStatus == "rejected" || row.AssignmentStatus == "rejected":
+				// Saving edits can change the submission to draft before resubmission.
 				camp.RejectedCount++
-			default:
-				camp.InProgressCount++
+				progress, review = "待重提", "已驳回"
+			case row.AssignmentStatus == "in_progress":
+				progress = "草稿"
+			}
+			if details {
+				records = append(records, CollectorProgressDetail{
+					AssignmentId: row.AssignmentID, UserId: r.UserID, Name: r.Name, Email: r.Email,
+					CampaignId: r.CampaignID, CampaignTitle: r.CampaignTitle, TemplateTitle: row.TemplateTitle,
+					HospitalName: row.HospitalName, Progress: progress, ReviewStatus: review,
+					SubmittedAt: row.SubmittedAt, ReviewedAt: row.ReviewedAt, Schema: row.Schema, Answers: row.Answers,
+				})
 			}
 		}
-		item, ok := outByUser[k.UserID]
-		if !ok {
-			item = &CollectorProgress{
-				UserId:    b.meta.UserID,
-				Name:      b.meta.Name,
-				Email:     b.meta.Email,
-				Campaigns: []CollectorProgressCampaign{},
-			}
-			outByUser[k.UserID] = item
-			userOrder = append(userOrder, k.UserID)
+		// Assigned/submitted are goals. Review counters always count actual forms.
+		if IsCollectorChoice(r.DistributionMode) {
+			camp.AssignedCount = 1
 		}
-		item.AssignedCount += camp.AssignedCount
-		item.SubmittedCount += camp.SubmittedCount
-		item.PendingReviewCount += camp.PendingReviewCount
-		item.ApprovedCount += camp.ApprovedCount
-		item.RejectedCount += camp.RejectedCount
-		item.InProgressCount += camp.InProgressCount
-		item.OpenSlotCount += camp.OpenSlotCount
-		item.Campaigns = append(item.Campaigns, camp)
+		camp.SubmittedCount = min(camp.AssignedCount, camp.ApprovedCount+camp.PendingReviewCount)
+		camp.InProgressCount = camp.AssignedCount - camp.SubmittedCount
+		person.AssignedCount += camp.AssignedCount
+		person.SubmittedCount += camp.SubmittedCount
+		person.InProgressCount += camp.InProgressCount
+		person.PendingReviewCount += camp.PendingReviewCount
+		person.ApprovedCount += camp.ApprovedCount
+		person.RejectedCount += camp.RejectedCount
+		person.OpenSlotCount += camp.OpenSlotCount
+		person.Campaigns = append(person.Campaigns, camp)
 	}
-
-	out := make([]CollectorProgress, 0, len(userOrder))
-	for _, id := range userOrder {
-		out = append(out, *outByUser[id])
-	}
-	return out, details, nil
+	return people, records
 }

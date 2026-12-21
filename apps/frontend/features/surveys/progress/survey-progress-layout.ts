@@ -1,3 +1,4 @@
+import { progressNote } from "./progress";
 import type { ProgressExportReport } from "./survey-progress-export";
 
 const WIDTH = 1200;
@@ -15,16 +16,18 @@ export const progressStatusColors: Record<string, string> = {
   待审核: "#995700",
   驳回: RED,
   已驳回: RED,
-  未提交: MUTED,
+  未填写: MUTED,
+  待重提: RED,
+  草稿: "#1d4ed8",
 };
 
 export function progressMetrics(report: ProgressExportReport) {
   const t = report.total;
   return [
-    ["采集员", report.people.length, `发放数  ${t.campaigns}`],
-    ["分到任务", t.assigned, ""],
-    ["已提交", t.submitted, `未提交  ${t.inProgress}`],
-    ["已通过", t.approved, `待审  ${t.pending}    驳回  ${t.rejected}`],
+    ["采集员", report.people.length, `目标  ${t.assigned}`],
+    ["已达成", t.submitted, `未达成  ${t.inProgress}`],
+    ["有效提交", t.pending + t.approved, `待审核  ${t.pending} 份`],
+    ["已通过", t.approved, `驳回  ${t.rejected} 份`],
   ] as const;
 }
 
@@ -32,14 +35,14 @@ export function progressHeaders(summary: boolean) {
   return summary
     ? [
         "采集员",
-        "发放数",
-        "分到",
-        "已提交",
+        "专项 (家)",
+        "自由一家",
+        "自由多家",
         "待审",
         "已通过",
         "驳回",
-        "未提交",
-        "提交率",
+        "未达成",
+        "达成率",
       ]
     : [
         "序号",
@@ -136,7 +139,7 @@ export function* progressCanvases(
     add(74, (top) => {
       rect(PAD, top, 5, 46, RED, 2);
       text("迈瑞客户信息平台   /   问卷发放", 60, top + 6, 14, RED, true);
-      text("任务提交进展", 59, top + 36, 28, INK, true);
+      text("任务达成进展", 59, top + 36, 28, INK, true);
       text(
         `${report.exportedAt}  北京时间`,
         WIDTH - PAD,
@@ -163,7 +166,7 @@ export function* progressCanvases(
     } else {
       rect(PAD, top, 288, 126, INK, 14);
     }
-    text("整体提交率", 64, top + 26, 15, "#d6e2ee");
+    text("整体达成率", 64, top + 26, 15, "#d6e2ee");
     text(`${(t.rate * 100).toFixed(1)}%`, 62, top + 64, 40, "#ffffff", true);
     rate(
       t.rate,
@@ -201,7 +204,7 @@ export function* progressCanvases(
           true,
         );
         text(
-          summary ? `${count} 位采集员` : `${count} 条任务`,
+          summary ? `${count} 位采集员` : `${count} 条记录`,
           WIDTH - PAD,
           top + 27,
           14,
@@ -288,7 +291,7 @@ export function* progressCanvases(
             } else {
               const left = summary ? !i : i >= 1 && i <= 4;
               const bold =
-                total || i === (summary ? 0 : 1) || (summary && i === 3);
+                total || i === (summary ? 0 : 1);
               lines.forEach((line, j) => {
                 const secondary =
                   !summary && (i === 0 || i === 3 || (j > 0 && i >= 6));
@@ -314,9 +317,7 @@ export function* progressCanvases(
         row(
           [
             p.name,
-            p.campaigns,
-            p.assigned,
-            p.submitted,
+            ...p.ratios,
             p.pending,
             p.approved,
             p.rejected,
@@ -368,7 +369,7 @@ export function* progressCanvases(
     ctx.fillRect(0, 0, WIDTH, height);
     draws.forEach((draw) => draw());
     text(
-      "提交率 = 已提交 ÷ 分到。未绑定医院显示为「—」。",
+      progressNote,
       PAD,
       height - 34,
       13,
@@ -470,15 +471,10 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
     ctx.beginPath();
     ctx.roundRect(PAD, top, 288, 126, 14);
     ctx.fill();
-    text("整体提交率", 64, top + 26, 15, "#d6e2ee");
+    text("整体达成率", 64, top + 26, 15, "#d6e2ee");
     text(`${(t.rate * 100).toFixed(1)}%`, 62, top + 64, 40, "#ffffff", true);
     bar(t.rate, 64, top + 101, 240, "#ffffff", "rgba(255,255,255,0.35)");
-    const metrics = [
-      ["采集员", report.people.length, `发放数  ${t.campaigns}`],
-      ["分到任务", t.assigned, ""],
-      ["已提交", t.submitted, `未提交  ${t.inProgress}`],
-      ["已通过", t.approved, `待审  ${t.pending}    驳回  ${t.rejected}`],
-    ] as const;
+    const metrics = progressMetrics(report);
     metrics.forEach(([label, value, sub], i) => {
       const x = 358 + i * 206;
       if (i) rect(x - 30, top + 22, 1, 82, "#f3c4c6");
@@ -500,7 +496,7 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
     ctx.fill();
     text("迈瑞客户信息平台   /   问卷发放", 58, 40, 13, "rgba(255,255,255,0.86)", true);
     text(
-      page ? "任务提交进展 · 精简（续）" : "任务提交进展 · 精简",
+      page ? "任务达成进展 · 精简（续）" : "任务达成进展 · 精简",
       57,
       66,
       22,
@@ -523,10 +519,10 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
     const leftCount = Math.min(rowsPerCol, Math.ceil(slice.length / 2));
     const facts = (person: (typeof people)[number]) =>
       [
-        ["发放", person.campaigns],
-        ["分到", person.assigned],
-        ["已提交", person.submitted],
-        ["未提交", person.inProgress],
+        ["专项", person.ratios[0]],
+        ["自由一家", person.ratios[1]],
+        ["自由多家", person.ratios[2]],
+        ["未达成", person.inProgress],
         ["待审", person.pending],
         ["已通过", person.approved],
         ["驳回", person.rejected],
@@ -555,7 +551,7 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
         text(label, factX, y + 36, 11, MUTED);
         font(11, true);
         const labelW = ctx.measureText(label).width;
-        text(value, factX + labelW + 3, y + 36, 11, label === "已提交" ? RED : INK, true);
+        text(value, factX + labelW + 3, y + 36, 11, label === "未达成" ? RED : INK, true);
         font(11, true);
         factX += labelW + ctx.measureText(String(value)).width + 16;
       });
@@ -563,7 +559,7 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
     if (!slice.length) {
       text("暂无采集员", PAD, rowsTop + 20, 14, MUTED);
     }
-    text("提交率 = 已提交 ÷ 分到", PAD, A4_HEIGHT - 22, 12, MUTED);
+    text(progressNote, PAD, A4_HEIGHT - 22, 12, MUTED);
     text(
       `${report.fileTag}     ${page + 1} / ${pageCount}`,
       WIDTH - PAD,

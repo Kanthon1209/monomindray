@@ -70,7 +70,7 @@ function SurveyCampaignsPage() {
                 <CardTitle className="mb-1 text-lg leading-tight">问卷发放</CardTitle>
                 <CardDescription>
                   {tab === "progress"
-                    ? "按采集员查看收集进度。"
+                    ? "查看任务达成情况和客户明细"
                     : `共 ${total} 次发放${filtersActive ? ` · 筛选后 ${visibleItems.length} 次` : ""}`}
                 </CardDescription>
               </div>
@@ -89,7 +89,8 @@ function SurveyCampaignsPage() {
                     ) : (
                       <Download className="mr-1 h-4 w-4" />
                     )}
-                    导出
+                    {tab === "progress" && (state.progressFilters.campaign || state.progressFilters.search.trim() || state.progressFilters.followUp)
+                      ? "导出筛选结果" : "导出"}
                     <ChevronDown className="ml-1 h-4 w-4 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -112,7 +113,7 @@ function SurveyCampaignsPage() {
                     <FileText className="text-primary" />
                     <div className="flex flex-col">
                       <span>PDF 精简版</span>
-                      <span className="text-xs text-muted-foreground">每人一行，看提交进度</span>
+                      <span className="text-xs text-muted-foreground">每人一行，看任务达成情况</span>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuItem disabled={exporting} onSelect={() => void onExport("excel")}>
@@ -187,7 +188,8 @@ function SurveyCampaignsPage() {
         <CardContent className="space-y-4 px-0">
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           {tab === "progress" ? (
-            <CampaignProgressPanel refreshNonce={progressNonce} />
+            <CampaignProgressPanel refreshNonce={progressNonce} filters={state.progressFilters}
+              onFilter={state.setProgressFilters} />
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">

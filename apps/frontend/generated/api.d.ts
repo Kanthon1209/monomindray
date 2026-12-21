@@ -1041,6 +1041,8 @@ export interface components {
             campaignId: number;
             campaignStatus?: string;
             campaignTitle: string;
+            createdAt: string;
+            distributionMode: string;
             inProgressCount: number;
             openSlotCount: number;
             pendingReviewCount: number;
