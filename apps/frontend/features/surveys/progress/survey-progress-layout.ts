@@ -1,4 +1,4 @@
-import { progressNote } from "./progress";
+import { modes, progressNote } from "./progress";
 import type { ProgressExportReport } from "./survey-progress-export";
 
 const WIDTH = 1200;
@@ -35,9 +35,7 @@ export function progressHeaders(summary: boolean) {
   return summary
     ? [
         "采集员",
-        "专项 (家)",
-        "自由一家",
-        "自由多家",
+        ...modes.map((m) => m.id === "hospital" ? "专项 (家)" : m.label),
         "待审",
         "已通过",
         "驳回",
@@ -189,7 +187,7 @@ export function* progressCanvases(
   function table(summary: boolean) {
     const labels = progressHeaders(summary);
     const widths = summary
-      ? [210, 100, 100, 100, 90, 100, 90, 100, 230]
+      ? [180, 90, 120, 120, 90, 100, 90, 100, 230]
       : [54, 104, 200, 142, 206, 96, 111, 96, 111];
     const count = summary ? report.people.length : report.detail.length;
     function header(continued: boolean) {
@@ -519,9 +517,7 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
     const leftCount = Math.min(rowsPerCol, Math.ceil(slice.length / 2));
     const facts = (person: (typeof people)[number]) =>
       [
-        ["专项", person.ratios[0]],
-        ["自由一家", person.ratios[1]],
-        ["自由多家", person.ratios[2]],
+        ...modes.map((m, i) => [m.id === "hospital" ? "专项" : m.label, person.ratios[i]] as const),
         ["未达成", person.inProgress],
         ["待审", person.pending],
         ["已通过", person.approved],
@@ -553,7 +549,7 @@ export function* compactProgressCanvases(report: ProgressExportReport) {
         const labelW = ctx.measureText(label).width;
         text(value, factX + labelW + 3, y + 36, 11, label === "未达成" ? RED : INK, true);
         font(11, true);
-        factX += labelW + ctx.measureText(String(value)).width + 16;
+        factX += labelW + ctx.measureText(String(value)).width + 10;
       });
     });
     if (!slice.length) {

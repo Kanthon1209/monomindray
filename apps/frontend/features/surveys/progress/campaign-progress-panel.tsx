@@ -20,12 +20,12 @@ type Props = {
 
 function Overview({ items }: { items: CollectorProgressItem[] }) {
   const campaigns = items.flatMap((item) => item.campaigns);
-  const icons = [Hospital, FileCheck2, Users];
+  const icons = { hospital: Hospital, collector_open: Users, collector_single: FileCheck2 };
   return (
     <section aria-label="按采集方式汇总" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
-      {breakdown(campaigns).map(({ id, label, rule, ratio, unit, met, target, forms }, i) => {
+      {breakdown(campaigns).map(({ id, label, rule, ratio, unit, met, target, forms }) => {
         if (!target) return null;
-        const Icon = icons[i];
+        const Icon = icons[id];
         return (
           <div key={id} className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 rounded-xl border bg-card px-4 py-3 shadow-xs @xl/survey:block">
             <div className="flex items-center justify-between gap-2 text-sm font-medium">
@@ -40,7 +40,7 @@ function Overview({ items }: { items: CollectorProgressItem[] }) {
               <div className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style={{ width: target ? `${met / target * 100}%` : 0 }} />
             </div>
             <p className="col-span-2 mt-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground @xl/survey:mt-2">
-              <span>{id === "collector_open" ? "至少一次" : rule}</span>
+              <span>{rule}</span>
               {id === "collector_open" && <span>有效提交 {forms} 份</span>}
             </p>
           </div>
@@ -69,7 +69,7 @@ function CollectorCard({ item, onOpen }: { item: CollectorProgressItem; onOpen: 
       <div className="grid w-full flex-1 content-start gap-2">
         {modes.map((m) => (
           <div key={m.id} className="flex items-center gap-3">
-            <span className="text-xs">{m.label}</span>
+            <span className="min-w-20 text-xs">{m.label}</span>
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
               <span className="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style={{ width: `${m.met / m.target * 100}%` }} />
             </span>

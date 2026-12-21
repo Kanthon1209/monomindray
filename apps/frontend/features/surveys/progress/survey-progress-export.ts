@@ -1,5 +1,5 @@
 import type { CollectorProgressDetail, CollectorProgressItem } from "@/features/surveys/progress/api";
-import { breakdown, modeName, progressNote, progressOrder } from "./progress";
+import { breakdown, modeName, modes, progressNote, progressOrder } from "./progress";
 import { formatShanghaiDateTime } from "@/lib/datetime";
 import {
   compactProgressCanvases,
@@ -224,9 +224,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   const cols1 = [
     "采集员",
     "邮箱",
-    "专项（家）",
-    "自由一家（项）",
-    "自由多家（项）",
+    ...modes.map((m) => `${m.id === "hospital" ? "专项" : m.label}（${m.unit}）`),
     "待审（份）",
     "通过（份）",
     "驳回（份）",
@@ -236,7 +234,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
     "已达成",
     "有效提交（份）",
   ];
-  const widths1 = [14, 30, 14, 17, 17, 14, 14, 14, 11, 12, 11, 11, 17];
+  const widths1 = [14, 30, 14, 22, 22, 14, 14, 14, 11, 12, 11, 11, 17];
   cols1.forEach((c, i) => {
     const cell = ws1.getCell(4, i + 1);
     cell.value = c;
@@ -393,7 +391,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   const last = 4 + report.detail.length;
   ws2.autoFilter = { from: "A4", to: `J${last}` };
   ws2.getCell(last + 2, 1).value =
-    "自由多家保留每份填报记录，空白续填入口不计入明细。时间为北京时间。";
+    "持续采集保留每份填报记录，空白续填入口不计入明细。时间为北京时间。";
   ws2.getCell(last + 2, 1).font = { color: { argb: "FF737373" }, size: 10 };
 
   const buf = await wb.xlsx.writeBuffer();

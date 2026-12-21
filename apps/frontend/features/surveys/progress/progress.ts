@@ -2,11 +2,11 @@ import type { CollectorProgressCampaign as Campaign, CollectorProgressDetail, Co
 
 export const modes = [
   { id: "hospital", label: "专项采集", unit: "家", rule: "每家指定客户交一份" },
-  { id: "collector_single", label: "自由一家", unit: "项", rule: "每人每项自选一家" },
-  { id: "collector_open", label: "自由多家", unit: "项", rule: "每人每项至少交一次" },
+  { id: "collector_open", label: "自由采集 · 持续", unit: "项", rule: "可多次提交" },
+  { id: "collector_single", label: "自由采集 · 单次", unit: "项", rule: "每人限交一份" },
 ] as const;
 
-export const progressNote = "专项按客户计，自由按每人每项计，自由多家首次有效提交即达成。待审核和已通过计入达成，驳回需重提。";
+export const progressNote = "专项采集按客户计，自由采集每人每项计一次，首次有效提交即达成。待审核和已通过计入达成，驳回需重提。";
 
 export const progressOrder: Record<string, number> = { 待重提: 0, 草稿: 1, 未填写: 2, 待审核: 3, 已通过: 4 };
 
