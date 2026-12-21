@@ -1,4 +1,5 @@
 import type { CollectorProgressDetail, CollectorProgressItem } from "@/features/surveys/progress/api";
+import { continuousCollection } from "../distribution";
 import { breakdown, modeName, modes, progressNote, progressOrder } from "./progress";
 import { formatShanghaiDateTime } from "@/lib/datetime";
 import {
@@ -391,7 +392,7 @@ export async function downloadProgressExcel(report: ProgressExportReport) {
   const last = 4 + report.detail.length;
   ws2.autoFilter = { from: "A4", to: `J${last}` };
   ws2.getCell(last + 2, 1).value =
-    "持续采集保留每份填报记录，空白续填入口不计入明细。时间为北京时间。";
+    `「${continuousCollection.label}」保留每份填报记录，空白续填入口不计入明细。时间为北京时间。`;
   ws2.getCell(last + 2, 1).font = { color: { argb: "FF737373" }, size: 10 };
 
   const buf = await wb.xlsx.writeBuffer();

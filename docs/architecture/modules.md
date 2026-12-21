@@ -13,7 +13,7 @@
 | 字段映射、模板校验 | surveys/templates/fieldMapping、schemaRules、fieldActions | logic/survey_validation |
 | 模板分组、拖拽排序 | surveys/templates/TemplateEditor、sectionActions | logic/survey_templates |
 | 设备与 EQA 题块 | surveys/templates/BlockDialog、blockActions、specialBlocks | logic/survey_device_validation |
-| 问卷发放、自由采集、结束采集 | surveys/campaigns/useCampaigns、CampaignForm、CampaignTable、CampaignClients | logic/survey_campaigns、model/survey_campaigns |
+| 问卷发放、自由采集、结束采集 | surveys/distribution、surveys/campaigns/useCampaigns、CampaignForm、CampaignTable、CampaignClients | logic/survey_campaigns、model/survey_campaigns |
 | 专项采集参与人、任务改名、客户追加、转交、移除与删除答卷 | surveys/campaigns/useAllocation、CampaignAllocation、DeleteAnswersDialog、ClientSearch、NewClientDialog | logic/survey_allocation、logic/survey_campaign_edit、model/survey_allocation、model/survey_campaign_edit、model/survey_campaign_answer_delete、model/hospital_search |
 | 采集进度与导出 | surveys/progress/campaign-progress-panel、CollectorProgressDialog、progress、progress-report、survey-progress-export、survey-progress-layout | logic/survey_progress、model/survey_progress |
 | 采集员问卷只读查看 | surveys/preview/SurveyPreviewPage、CollectorTasks | handler/survey_preview、logic/survey_preview、authx/survey_preview |

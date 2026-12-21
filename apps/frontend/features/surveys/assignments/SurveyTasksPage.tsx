@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { freeCollectionLabel } from "../distribution";
 import { FillGuide } from "./FillGuide";
 import { canFill, groupTasks, type TaskGroup } from "./taskGroups";
 
@@ -88,7 +89,7 @@ export function TaskCard({ group, actions }: { group: TaskGroup; actions: Record
         <div className="min-w-44 flex-1 space-y-1.5">
           <CardTitle className="break-words">{task.campaignTitle || task.templateTitle}</CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-2 text-xs">
-            <span>{task.hospitalOpen ? (task.distributionMode === "collector_single" ? "自由采集 · 仅一家" : "自由采集 · 多家") : `专项采集 · ${pending.length + history.length} 家客户`}</span>
+            <span>{freeCollectionLabel(task) ?? `专项采集 · ${pending.length + history.length} 家客户`}</span>
             {task.templateTitle !== task.campaignTitle && <span>{task.templateTitle || task.templateCode}</span>}
             {task.campaignStatus === "closed" ? <span>已结束</span> :
               task.dueAt && <span>截止 {formatTime(task.dueAt)}</span>}

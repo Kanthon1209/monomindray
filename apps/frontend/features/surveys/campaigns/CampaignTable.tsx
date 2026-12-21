@@ -12,6 +12,7 @@ import {
   formatCampaignCreatedAt,
 } from "@/features/surveys/campaigns/presentation";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { freeCollectionLabel } from "../distribution";
 import { CampaignClients } from "./CampaignClients";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ import type { CampaignsState } from "./useCampaigns";
 
 function assignmentLabel(c: CampaignsState["items"][number]) {
   if (c.distributionMode === "hospital") return `专项采集 · ${c.memberIds.length} 人 · ${c.assignmentCount} 家客户`;
-  return `自由采集 · ${c.distributionMode === "collector_single" ? "仅一家" : "多家"} · ${c.pendingReviewCount + c.approvedCount + c.rejectedCount} 份答卷`;
+  return `${freeCollectionLabel(c) ?? "自由采集"} · ${c.pendingReviewCount + c.approvedCount + c.rejectedCount} 份答卷`;
 }
 
 export function CampaignTable({ state }: { state: CampaignsState }) {

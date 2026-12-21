@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { freeCollectionModes } from "../distribution";
 import { DeleteAnswersDialog } from "./DeleteAnswersDialog";
 import { CampaignAllocation } from "./CampaignAllocation";
 import { useAllocation } from "./useAllocation";
@@ -141,14 +142,14 @@ export function CampaignForm({ state }: { state: CampaignsState }) {
             </div>
           )}
           {plan.free && (
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="采集数量">
-              {(["collector_single", "collector_open"] as const).map((mode) => (
-                <button key={mode} type="button" aria-pressed={mode === distributionMode}
-                  onClick={() => state.setDistributionMode(mode)}
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="自由采集方式">
+              {freeCollectionModes.map(({ id, label, rule }) => (
+                <button key={id} type="button" aria-pressed={id === distributionMode}
+                  onClick={() => state.setDistributionMode(id)}
                   className="rounded-xl border p-3 text-left text-sm font-medium aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:text-primary">
-                  {mode === "collector_single" ? "仅一家" : "多家"}
+                  {label}
                   <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                    {mode === "collector_single" ? "提交后完成采集" : "可继续采集下一家"}
+                    {rule}
                   </span>
                 </button>
               ))}

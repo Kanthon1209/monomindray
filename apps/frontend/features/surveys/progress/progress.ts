@@ -1,9 +1,9 @@
+import { freeCollectionModes } from "../distribution";
 import type { CollectorProgressCampaign as Campaign, CollectorProgressDetail, CollectorProgressItem } from "./api";
 
 export const modes = [
   { id: "hospital", label: "专项采集", unit: "家", rule: "每家指定客户交一份" },
-  { id: "collector_open", label: "自由采集 · 持续", unit: "项", rule: "可多次提交" },
-  { id: "collector_single", label: "自由采集 · 单次", unit: "项", rule: "每人限交一份" },
+  ...freeCollectionModes.map((mode) => ({ ...mode, unit: "项" })),
 ] as const;
 
 export const progressNote = "专项采集按客户计，自由采集每人每项计一次，首次有效提交即达成。待审核和已通过计入达成，驳回需重提。";

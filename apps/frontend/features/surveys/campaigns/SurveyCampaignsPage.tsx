@@ -195,7 +195,7 @@ function SurveyCampaignsPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {([
                   ["hospital", Hospital, "专项采集", "按人分配客户，每人至少一家"],
-                  ["collector_single", Users, "自由采集", "采集员自选一家或多家客户"],
+                  ["collector_single", Users, "自由采集", "采集员自选客户，可选持续或单次"],
                 ] as const).map(([mode, Icon, label, hint]) => (
                   <button type="button" key={mode} disabled={state.saving || loading} onClick={() => state.openForm(mode)}
                     className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring">

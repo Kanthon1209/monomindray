@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import { freeCollectionLabel } from "../distribution";
 import { canFill } from "./taskGroups";
 import { FillGuide } from "./FillGuide";
 
@@ -252,6 +253,7 @@ export function TaskFill({ id, preview }: { id: string; preview?: Preview }) {
     );
   }
 
+  const freeLabel = freeCollectionLabel(assignment);
   return (
     <div className="flex flex-1 flex-col gap-5 overflow-auto p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -265,11 +267,8 @@ export function TaskFill({ id, preview }: { id: string; preview?: Preview }) {
         ) : (
           <Badge variant="outline">{assignmentStatusLabel(assignment.status)}</Badge>
         )}
-        {assignment.hospitalName ? (
-          <Badge variant="secondary">{assignment.hospitalName}</Badge>
-        ) : assignment.hospitalOpen ? (
-          <Badge variant="outline">自由采集 · {assignment.distributionMode === "collector_single" ? "仅一家" : "多家"}</Badge>
-        ) : null}
+        {freeLabel && <Badge variant="outline">{freeLabel}</Badge>}
+        {assignment.hospitalName && <Badge variant="secondary">{assignment.hospitalName}</Badge>}
         {assignment.campaignStatus === "closed" ? (
           <Badge variant="secondary">发放已关闭</Badge>
         ) : null}
