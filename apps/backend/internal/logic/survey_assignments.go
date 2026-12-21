@@ -13,7 +13,13 @@ func (l *SurveyLogic) ListMyAssignments(req *types.ListMySurveyAssignmentsReques
 	if err != nil {
 		return nil, ErrUnauthorized
 	}
-	page, size := req.Page, req.PageSize
+	return l.listAssignmentsFor(uid, req.Status, req.Page, req.PageSize)
+}
+
+func (l *SurveyLogic) listAssignmentsFor(uid int64, status string, page, size int) (*types.ListMySurveyAssignmentsResponse, error) {
+	if uid <= 0 {
+		return nil, ErrForbidden
+	}
 	if page <= 0 {
 		page = 1
 	}
@@ -21,7 +27,7 @@ func (l *SurveyLogic) ListMyAssignments(req *types.ListMySurveyAssignmentsReques
 		size = 50
 	}
 	items, total, err := l.svcCtx.SurveyModel.ListAssignments(l.ctx, model.SurveyAssignmentFilter{
-		AssigneeId: uid, Status: req.Status, Limit: size, Offset: (page - 1) * size,
+		AssigneeId: uid, Status: status, Limit: size, Offset: (page - 1) * size,
 	})
 	if err != nil {
 		return nil, ErrInternal
@@ -52,12 +58,16 @@ func (l *SurveyLogic) GetMyAssignment(id int64) (*types.SurveyAssignmentResponse
 	if a == nil {
 		return nil, NewCodeError(404, "任务不存在")
 	}
-	if a.AssigneeId != uid && authx.RoleFromCtx(l.ctx) != "admin" {
+	if a.AssigneeId != uid {
 		return nil, ErrForbidden
 	}
+	return l.assignmentForm(a)
+}
+
+func (l *SurveyLogic) assignmentForm(a *model.SurveyAssignment) (*types.SurveyAssignmentResponse, error) {
 	var answers map[string]any
 	var note string
-	if sub, err := l.svcCtx.SurveyModel.FindSubmissionByAssignment(l.ctx, id); err != nil {
+	if sub, err := l.svcCtx.SurveyModel.FindSubmissionByAssignment(l.ctx, a.Id); err != nil {
 		return nil, ErrInternal
 	} else if sub != nil {
 		answers = sub.Answers

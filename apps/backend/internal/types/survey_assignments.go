@@ -26,6 +26,25 @@ type (
 		LockedKeys       []string        `json:"lockedKeys,omitempty"`
 		ReviewNote       string          `json:"reviewNote,omitempty"`
 	}
+	UnlockSurveyPreviewRequest struct {
+		Password string `json:"password"`
+	}
+	SurveyPreviewCollector struct {
+		Id    int64  `json:"id"`
+		Name  string `json:"name"`
+		Email string `json:"email"`
+	}
+	SurveyPreviewCollectorsResponse struct {
+		Items []SurveyPreviewCollector `json:"items"`
+	}
+	SurveyPreviewTasksRequest struct {
+		CollectorId int64 `path:"collectorId"`
+		Page        int   `form:"page,optional"`
+	}
+	SurveyPreviewFormRequest struct {
+		CollectorId int64 `path:"collectorId"`
+		Id          int64 `path:"id"`
+	}
 	ListMySurveyAssignmentsRequest struct {
 		Status   string `form:"status,optional"`
 		Page     int    `form:"page,optional"`

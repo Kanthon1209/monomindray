@@ -142,7 +142,7 @@ func (g *generator) operation(method, path, name string, jwt, admin bool) {
 	for i, s := range parts {
 		if key, ok := strings.CutPrefix(s, ":"); ok {
 			kind := "string"
-			if key == "id" {
+			if key == "id" || key == "collectorId" {
 				kind = "integer"
 			}
 			params = append(params, obj{"in": "path", "name": key, "required": true, "schema": obj{"type": kind}})

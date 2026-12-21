@@ -28,6 +28,7 @@ type User struct {
 }
 
 type UserListFilter struct {
+	Role   string
 	Status string
 	Limit  int
 	Offset int
@@ -144,6 +145,10 @@ func (m *userModel) List(ctx context.Context, filter UserListFilter) ([]User, in
 		where += fmt.Sprintf(" AND status = $%d", len(args))
 	}
 
+	if filter.Role != "" {
+		args = append(args, filter.Role)
+		where += fmt.Sprintf(" AND role = $%d", len(args))
+	}
 	var total int64
 	countQuery := `SELECT COUNT(*) FROM users ` + where
 	if err := m.conn.QueryRow(ctx, countQuery, args...).Scan(&total); err != nil {
@@ -152,7 +157,7 @@ func (m *userModel) List(ctx context.Context, filter UserListFilter) ([]User, in
 
 	args = append(args, limit, offset)
 	listQuery := fmt.Sprintf(
-		`SELECT %s FROM users %s ORDER BY created_at DESC LIMIT $%d OFFSET $%d`,
+		`SELECT %s FROM users %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d`,
 		userSelectCols, where, len(args)-1, len(args),
 	)
 	rows, err := m.conn.Query(ctx, listQuery, args...)

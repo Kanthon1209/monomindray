@@ -4,12 +4,12 @@ import { request, type ApiOperation, type ApiResult, type RequestOptions } from 
 export async function apiFetch<K extends ApiOperation>(
   operation: K,
   options: RequestOptions<NoInfer<K>>,
-): Promise<{ data?: ApiResult<K>; error?: string }> {
+): Promise<{ data?: ApiResult<K>; error?: string; status?: number }> {
   const token = getAuthToken();
-  if (!token) return { error: "未登录" };
+  if (!token) return { error: "未登录", status: 401 };
   try {
     const resp = await request(operation, { ...options, token });
-    if (!resp.ok) return { error: await readError(resp) };
+    if (!resp.ok) return { error: await readError(resp), status: resp.status };
     if (resp.status === 204) return {};
     return { data: await resp.json() };
   } catch {

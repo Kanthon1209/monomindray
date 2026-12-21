@@ -5,6 +5,7 @@
 deploy/.env
 deploy/pgadmin/pgpass
 apps/backend/etc/*.local.yaml
+apps/backend/etc/survey-preview.bcrypt
 
 # Dependencies & build outputs
 node_modules/

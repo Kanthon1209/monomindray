@@ -26,8 +26,9 @@ import { homePathForRole } from "@/lib/roles";
 
 export function LoginForm({
   className,
+  stayOnPage = false,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & { stayOnPage?: boolean }) {
   const router = useRouter();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
@@ -42,7 +43,7 @@ export function LoginForm({
 
     const result = await login(email, password);
     if (result.success) {
-      router.push(homePathForRole(result.user?.role));
+      if (!stayOnPage) router.push(homePathForRole(result.user?.role));
     } else {
       setError(result.error || "登录失败");
     }

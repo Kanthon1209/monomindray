@@ -752,6 +752,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveys/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UnlockSurveyPreview"];
+        delete: operations["LockSurveyPreview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveys/preview/{collectorId}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSurveyPreviewTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveys/preview/{collectorId}/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSurveyPreviewForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveys/submissions": {
         parameters: {
             query?: never;
@@ -1536,6 +1584,14 @@ export interface components {
             matched: boolean;
             matches?: components["schemas"]["HospitalSearchOption"][];
         };
+        SurveyPreviewCollector: {
+            email: string;
+            id: number;
+            name: string;
+        };
+        SurveyPreviewCollectorsResponse: {
+            items: components["schemas"]["SurveyPreviewCollector"][];
+        };
         SurveySubmissionInfo: {
             answers: {
                 [key: string]: unknown;
@@ -1574,6 +1630,9 @@ export interface components {
             message?: string;
             publishRollback: string;
             submission: components["schemas"]["SurveySubmissionInfo"];
+        };
+        UnlockSurveyPreviewRequest: {
+            password: string;
         };
         UpdateEqaParticipationRequest: {
             clearOwner?: boolean;
@@ -3846,6 +3905,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListCollectorProgressExportResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UnlockSurveyPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockSurveyPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyPreviewCollectorsResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    LockSurveyPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ListSurveyPreviewTasks: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                collectorId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMySurveyAssignmentsResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    GetSurveyPreviewForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collectorId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyAssignmentResponse"];
                 };
             };
             /** @description Application error. Middleware may return an empty body. */

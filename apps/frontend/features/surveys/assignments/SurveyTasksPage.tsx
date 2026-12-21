@@ -38,13 +38,14 @@ function assignmentStatusBadge(status: string) {
   }
 }
 
-type RecordActions = {
+type RecordActions = { onPreview: (item: SurveyAssignment) => void } | {
   onDelete: (item: SurveyAssignment) => void;
   deleting: boolean;
 };
 
 function RecordRow({ item, actions }: { item: SurveyAssignment; actions: RecordActions }) {
-  const deletable = item.distributionMode === "collector_open" && item.campaignStatus === "active" && item.submissionId &&
+  const preview = "onPreview" in actions;
+  const deletable = !preview && item.distributionMode === "collector_open" && item.campaignStatus === "active" && item.submissionId &&
     ["in_progress", "submitted", "rejected"].includes(item.status);
   const editable = canFill(item);
   const action = !editable ? "查看" : item.status === "rejected" ? "修改重提"
@@ -66,15 +67,19 @@ function RecordRow({ item, actions }: { item: SurveyAssignment; actions: RecordA
             <Trash2 className="size-4" />
           </Button>
         )}
-        <Button asChild size="sm" variant={editable ? "default" : "outline"}>
-          <Link href={`/dashboard/surveys/tasks/${item.id}`}>{action}</Link>
-        </Button>
+        {preview ? (
+          <Button size="sm" variant="outline" onClick={() => actions.onPreview(item)}>查看问卷</Button>
+        ) : (
+          <Button asChild size="sm" variant={editable ? "default" : "outline"}>
+            <Link href={`/dashboard/surveys/tasks/${item.id}`}>{action}</Link>
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
-function TaskCard({ group, actions }: { group: TaskGroup; actions: RecordActions }) {
+export function TaskCard({ group, actions }: { group: TaskGroup; actions: RecordActions }) {
   const { task, blank, pending, history } = group;
   const first = !pending.length && !history.length;
   return (
@@ -89,13 +94,15 @@ function TaskCard({ group, actions }: { group: TaskGroup; actions: RecordActions
               task.dueAt && <span>截止 {formatTime(task.dueAt)}</span>}
           </CardDescription>
         </div>
-        {blank && (
+        {blank && ("onPreview" in actions ? (
+          <Button size="sm" variant="outline" onClick={() => actions.onPreview(blank)}>查看空白问卷</Button>
+        ) : (
           <Button asChild size="sm" variant={first ? "default" : "outline"}>
             <Link href={`/dashboard/surveys/tasks/${blank.id}`}>
               <Plus className="size-4" />{first ? "开始采集" : "采集下一家"}
             </Link>
           </Button>
-        )}
+        ))}
       </CardHeader>
       {pending.map((item) => <RecordRow key={item.id} item={item} actions={actions} />)}
       {history.length > 2 ? (

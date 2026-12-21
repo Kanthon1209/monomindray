@@ -3,7 +3,9 @@ package main
 import (
 	"flag"
 	"fmt"
+	"path/filepath"
 
+	"mindray/internal/authx"
 	"mindray/internal/config"
 	"mindray/internal/handler"
 	"mindray/internal/logic"
@@ -28,10 +30,11 @@ func main() {
 		return code, types.ErrorResponse{Code: code, Msg: err.Error()}
 	})
 
-	server := rest.MustNewServer(c.RestConf, rest.WithCors("*"))
+	server := rest.MustNewServer(c.RestConf, rest.WithRouter(handler.NewAPIRouter()), rest.WithCors("*"))
 	defer server.Stop()
 
 	ctx := svc.NewServiceContext(c)
+	ctx.SurveyPreview = authx.LoadSurveyPreview(filepath.Join(filepath.Dir(*configFile), "survey-preview.bcrypt"))
 	handler.RegisterHandlers(server, ctx)
 
 	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)

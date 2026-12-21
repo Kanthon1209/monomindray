@@ -272,6 +272,22 @@ export const routes = {
     "GET",
     "/api/v1/surveys/collector-progress/export"
   ],
+  "LockSurveyPreview": [
+    "DELETE",
+    "/api/v1/surveys/preview"
+  ],
+  "UnlockSurveyPreview": [
+    "POST",
+    "/api/v1/surveys/preview"
+  ],
+  "ListSurveyPreviewTasks": [
+    "GET",
+    "/api/v1/surveys/preview/{collectorId}/tasks"
+  ],
+  "GetSurveyPreviewForm": [
+    "GET",
+    "/api/v1/surveys/preview/{collectorId}/tasks/{id}"
+  ],
   "ListSurveySubmissions": [
     "GET",
     "/api/v1/surveys/submissions"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"mindray/internal/authx"
 	"mindray/internal/config"
 	"mindray/internal/model"
 
@@ -12,6 +13,7 @@ import (
 )
 
 type ServiceContext struct {
+	SurveyPreview *authx.SurveyPreview
 	Config          config.Config
 	UserModel       model.UserModel
 	HospitalModel   model.HospitalModel

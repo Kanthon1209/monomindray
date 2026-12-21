@@ -48,7 +48,15 @@ function assignmentStatusLabel(status: string): string {
 
 export default function SurveyTaskFillPage() {
   const params = useParams();
-  const id = String(params.id || "");
+  return <TaskFill id={String(params.id || "")} />;
+}
+
+type Preview = {
+  load: () => ReturnType<typeof getMySurveyAssignment>;
+  onBack: () => void;
+};
+
+export function TaskFill({ id, preview }: { id: string; preview?: Preview }) {
   const router = useRouter();
   const [receipt, setReceipt] = useState<{
     id: string;
@@ -81,7 +89,7 @@ export default function SurveyTaskFillPage() {
     if (!id) return;
     setLoading(true);
     setError(null);
-    const res = await getMySurveyAssignment(id);
+    const res = await (preview ? preview.load() : getMySurveyAssignment(id));
     if (res.error) {
       setError(res.error);
       setAssignment(null);
@@ -114,7 +122,7 @@ export default function SurveyTaskFillPage() {
       );
     }
     setLoading(false);
-  }, [id]);
+  }, [id, preview]);
 
   useEffect(() => {
     setReceipt(null);
@@ -122,7 +130,7 @@ export default function SurveyTaskFillPage() {
     load();
   }, [load]);
 
-  const readOnly = !assignment || !canFill(assignment);
+  const readOnly = !!preview || !assignment || !canFill(assignment);
   const hospitalBound = !!(
     assignment?.hospitalId && Number(assignment.hospitalId) > 0
   );
@@ -138,6 +146,7 @@ export default function SurveyTaskFillPage() {
   }, [assignment, hospitalBound]);
 
   const onSaveDraft = async () => {
+    if (readOnly || saving) return;
     setSaving(true);
     setError(null);
     setMessage(null);
@@ -210,8 +219,8 @@ export default function SurveyTaskFillPage() {
     return (
       <div className="p-6">
         <p className="text-sm text-destructive">{error || "任务不存在"}</p>
-        <Button asChild variant="outline" className="mt-4">
-          <Link href="/dashboard/surveys/tasks">返回</Link>
+        <Button variant="outline" className="mt-4" onClick={preview?.onBack ?? (() => router.push("/dashboard/surveys/tasks"))}>
+          返回
         </Button>
       </div>
     );
@@ -246,11 +255,10 @@ export default function SurveyTaskFillPage() {
   return (
     <div className="flex flex-1 flex-col gap-5 overflow-auto p-4 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="ghost" size="sm" className="min-h-10">
-          <Link href="/dashboard/surveys/tasks">
-            <ArrowLeft className="mr-1 h-4 w-4" />
-            返回
-          </Link>
+        <Button variant="ghost" size="sm" className="min-h-10"
+          onClick={preview?.onBack ?? (() => router.push("/dashboard/surveys/tasks"))}>
+          <ArrowLeft className="mr-1 h-4 w-4" />
+          返回
         </Button>
         {assignment.status === "rejected" ? (
           <Badge variant="destructive">{assignmentStatusLabel(assignment.status)}</Badge>
@@ -286,12 +294,12 @@ export default function SurveyTaskFillPage() {
             fields={assignment.schema?.fields || []}
             sections={assignment.schema?.sections}
             answers={answers}
-            onAnswersChange={setAnswers}
+            onAnswersChange={preview ? () => {} : setAnswers}
             disabled={readOnly || saving}
             lockedKeys={lockedKeys}
             hospitalBound={hospitalBound}
             hospitalName={assignment.hospitalName}
-            assignmentId={assignment.id}
+            assignmentId={preview ? undefined : assignment.id}
             campaignTitle={assignment.campaignTitle}
             linkedHospitalId={linkedHospitalId}
             onLinkedHospitalIdChange={setLinkedHospitalId}
@@ -348,7 +356,7 @@ export default function SurveyTaskFillPage() {
           ) : (
             <Button
               variant="outline"
-              onClick={() => router.push("/dashboard/surveys/tasks")}
+              onClick={preview?.onBack ?? (() => router.push("/dashboard/surveys/tasks"))}
             >
               返回任务列表
             </Button>
