@@ -26,6 +26,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { DisplayPreferencesProvider } from "@/lib/display-prefs";
 import {
   homePathForRole,
   isAdmin,
@@ -480,13 +481,18 @@ export default function DashboardLayout({
     );
   }
 
+  const withPreferences = isAdmin(user) && [
+    "/dashboard", "/dashboard/settings", "/dashboard/surveys/campaigns",
+  ].includes(pathname);
   return (
     <SidebarProvider className="h-svh overflow-hidden">
       <AppSidebar />
       <SidebarInset className="min-h-0 overflow-hidden bg-muted/30">
         <TopBar />
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {children}
+          {withPreferences ? (
+            <DisplayPreferencesProvider key={`${user.id}:${pathname}`}>{children}</DisplayPreferencesProvider>
+          ) : children}
         </div>
       </SidebarInset>
     </SidebarProvider>

@@ -35,6 +35,8 @@ type UserListFilter struct {
 }
 
 type UserModel interface {
+	GetDisplayPreferences(ctx context.Context, id int64) (*DisplayPreferences, error)
+	UpdateDisplayPreferences(ctx context.Context, id int64, unset, log *bool) (*DisplayPreferences, error)
 	FindByEmail(ctx context.Context, email string) (*User, error)
 	FindById(ctx context.Context, id int64) (*User, error)
 	Insert(ctx context.Context, user *User) (int64, error)

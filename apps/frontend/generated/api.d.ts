@@ -928,6 +928,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/user/display-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDisplayPreferences"];
+        put: operations["UpdateDisplayPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/user/profile": {
         parameters: {
             query?: never;
@@ -1175,6 +1191,10 @@ export interface components {
             serviceEvaluation?: string;
             status?: string;
             usageLocation?: string;
+        };
+        DisplayPreferencesResponse: {
+            showSubmissionLog: boolean;
+            showUnsetStageCustomers: boolean;
         };
         EqaDashboardResponse: {
             byScope: components["schemas"]["EqaScopeCount"][];
@@ -1635,6 +1655,10 @@ export interface components {
         };
         UnlockSurveyPreviewRequest: {
             password: string;
+        };
+        UpdateDisplayPreferencesRequest: {
+            showSubmissionLog?: boolean | null;
+            showUnsetStageCustomers?: boolean | null;
         };
         UpdateEqaParticipationRequest: {
             clearOwner?: boolean;
@@ -4397,6 +4421,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyTemplateResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    GetDisplayPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayPreferencesResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    UpdateDisplayPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDisplayPreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayPreferencesResponse"];
                 };
             };
             /** @description Application error. Middleware may return an empty body. */

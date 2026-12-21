@@ -332,6 +332,14 @@ export const routes = {
     "PUT",
     "/api/v1/surveys/templates/{id}"
   ],
+  "GetDisplayPreferences": [
+    "GET",
+    "/api/v1/user/display-preferences"
+  ],
+  "UpdateDisplayPreferences": [
+    "PUT",
+    "/api/v1/user/display-preferences"
+  ],
   "GetUser": [
     "GET",
     "/api/v1/user/profile"

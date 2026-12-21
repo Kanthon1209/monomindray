@@ -50,6 +50,9 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 	)
 
 	adminRoutes := []rest.Route{
+		{Method: http.MethodGet, Path: "/api/v1/user/display-preferences", Handler: GetDisplayPreferencesHandler(svcCtx)},
+		{Method: http.MethodPut, Path: "/api/v1/user/display-preferences", Handler: UpdateDisplayPreferencesHandler(svcCtx)},
+
 		{Method: http.MethodGet, Path: "/api/v1/admin/users", Handler: ListUsersHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/api/v1/admin/users/:id/approve", Handler: ApproveUserHandler(svcCtx)},
 		{Method: http.MethodPost, Path: "/api/v1/admin/users/:id/reject", Handler: RejectUserHandler(svcCtx)},

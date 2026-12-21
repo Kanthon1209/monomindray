@@ -4,7 +4,7 @@
 
 | 要改什么 | 前端入口 | 后端入口 |
 |---|---|---|
-| 系统设置 | settings/SettingsPage | 个人资料与看板偏好 |
+| 系统设置、管理员看板与提交日志显示 | settings/SettingsPage、AdminDisplaySettings、../lib/display-prefs | handler/userhandler、handler/display_preferences、logic/display_preferences、model/display_preferences |
 | 登录与认证 | ../lib/auth | handler/loginhandler、logic/loginlogic |
 | 用户管理 | users/UsersPage、PasswordResetsPage、AccountList、../lib/users-admin | handler/adminuserhandler、logic/adminuserlogic |
 | 密码重置 | ../lib/password-reset | handler/passwordresethandler、logic/passwordresetlogic |

@@ -122,6 +122,46 @@
         ],
         "type": "object"
       },
+      "DisplayPreferencesResponse": {
+        "properties": {
+          "showSubmissionLog": {
+            "type": "boolean"
+          },
+          "showUnsetStageCustomers": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "showUnsetStageCustomers",
+          "showSubmissionLog"
+        ],
+        "type": "object"
+      },
+      "UpdateDisplayPreferencesRequest": {
+        "properties": {
+          "showSubmissionLog": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showUnsetStageCustomers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "GetUserResponse": {
         "properties": {
           "user": {
@@ -374,6 +414,80 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReviewUserResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/user/display-preferences": {
+      "get": {
+        "operationId": "GetDisplayPreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayPreferencesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      },
+      "put": {
+        "operationId": "UpdateDisplayPreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDisplayPreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayPreferencesResponse"
                 }
               }
             },
