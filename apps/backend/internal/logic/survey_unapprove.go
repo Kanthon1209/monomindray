@@ -13,6 +13,10 @@ func (l *SurveyLogic) UnapproveSubmission(id int64) (*types.UnapproveSurveySubmi
 	if err := requireAdmin(authx.RoleFromCtx(l.ctx)); err != nil {
 		return nil, err
 	}
+	uid, err := authx.UserIDFromCtx(l.ctx)
+	if err != nil || uid <= 0 {
+		return nil, ErrUnauthorized
+	}
 	sub, err := l.svcCtx.SurveyModel.FindSubmissionById(l.ctx, id)
 	if err != nil {
 		l.Errorf("unapprove find submission: %v", err)
@@ -31,7 +35,7 @@ func (l *SurveyLogic) UnapproveSubmission(id int64) (*types.UnapproveSurveySubmi
 		return nil, ErrInternal
 	}
 	if len(raw) == 0 {
-		if err := l.svcCtx.SurveyModel.UnapproveSubmission(l.ctx, id, sub.HospitalId); err != nil {
+		if err := l.svcCtx.SurveyModel.UnapproveSubmission(l.ctx, id, uid, sub.HospitalId); err != nil {
 			if err == pgx.ErrNoRows {
 				return nil, NewCodeError(409, "仅能撤销已通过的答卷")
 			}
@@ -60,7 +64,7 @@ func (l *SurveyLogic) UnapproveSubmission(id int64) (*types.UnapproveSurveySubmi
 			l.Errorf("restore hospital publish state: %v", err)
 			return nil, err
 		}
-		if err := l.svcCtx.SurveyModel.UnapproveSubmission(l.ctx, id, snap.PreviousHospitalId); err != nil {
+		if err := l.svcCtx.SurveyModel.UnapproveSubmission(l.ctx, id, uid, snap.PreviousHospitalId); err != nil {
 			if err == pgx.ErrNoRows {
 				return nil, NewCodeError(409, "仅能撤销已通过的答卷")
 			}
@@ -75,7 +79,7 @@ func (l *SurveyLogic) UnapproveSubmission(id int64) (*types.UnapproveSurveySubmi
 		l.Errorf("created hospital in-use check: %v", err)
 		return nil, ErrInternal
 	}
-	if err := l.svcCtx.SurveyModel.UnapproveSubmission(l.ctx, id, snap.PreviousHospitalId); err != nil {
+	if err := l.svcCtx.SurveyModel.UnapproveSubmission(l.ctx, id, uid, snap.PreviousHospitalId); err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, NewCodeError(409, "仅能撤销已通过的答卷")
 		}

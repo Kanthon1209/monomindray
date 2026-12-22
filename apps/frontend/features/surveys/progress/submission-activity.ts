@@ -1,4 +1,5 @@
 import type { CollectorProgressDetail } from "./api";
+import type { Schema } from "@/lib/api";
 import { formatShanghaiDateTime } from "@/lib/datetime";
 
 // Calendar arithmetic uses UTC midnight for a Shanghai calendar date, never local browser time.
@@ -34,30 +35,54 @@ export function calendar(today: string, year: string) {
   return { days, weeks: days[days.length - 1].week + 1 };
 }
 
-export type ActivityDay = {
+export const activityLabels = { all: "全部", submission: "提交", review: "审核" };
+export type ActivityMode = keyof typeof activityLabels;
+export type ReviewEvent = Schema["SurveyReviewEvent"];
+export type ReviewRecord = ReviewEvent & { detail: CollectorProgressDetail };
+type Totals = { count: number; reviewCount: number };
+
+export function activitySummary({ count, reviewCount }: Totals, mode: ActivityMode) {
+  if (mode === "submission") return `提交 ${count} 份答卷`;
+  if (mode === "review") return `审核 ${reviewCount} 次`;
+  return `提交 ${count} 份 · 审核 ${reviewCount} 次`;
+}
+
+export type ActivityDay = Totals & {
   day: string;
-  count: number;
+  reviews: ReviewRecord[];
   approved: number;
   pending: number;
   rejected: number;
   people: Map<string, CollectorProgressDetail[]>;
 };
 
-export function submissionActivity(details: CollectorProgressDetail[], today: string, year: string) {
+export function submissionActivity(details: CollectorProgressDetail[], today: string, year: string, events: ReviewEvent[], mode: ActivityMode) {
   const range = calendar(today, year);
   const byDay = new Map<string, ActivityDay>();
   const people = new Set<string>();
   const years = new Set([today.slice(0, 4), year].filter(Boolean));
   const periods = [0, 0, 0, 0];
-  let count = 0;
-  for (const row of details) {
-    if (!row.submittedAt || !Number.isFinite(Date.parse(row.submittedAt))) continue;
-    const local = formatShanghaiDateTime(row.submittedAt);
+  function entryFor(timestamp: string | undefined, include: boolean) {
+    if (!timestamp || !Number.isFinite(Date.parse(timestamp))) return;
+    const local = formatShanghaiDateTime(timestamp);
     const day = dateKey(local);
-    if (day > today) continue;
+    if (day > today) return;
     years.add(day.slice(0, 4));
-    if (day < range.days[0].day || day > range.days[range.days.length - 1].day) continue;
-    const entry = byDay.get(day) ?? { day, count: 0, approved: 0, pending: 0, rejected: 0, people: new Map<string, CollectorProgressDetail[]>() };
+    if (!include || day < range.days[0].day || day > range.days[range.days.length - 1].day) return;
+    const entry: ActivityDay = byDay.get(day) ?? {
+      day, count: 0, reviewCount: 0, reviews: [], approved: 0, pending: 0, rejected: 0, people: new Map(),
+    };
+    byDay.set(day, entry);
+    periods[Math.floor(Number(local.slice(11, 13)) / 6)]++;
+    return entry;
+  }
+
+  let count = 0, reviewCount = 0;
+  const assignments = new Map<string, CollectorProgressDetail>();
+  for (const row of details) {
+    assignments.set(row.assignmentId, row);
+    const entry = entryFor(row.submittedAt, mode !== "review");
+    if (!entry) continue;
     entry.count++;
     if (row.reviewStatus === "已通过") entry.approved++;
     if (row.reviewStatus === "待审核") entry.pending++;
@@ -65,16 +90,30 @@ export function submissionActivity(details: CollectorProgressDetail[], today: st
     const records = entry.people.get(row.userId) ?? [];
     records.push(row);
     entry.people.set(row.userId, records);
-    byDay.set(day, entry);
-    periods[Math.floor(Number(local.slice(11, 13)) / 6)]++;
     people.add(row.userId);
     count++;
   }
-  const days = [...byDay.values()].sort((a, b) => b.day.localeCompare(a.day));
-  const months = new Map<string, number>();
-  for (const { day, count } of days) {
-    const month = day.slice(0, 7);
-    months.set(month, (months.get(month) ?? 0) + count);
+  // The progress filters have already narrowed the visible assignments.
+  for (const event of events) {
+    const detail = assignments.get(String(event.assignmentId));
+    if (!detail) continue;
+    const entry = entryFor(event.occurredAt, mode !== "submission");
+    if (!entry) continue;
+    entry.reviews.push({ ...event, detail });
+    entry.reviewCount++;
+    reviewCount++;
+    people.add(detail.userId);
   }
-  return { range, byDay, days, months, count, periods, people: people.size, years: [...years].sort().reverse() };
+  const days = [...byDay.values()].sort((a, b) => b.day.localeCompare(a.day));
+  const months = new Map<string, Totals>();
+  for (const { day, count, reviewCount } of days) {
+    const month = day.slice(0, 7);
+    const totals = months.get(month) ?? { count: 0, reviewCount: 0 };
+    totals.count += count;
+    totals.reviewCount += reviewCount;
+    months.set(month, totals);
+  }
+  const label = mode === "all" ? "动态" : activityLabels[mode];
+  const unit = mode === "all" ? "条" : mode === "review" ? "次" : "份";
+  return { mode, label, unit, range, byDay, days, months, count, reviewCount, periods, people: people.size, years: [...years].sort().reverse() };
 }

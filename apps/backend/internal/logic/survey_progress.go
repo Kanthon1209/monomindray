@@ -19,6 +19,24 @@ func (l *SurveyLogic) ListCollectorProgress() (*types.ListCollectorProgressRespo
 	return &types.ListCollectorProgressResponse{Items: progressItems(items)}, nil
 }
 
+func (l *SurveyLogic) ListSurveyReviewEvents() (*types.ListSurveyReviewEventsResponse, error) {
+	if _, err := l.approvedAdminID(); err != nil {
+		return nil, err
+	}
+	events, err := l.svcCtx.SurveyModel.ListSurveyReviewEvents(l.ctx)
+	if err != nil {
+		return nil, ErrInternal
+	}
+	items := make([]types.SurveyReviewEvent, 0, len(events))
+	for _, e := range events {
+		items = append(items, types.SurveyReviewEvent{
+			Id: e.ID, AssignmentId: e.AssignmentID, Reviewer: e.Reviewer,
+			Action: e.Action, Note: e.Note, OccurredAt: formatTime(e.OccurredAt),
+		})
+	}
+	return &types.ListSurveyReviewEventsResponse{Items: items}, nil
+}
+
 func (l *SurveyLogic) ListCollectorProgressExport() (*types.ListCollectorProgressExportResponse, error) {
 	if err := requireAdmin(authx.RoleFromCtx(l.ctx)); err != nil {
 		return nil, err

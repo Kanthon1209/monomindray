@@ -899,6 +899,50 @@
         ],
         "type": "object"
       },
+      "ListSurveyReviewEventsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyReviewEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SurveyReviewEvent": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "assignmentId": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "reviewer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assignmentId",
+          "reviewer",
+          "action",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
       "ListSurveySubmissionsResponse": {
         "properties": {
           "items": {
@@ -2059,6 +2103,39 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SurveyAssignmentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/surveys/review-events": {
+      "get": {
+        "operationId": "ListSurveyReviewEvents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSurveyReviewEventsResponse"
                 }
               }
             },

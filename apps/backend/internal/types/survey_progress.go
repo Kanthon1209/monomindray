@@ -31,6 +31,17 @@ type (
 	ListCollectorProgressResponse struct {
 		Items []CollectorProgressItem `json:"items"`
 	}
+	SurveyReviewEvent struct {
+		Id           int64  `json:"id"`
+		AssignmentId int64  `json:"assignmentId"`
+		Reviewer     string `json:"reviewer"`
+		Action       string `json:"action"`
+		OccurredAt   string `json:"occurredAt"`
+		Note         string `json:"note,omitempty"`
+	}
+	ListSurveyReviewEventsResponse struct {
+		Items []SurveyReviewEvent `json:"items"`
+	}
 	CollectorProgressDetail struct {
 		AssignmentId  int64  `json:"assignmentId"`
 		UserId        int64  `json:"userId"`

@@ -118,7 +118,7 @@ const UnapproveSubmissionSQL = `
 const UnapproveAssignmentSQL = `
 		UPDATE survey_assignments SET status='submitted', updated_at=NOW() WHERE id=$1`
 
-func (m *surveyModel) UnapproveSubmission(ctx context.Context, id int64, hospitalID *int64) error {
+func (m *surveyModel) UnapproveSubmission(ctx context.Context, id, reviewerID int64, hospitalID *int64) error {
 	tx, err := m.conn.Begin(ctx)
 	if err != nil {
 		return err
@@ -132,6 +132,12 @@ func (m *surveyModel) UnapproveSubmission(ctx context.Context, id int64, hospita
 		return err
 	}
 	if _, err := tx.Exec(ctx, UnapproveAssignmentSQL, assignmentID); err != nil {
+		return err
+	}
+	// Reopening clears reviewed_by. Record the administrator performing the
+	// reversal, who may be different from the original reviewer.
+	if _, err := tx.Exec(ctx, `INSERT INTO survey_review_events (submission_id, reviewer_id, action)
+		VALUES ($1, $2, 'unapproved')`, id, reviewerID); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

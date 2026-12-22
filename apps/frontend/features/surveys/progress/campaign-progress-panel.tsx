@@ -211,7 +211,7 @@ export function CampaignProgressPanel({ refreshNonce, filters, onFilter }: Props
           <Button variant="outline" size="sm" onClick={() => onFilter(initialFilters)}>清空筛选</Button>
         </div>
       ) : view === "log" ? (
-        <SubmissionLog details={details} />
+        <SubmissionLog details={details} refreshNonce={refreshNonce} />
       ) : (
         <>
           <Overview items={items} />

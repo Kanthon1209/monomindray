@@ -13,8 +13,8 @@ const settings = [
   {
     key: "showSubmissionLog",
     title: "问卷发放",
-    label: "显示提交日志",
-    description: "在问卷进度中查看提交热力图和每日日志。",
+    label: "显示提交与审核日志",
+    description: "在问卷进度中查看热力图、提交和审核记录。",
   },
 ] as const;
 

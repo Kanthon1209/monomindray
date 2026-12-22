@@ -4,7 +4,7 @@ import "testing"
 
 func TestRegisteredRoutes(t *testing.T) {
 	g := load()
-	if len(g.seen) != 87 {
+	if len(g.seen) != 88 {
 		t.Fatalf("got %d operations, review coverage when routes change", len(g.seen))
 	}
 	route := func(path, method string) obj {
@@ -17,6 +17,9 @@ func TestRegisteredRoutes(t *testing.T) {
 	}
 	if route("auth/login", "post")["security"] != nil {
 		t.Fatal("login must be public")
+	}
+	if op := route("surveys/review-events", "get"); op["security"] == nil || op["x-admin-only"] != true {
+		t.Fatal("review events require an administrator")
 	}
 	if op := route("me/survey-submissions/{id}", "delete"); op["security"] == nil || op["x-admin-only"] != nil || op["responses"].(obj)["204"] == nil {
 		t.Fatal("deleting a personal submission requires login and returns no content")

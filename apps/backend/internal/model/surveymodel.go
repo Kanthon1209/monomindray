@@ -133,6 +133,7 @@ type SurveyModel interface {
 	ListCampaigns(ctx context.Context, f SurveyCampaignFilter) ([]SurveyCampaign, int64, error)
 	FindCampaignById(ctx context.Context, id int64) (*SurveyCampaign, error)
 	ListCollectorProgress(ctx context.Context) ([]CollectorProgress, error)
+	ListSurveyReviewEvents(ctx context.Context) ([]SurveyReviewEvent, error)
 	ListCollectorProgressExport(ctx context.Context) ([]CollectorProgress, []CollectorProgressDetail, error)
 	ListAssignmentsByCampaigns(ctx context.Context, campaignIDs []int64) ([]SurveyAssignment, error)
 	CloseCampaign(ctx context.Context, id int64) error
@@ -161,7 +162,7 @@ type SurveyModel interface {
 	// UnapproveSubmission reopens an approved row as submitted, restores
 	// collector answers from original_answers when present, clears review
 	// fields, and sets hospital_id to previous (nil clears it).
-	UnapproveSubmission(ctx context.Context, id int64, hospitalID *int64) error
+	UnapproveSubmission(ctx context.Context, id, reviewerID int64, hospitalID *int64) error
 	CountLaterApprovedOnHospital(ctx context.Context, hospitalID, excludeID int64, after *time.Time) (int64, error)
 	CountSubmissionsByHospital(ctx context.Context, hospitalID, excludeID int64) (int64, error)
 	CountAssignmentsByHospital(ctx context.Context, hospitalID int64) (int64, error)

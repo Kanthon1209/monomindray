@@ -20,6 +20,18 @@ func ListCollectorProgressHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
+func ListSurveyReviewEventsHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		resp, err := logic.NewSurveyLogic(r.Context(), svcCtx).ListSurveyReviewEvents()
+		if err != nil {
+			httpx.ErrorCtx(r.Context(), w, err)
+		} else {
+			httpx.OkJsonCtx(r.Context(), w, resp)
+		}
+	}
+}
+
 func ListCollectorProgressExportHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		resp, err := logic.NewSurveyLogic(r.Context(), svcCtx).ListCollectorProgressExport()

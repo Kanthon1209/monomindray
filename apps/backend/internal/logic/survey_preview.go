@@ -6,26 +6,8 @@ import (
 	"mindray/internal/types"
 )
 
-func (l *SurveyLogic) previewAdmin() (int64, error) {
-	if err := requireAdminCtx(l.ctx); err != nil {
-		return 0, err
-	}
-	id, err := authx.UserIDFromCtx(l.ctx)
-	if err != nil || id <= 0 {
-		return 0, ErrUnauthorized
-	}
-	u, err := l.svcCtx.UserModel.FindById(l.ctx, id)
-	if err != nil {
-		return 0, ErrInternal
-	}
-	if u == nil || u.Status != model.StatusApproved || u.Role != "admin" {
-		return 0, ErrForbidden
-	}
-	return id, nil
-}
-
 func (l *SurveyLogic) UnlockSurveyPreview(req *types.UnlockSurveyPreviewRequest) (*types.SurveyPreviewCollectorsResponse, string, error) {
-	uid, err := l.previewAdmin()
+	uid, err := l.approvedAdminID()
 	if err != nil {
 		return nil, "", err
 	}
@@ -60,7 +42,7 @@ func (l *SurveyLogic) UnlockSurveyPreview(req *types.UnlockSurveyPreviewRequest)
 }
 
 func (l *SurveyLogic) allowPreview(token string, collectorID int64) error {
-	uid, err := l.previewAdmin()
+	uid, err := l.approvedAdminID()
 	if err != nil {
 		return err
 	}

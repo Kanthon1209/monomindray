@@ -288,6 +288,10 @@ export const routes = {
     "GET",
     "/api/v1/surveys/preview/{collectorId}/tasks/{id}"
   ],
+  "ListSurveyReviewEvents": [
+    "GET",
+    "/api/v1/surveys/review-events"
+  ],
   "ListSurveySubmissions": [
     "GET",
     "/api/v1/surveys/submissions"

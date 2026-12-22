@@ -800,6 +800,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveys/review-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSurveyReviewEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveys/submissions": {
         parameters: {
             query?: never;
@@ -1418,6 +1434,9 @@ export interface components {
             items: components["schemas"]["SurveyCampaignInfo"][];
             total: number;
         };
+        ListSurveyReviewEventsResponse: {
+            items: components["schemas"]["SurveyReviewEvent"][];
+        };
         ListSurveySubmissionsResponse: {
             items: components["schemas"]["SurveySubmissionInfo"][];
             total: number;
@@ -1613,6 +1632,14 @@ export interface components {
         };
         SurveyPreviewCollectorsResponse: {
             items: components["schemas"]["SurveyPreviewCollector"][];
+        };
+        SurveyReviewEvent: {
+            action: string;
+            assignmentId: number;
+            id: number;
+            note?: string;
+            occurredAt: string;
+            reviewer: string;
         };
         SurveySubmissionInfo: {
             answers: {
@@ -4056,6 +4083,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyAssignmentResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ListSurveyReviewEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSurveyReviewEventsResponse"];
                 };
             };
             /** @description Application error. Middleware may return an empty body. */

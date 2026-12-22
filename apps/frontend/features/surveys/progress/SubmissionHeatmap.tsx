@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { dayLabel, weekdayNames, type submissionActivity } from "./submission-activity";
+import { activitySummary, dayLabel, weekdayNames, type submissionActivity } from "./submission-activity";
 
 const levels = [
-  [0, "bg-[#eff2f5] dark:bg-[#293039]", "0 份"],
-  [1, "bg-[#aceebb] dark:bg-[#0e4429]", "1–2 份"],
-  [3, "bg-[#4ac26b] dark:bg-[#006d32]", "3–5 份"],
-  [6, "bg-[#2da44e] dark:bg-[#26a641]", "6–10 份"],
-  [11, "bg-[#116329] dark:bg-[#39d353]", "11 份及以上"],
+  [0, "bg-[#eff2f5] dark:bg-[#293039]", "0"],
+  [1, "bg-[#aceebb] dark:bg-[#0e4429]", "1–2"],
+  [3, "bg-[#4ac26b] dark:bg-[#006d32]", "3–5"],
+  [6, "bg-[#2da44e] dark:bg-[#26a641]", "6–10"],
+  [11, "bg-[#116329] dark:bg-[#39d353]", "11+"],
 ] as const;
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
 };
 
 export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props) {
-  const { range: { days, weeks }, byDay } = activity;
+  const { range: { days, weeks }, byDay, mode, unit } = activity;
   const viewport = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<{ x: number; y: number; text: string }>();
   const last = days.findLast((d) => d.day <= today) ?? days[0];
@@ -40,7 +40,8 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
   function preview(button: HTMLButtonElement, text: string) {
     const area = viewport.current!.getBoundingClientRect();
     const rect = button.getBoundingClientRect();
-    const x = Math.max(90, Math.min(area.width - 90, rect.left - area.left + rect.width / 2));
+    const half = Math.min(area.width / 2, 136);
+    const x = Math.max(half, Math.min(area.width - half, rect.left - area.left + rect.width / 2));
     setTip({ text, x, y: rect.top - area.top - 6 });
   }
 
@@ -62,8 +63,9 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
               }}>{month}月</span>
             ))}
             {days.map(({ day, week, weekday }, i) => {
-              const count = byDay.get(day)?.count ?? 0;
-              const label = `${dayLabel(day)} · ${count} 份答卷`;
+              const entry = byDay.get(day) ?? { count: 0, reviewCount: 0 };
+              const count = entry.count + entry.reviewCount;
+              const label = `${dayLabel(day)} · ${activitySummary(entry, mode)}`;
               const shade = levels.findLast(([min]) => min <= count)![1];
               return (
                 <button key={day} type="button" disabled={day > today} tabIndex={day === active ? 0 : -1}
@@ -88,11 +90,11 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
           style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
       </div>
       <div className="mx-auto flex max-w-[723px] flex-wrap items-center justify-between gap-1 px-1 pt-1 text-xs leading-[18px] text-[#59636e] dark:text-muted-foreground">
-        <span>北京时间 · 按最后提交时间统计</span>
-        <div className="ml-auto flex items-center gap-[3px]" aria-label="每日提交份数">
+        <span>北京时间 · {mode === "all" ? "按最后提交和每次审核统计" : mode === "review" ? "按审核时间统计" : "按最后提交时间统计"}</span>
+        <div className="ml-auto flex items-center gap-[3px]" aria-label={`每日${activity.label}量`}>
           少
           {levels.map(([min, shade, label]) => (
-            <span key={min} role="img" aria-label={label} title={label} className={`size-[10px] rounded-[2px] border border-black/5 ${shade}`} />
+            <span key={min} role="img" aria-label={label + unit} title={label + unit} className={`size-[10px] rounded-[2px] border border-black/5 ${shade}`} />
           ))}
           多
         </div>
