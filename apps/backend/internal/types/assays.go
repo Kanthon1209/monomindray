@@ -20,6 +20,7 @@ type (
 		UpdatedAt  string `json:"updatedAt,omitempty"`
 	}
 	AssayTreeNode struct {
+		Status    string          `json:"status,omitempty"`
 		Code      string          `json:"code"`
 		Name      string          `json:"name"`
 		Kind      string          `json:"kind"`

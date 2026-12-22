@@ -108,7 +108,8 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
   if (error) {
     return <p className="text-sm text-destructive">{error}</p>;
   }
-  if (!tree.length) {
+  const visible = tree.filter((line) => line.status !== "inactive" || collectItems([line]).some((item) => selected.has(item.code)));
+  if (!visible.length) {
     return <p className="text-sm text-muted-foreground">暂无检测项目目录</p>;
   }
 
@@ -117,8 +118,9 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
       <p className="text-xs text-muted-foreground">
         已选 {selected.size} 项（按检测线 → 类别展开，勾选叶子项目）
       </p>
-      {tree.map((line) => {
-        const lineItems = collectItems([line]);
+      {visible.map((line) => {
+        const shownItems = collectItems([line]).filter((item) => item.status !== "inactive" || selected.has(item.code));
+        const lineItems = shownItems.filter((item) => item.status !== "inactive");
         const lineCodes = lineItems.map((i) => i.code);
         const lineSelected = lineCodes.filter((c) => selected.has(c)).length;
         const lineOpen = !!openLines[line.code];
@@ -134,10 +136,10 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
               <span>
                 {lineOpen ? "▾" : "▸"} {line.name}
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  {lineSelected}/{lineCodes.length}
+                  {shownItems.filter((i) => selected.has(i.code)).length}/{shownItems.length}
                 </span>
               </span>
-              {!disabled ? (
+              {!disabled && lineCodes.length > 0 ? (
                 <span
                   className="text-xs font-normal text-primary"
                   onClick={(e) => {
@@ -155,9 +157,9 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
             </button>
             {lineOpen ? (
               <div className="space-y-2 border-t px-3 py-2">
-                {(line.children || []).map((cat) => {
-                  const catItems = (cat.children || []).filter((c) => c.kind === "item");
-                  const catCodes = catItems.map((i) => i.code);
+                {(line.children || []).filter((cat) => cat.status !== "inactive" || collectItems([cat]).some((item) => selected.has(item.code))).map((cat) => {
+                  const catItems = (cat.children || []).filter((c) => c.kind === "item" && (c.status !== "inactive" || selected.has(c.code)));
+                  const catCodes = catItems.filter((item) => item.status !== "inactive").map((i) => i.code);
                   const catSelected = catCodes.filter((c) => selected.has(c)).length;
                   const catOpen = !!openCats[cat.code];
                   return (
@@ -176,7 +178,7 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
                           <span>{catOpen ? "▾" : "▸"}</span>
                           <span className="font-medium">{cat.name}</span>
                           <span className="text-xs text-muted-foreground">
-                            {catSelected}/{catCodes.length}
+                            {catItems.filter((i) => selected.has(i.code)).length}/{catItems.length}
                           </span>
                         </button>
                         {!disabled ? (
@@ -213,7 +215,7 @@ export function AssayTreeField({ value, onChange, disabled }: Props) {
                                   toggleCode(item.code, e.target.checked)
                                 }
                               />
-                              <span>{item.name}</span>
+                              <span>{item.name}{item.status === "inactive" ? "（已停用）" : ""}</span>
                             </label>
                           ))}
                         </div>

@@ -177,7 +177,12 @@ func DeleteEqaFieldHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			httpx.ErrorCtx(r.Context(), w, err)
 			return
 		}
-		if err := logic.NewEqaLogic(r.Context(), svcCtx).DeleteField(code); err != nil {
+		var req types.CatalogDeleteRequest
+		if err := httpx.Parse(r, &req); err != nil {
+			httpx.ErrorCtx(r.Context(), w, err)
+			return
+		}
+		if err := logic.NewCatalogLogic(r.Context(), svcCtx).Change(&types.CatalogChangeRequest{Domain: "eqa", Code: code, Action: "delete", Confirmation: req.Confirmation}); err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
 			httpx.OkJsonCtx(r.Context(), w, types.OkResponse{Ok: true})

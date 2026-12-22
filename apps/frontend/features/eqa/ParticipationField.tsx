@@ -55,7 +55,7 @@ export function normalizeEqaBlockAnswer(
 function subjectsUnder(
   tree: EqaFieldNode[],
   parentCode: string,
-): { code: string; name: string }[] {
+): { code: string; name: string; status?: string }[] {
   const roots = tree || [];
   const parent =
     roots.find((n) => n.code === parentCode) ||
@@ -72,7 +72,7 @@ function subjectsUnder(
     return children
       .slice()
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-      .map((c) => ({ code: c.code, name: c.name }));
+      .map((c) => ({ code: c.code, name: c.name, status: c.status }));
   }
   // Fallback: any boolean whose code starts with national./provincial.
   const prefix =
@@ -97,7 +97,7 @@ function subjectsUnder(
           (prefix && n.code.startsWith(prefix))),
     )
     .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-    .map((n) => ({ code: n.code, name: n.name }));
+    .map((n) => ({ code: n.code, name: n.name, status: n.status }));
 }
 
 type Props = {
@@ -175,10 +175,12 @@ export function EqaParticipationField({
   const renderScope = (
     scope: "national" | "provincial",
     label: string,
-    subjects: { code: string; name: string }[],
+    subjects: { code: string; name: string; status?: string }[],
   ) => {
     const current = answer[scope];
-    const allCodes = subjects.map((s) => s.code);
+    const visible = subjects.filter((s) => s.status !== "inactive" || current.codes.includes(s.code));
+    const allCodes = visible.filter((s) => s.status !== "inactive").map((s) => s.code);
+    const retained = current.codes.filter((code) => !allCodes.includes(code));
     const selectedCount = allCodes.filter((c) =>
       current.codes.includes(c),
     ).length;
@@ -191,17 +193,17 @@ export function EqaParticipationField({
           <span className="text-sm font-medium">{label}</span>
           <span className="text-xs text-muted-foreground">
             {current.participating
-              ? `已选 ${selectedCount} 项`
+              ? `已选 ${current.codes.length} 项`
               : "未参与（勾选科目即算参与）"}
           </span>
         </div>
         {loading ? (
           <p className="text-xs text-muted-foreground">加载科目…</p>
-        ) : subjects.length === 0 ? (
+        ) : visible.length === 0 ? (
           <p className="text-xs text-muted-foreground">暂无科目数据</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 transition-colors hover:border-primary/30 has-[:checked]:border-primary/35 has-[:checked]:bg-primary/5 has-[:checked]:text-primary py-1.5 text-sm font-medium">
+            {allCodes.length > 0 && <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 transition-colors hover:border-primary/30 has-[:checked]:border-primary/35 has-[:checked]:bg-primary/5 has-[:checked]:text-primary py-1.5 text-sm font-medium">
               <input
                 type="checkbox"
                 className="size-4 rounded border accent-primary"
@@ -211,12 +213,12 @@ export function EqaParticipationField({
                   if (el) el.indeterminate = partial;
                 }}
                 onChange={() => {
-                  patchScope(scope, allOn ? [] : allCodes);
+                  patchScope(scope, allOn ? retained : [...retained, ...allCodes]);
                 }}
               />
               <span>全选</span>
-            </label>
-            {subjects.map((s) => {
+            </label>}
+            {visible.map((s) => {
               const checked = current.codes.includes(s.code);
               return (
                 <label
@@ -235,7 +237,7 @@ export function EqaParticipationField({
                       patchScope(scope, Array.from(set));
                     }}
                   />
-                  <span>{s.name}</span>
+                  <span>{s.name}{s.status === "inactive" ? "（已停用）" : ""}</span>
                 </label>
               );
             })}

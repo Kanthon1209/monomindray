@@ -90,6 +90,9 @@ func (l *DeviceLogic) Create(hospitalID int64, req *types.DeviceUpsertRequest) (
 	if err := validateDevice(req); err != nil {
 		return nil, err
 	}
+	if err := validateAssaySelection(l.ctx, l.svcCtx.MasterDataModel, append([]string{req.AssayLineCode}, req.ItemCodes...), nil); err != nil {
+		return nil, err
+	}
 	brand := strings.TrimSpace(req.Brand)
 	if brand == "" {
 		brand = "迈瑞"
@@ -104,7 +107,7 @@ func (l *DeviceLogic) Create(hospitalID int64, req *types.DeviceUpsertRequest) (
 	}
 	d := &model.Device{
 		HospitalId: hospitalID, Brand: brand, Category: cat, AssayLineCode: line,
-		Model: strings.TrimSpace(req.Model),
+		Model:    strings.TrimSpace(req.Model),
 		SerialNo: strings.TrimSpace(req.SerialNo), Status: normalizeStatus(req.Status, "active"),
 		Remark: strings.TrimSpace(req.Remark), ServiceEvaluation: strings.TrimSpace(req.ServiceEvaluation),
 		ReagentBrand: strings.TrimSpace(req.ReagentBrand), MonthlySampleVolume: strings.TrimSpace(req.MonthlySampleVolume),
@@ -155,6 +158,9 @@ func (l *DeviceLogic) Update(id int64, req *types.DeviceUpsertRequest) (*types.D
 		}
 		existing.HospitalId = req.HospitalId
 		existing.HospitalName = h.Name
+	}
+	if err := validateAssaySelection(l.ctx, l.svcCtx.MasterDataModel, append([]string{req.AssayLineCode}, req.ItemCodes...), append([]string{existing.AssayLineCode}, existing.ItemCodes...)); err != nil {
+		return nil, err
 	}
 	brand := strings.TrimSpace(req.Brand)
 	if brand == "" {
@@ -220,7 +226,6 @@ func (l *DeviceLogic) Delete(id int64) error {
 	_ = l.svcCtx.DeviceModel.SyncHospitalAssaysFromDevices(l.ctx, hid)
 	return nil
 }
-
 
 // SuggestBrands is available to any logged-in user (survey fill + admin).
 // Merges seed commons with DISTINCT devices.brand; DB hits first, then missing seeds.

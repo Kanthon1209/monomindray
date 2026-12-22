@@ -436,7 +436,7 @@ func (m *deviceModel) ReplaceDeviceAssayItems(ctx context.Context, deviceID int6
 		var id int64
 		var kind string
 		err := tx.QueryRow(ctx, `
-			SELECT id, kind FROM assay_projects WHERE code=$1 AND status='active'`, code).
+			SELECT id, kind FROM assay_projects WHERE code=$1`, code).
 			Scan(&id, &kind)
 		if err == pgx.ErrNoRows {
 			return fmt.Errorf("unknown assay code: %s", code)
@@ -477,7 +477,7 @@ func (m *deviceModel) SyncHospitalAssaysFromDevices(ctx context.Context, hospita
 		FROM devices d
 		JOIN device_assay_items dai ON dai.device_id = d.id
 		JOIN assay_projects ap ON ap.id = dai.assay_project_id
-		WHERE d.hospital_id=$1 AND d.status='active' AND ap.kind='item' AND ap.status='active'`, hospitalID)
+		WHERE d.hospital_id=$1 AND d.status='active' AND ap.kind='item'`, hospitalID)
 	if err != nil {
 		return err
 	}

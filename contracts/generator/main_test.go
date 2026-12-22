@@ -4,7 +4,7 @@ import "testing"
 
 func TestRegisteredRoutes(t *testing.T) {
 	g := load()
-	if len(g.seen) != 88 {
+	if len(g.seen) != 91 {
 		t.Fatalf("got %d operations, review coverage when routes change", len(g.seen))
 	}
 	route := func(path, method string) obj {
@@ -45,6 +45,17 @@ func TestRegisteredRoutes(t *testing.T) {
 	}
 	if op := route("admin/users/{id}", "put"); op["x-admin-only"] != true || op["security"] == nil {
 		t.Fatal("admin guard missing")
+	}
+	for _, endpoint := range [][2]string{{"catalog/impact", "get"}, {"catalog/history", "get"}, {"catalog/change", "post"}} {
+		if op := route(endpoint[0], endpoint[1]); op["security"] == nil || op["x-admin-only"] != true {
+			t.Fatal("catalog management requires an administrator")
+		}
+	}
+	for _, path := range []string{"assay-projects/{id}", "eqa/fields/{code}"} {
+		op := route(path, "delete")
+		if op["x-admin-only"] != true || op["requestBody"].(obj)["required"] != true {
+			t.Fatal("deletion requires admin confirmation")
+		}
 	}
 	if route("assay-projects/{id}", "delete")["responses"].(obj)["204"] == nil {
 		t.Fatal("expected 204")

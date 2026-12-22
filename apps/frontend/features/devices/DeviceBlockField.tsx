@@ -12,7 +12,6 @@ import {
   emptyRow,
   categoriesUnderLine,
   deviceSummaryLine,
-  leafItemsUnderLine,
 } from "@/features/devices/deviceBlock";
 import { useConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useState, useMemo, useEffect } from "react";
@@ -189,6 +188,9 @@ export function DeviceBlockField({
         {answer.devices.map((row, index) => {
           const cats = row.assayLineCode ? categoriesUnderLine(tree, row.assayLineCode) : [];
           const selected = new Set(row.itemCodes);
+          const availableCodes = cats.flatMap((cat) => (cat.children ?? [])
+            .filter((item) => item.kind === "item" && item.status !== "inactive").map((item) => item.code));
+          const allSelected = availableCodes.every((code) => selected.has(code));
           const isOpen = expanded.has(index);
           const filled = rowHasBasicInfo(row);
           // Empty row always show form while editing; audit always uses toggle.
@@ -405,9 +407,9 @@ export function DeviceBlockField({
                             <SelectValue placeholder="选择检测线" />
                           </SelectTrigger>
                           <SelectContent>
-                            {lines.map((line) => (
+                            {lines.filter((line) => line.status !== "inactive" || row.assayLineCode === line.code).map((line) => (
                               <SelectItem key={line.code} value={line.code}>
-                                {line.name}
+                                {line.name}{line.status === "inactive" ? "（已停用）" : ""}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -503,27 +505,18 @@ export function DeviceBlockField({
                               <Label className="text-xs text-muted-foreground">
                                 该检测线下细项（已选 {row.itemCodes.length}）{reqMark("itemCodes")}
                               </Label>
-                              {!disabled && cats.length > 0 ? (
+                              {!disabled && availableCodes.length > 0 ? (
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 text-xs"
                                   onClick={() => {
-                                    const all = leafItemsUnderLine(tree, row.assayLineCode).map(
-                                      (i) => i.code,
-                                    );
-                                    const allSelected = all.every((c) => selected.has(c));
-                                    updateRow(index, {
-                                      itemCodes: allSelected ? [] : all,
-                                    });
+                                    const retained = row.itemCodes.filter((code) => !availableCodes.includes(code));
+                                    updateRow(index, { itemCodes: allSelected ? retained : [...retained, ...availableCodes] });
                                   }}
                                 >
-                                  {leafItemsUnderLine(tree, row.assayLineCode).every((i) =>
-                                    selected.has(i.code),
-                                  )
-                                    ? "清空"
-                                    : "全选"}
+                                  {allSelected ? "取消全选" : "全选"}
                                 </Button>
                               ) : null}
                             </div>
@@ -535,10 +528,10 @@ export function DeviceBlockField({
                               <div className="space-y-3">
                                 {cats.map((cat) => {
                                   const items = (cat.children || []).filter(
-                                    (c) => c.kind === "item",
+                                    (c) => c.kind === "item" && (c.status !== "inactive" || selected.has(c.code)),
                                   );
                                   if (items.length === 0) return null;
-                                  const catCodes = items.map((i) => i.code);
+                                  const catCodes = items.filter((i) => i.status !== "inactive").map((i) => i.code);
                                   const catSelected = catCodes.filter((c) =>
                                     selected.has(c),
                                   ).length;
@@ -554,7 +547,7 @@ export function DeviceBlockField({
                                           {cat.name}
                                         </span>
                                         <span className="text-xs leading-7 text-muted-foreground">
-                                          {catSelected}/{catCodes.length}
+                                          {items.filter((i) => selected.has(i.code)).length}/{items.length}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap gap-x-3 gap-y-1.5">
@@ -562,7 +555,7 @@ export function DeviceBlockField({
                                           <input
                                             type="checkbox"
                                             className="h-3.5 w-3.5"
-                                            disabled={disabled}
+                                            disabled={disabled || catCodes.length === 0}
                                             checked={catAllOn}
                                             ref={(el) => {
                                               if (el) {
@@ -597,7 +590,7 @@ export function DeviceBlockField({
                                                 toggleItem(index, it.code, e.target.checked)
                                               }
                                             />
-                                            {it.name}
+                                            {it.name}{it.status === "inactive" ? "（已停用）" : ""}
                                           </label>
                                         ))}
                                       </div>

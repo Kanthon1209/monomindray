@@ -50,6 +50,9 @@ func RegisterHandlers(server *rest.Server, svcCtx *svc.ServiceContext) {
 	)
 
 	adminRoutes := []rest.Route{
+		{Method: http.MethodGet, Path: "/api/v1/catalog/impact", Handler: GetCatalogImpactHandler(svcCtx)},
+		{Method: http.MethodPost, Path: "/api/v1/catalog/change", Handler: ChangeCatalogHandler(svcCtx)},
+		{Method: http.MethodGet, Path: "/api/v1/catalog/history", Handler: ListCatalogHistoryHandler(svcCtx)},
 		{Method: http.MethodGet, Path: "/api/v1/user/display-preferences", Handler: GetDisplayPreferencesHandler(svcCtx)},
 		{Method: http.MethodPut, Path: "/api/v1/user/display-preferences", Handler: UpdateDisplayPreferencesHandler(svcCtx)},
 

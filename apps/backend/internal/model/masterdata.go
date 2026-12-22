@@ -31,9 +31,9 @@ type MasterDataModel interface {
 
 	ListAssayProjects(ctx context.Context, f AssayProjectFilter) ([]AssayProject, int64, error)
 	GetAssayProject(ctx context.Context, id int64) (*AssayProject, error)
-	CreateAssayProject(ctx context.Context, in AssayProjectInput) (*AssayProject, error)
-	UpdateAssayProject(ctx context.Context, id int64, in AssayProjectInput) (*AssayProject, error)
-	DeleteAssayProject(ctx context.Context, id int64) error
+	CreateAssayProject(ctx context.Context, actor int64, in AssayProjectInput) (*AssayProject, error)
+	UpdateAssayProject(ctx context.Context, actor, id int64, in AssayProjectInput) (*AssayProject, error)
+	CatalogModel
 	ListAssayCompanies(ctx context.Context) ([]string, error)
 
 	EnsureSupplier(ctx context.Context, name string) (int64, error)
@@ -143,8 +143,8 @@ func (m *masterDataModel) EnsureAssayProject(ctx context.Context, name, line, co
 	var id int64
 	err := m.conn.QueryRow(ctx, `
 		SELECT id FROM assay_projects
-		WHERE kind = 'item' AND status = 'active' AND name = $1
-		ORDER BY id ASC LIMIT 1`, name).Scan(&id)
+		WHERE kind = 'item' AND name = $1
+		ORDER BY (status='active') DESC, id ASC LIMIT 1`, name).Scan(&id)
 	if err != nil {
 		return 0, nil
 	}
@@ -357,7 +357,6 @@ func (m *masterDataModel) ListMetrics(ctx context.Context, hospitalID int64, yea
 	return out, rows.Err()
 }
 
-
 func (m *masterDataModel) ListAllMetrics(ctx context.Context, hospitalID int64) ([]HospitalMetric, error) {
 	if hospitalID <= 0 {
 		return nil, nil
@@ -446,8 +445,8 @@ func nullIfZero(id int64) *int64 {
 
 // KnownAttributeKeys maps survey/archive keys to hospital_attributes keys.
 var KnownAttributeKeys = map[string]string{
-	"customerLevel":     "customer_level",
-	"customer_level":    "customer_level",
+	"customerLevel":  "customer_level",
+	"customer_level": "customer_level",
 	// usage_location moved to devices.usage_location (device instance attr)
 	"customerStage":     "customer_stage",
 	"customer_stage":    "customer_stage",

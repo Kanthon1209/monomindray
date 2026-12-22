@@ -21,10 +21,6 @@ export async function updateEqaField(code: string, body: EqaFieldUpsert) {
   return apiFetch("UpdateEqaField", { path: { code }, body });
 }
 
-export async function deleteEqaField(code: string) {
-  return apiFetch("DeleteEqaField", { path: { code } });
-}
-
 export async function fetchEqaDashboard(year?: number) {
   return apiFetch("EqaDashboard", { query: { year: year || undefined } });
 }

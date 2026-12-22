@@ -15,6 +15,7 @@
 | [hospitals](modules/hospitals.json) | 医院、搜索和区域看板 |
 | [customers](modules/customers.json) | 联系人 |
 | [devices](modules/devices.json) | 设备、医院设备、品牌建议 |
+| [catalog](modules/catalog.json) | 目录引用、状态、永久删除和操作日志 |
 | [assays](modules/assays.json) | 检测项目、医院检测项目 |
 | [surveys](modules/surveys.json) | 模板、活动、采集任务、审核、进度、可采集字段 |
 | [eqa](modules/eqa.json) | EQA 字典、参评、看板、专用模板 |

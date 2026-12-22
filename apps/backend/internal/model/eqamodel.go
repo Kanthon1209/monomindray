@@ -9,6 +9,7 @@ import (
 )
 
 type FieldRegistry struct {
+	Status     string
 	Code       string          `db:"code"`
 	Name       string          `db:"name"`
 	ValueType  string          `db:"value_type"`
@@ -83,9 +84,8 @@ type EqaOwnerProgress struct {
 type EqaModel interface {
 	ListFields(ctx context.Context) ([]FieldRegistry, error)
 	GetField(ctx context.Context, code string) (*FieldRegistry, error)
-	CreateField(ctx context.Context, in FieldRegistryInput) (*FieldRegistry, error)
-	UpdateField(ctx context.Context, code string, in FieldRegistryInput) (*FieldRegistry, error)
-	DeleteField(ctx context.Context, code string) error
+	CreateField(ctx context.Context, actor int64, in FieldRegistryInput) (*FieldRegistry, error)
+	UpdateField(ctx context.Context, actor int64, code string, in FieldRegistryInput) (*FieldRegistry, error)
 	ListParticipations(ctx context.Context, year int, scope string, hospitalID, ownerID int64, fieldCode string, limit, offset int) ([]EqaParticipation, int64, error)
 	FindParticipation(ctx context.Context, id int64) (*EqaParticipation, error)
 	FindParticipationByKey(ctx context.Context, hospitalID int64, year int, scope string) (*EqaParticipation, error)

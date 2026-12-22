@@ -80,6 +80,18 @@ export const routes = {
     "POST",
     "/api/v1/auth/signup"
   ],
+  "ChangeCatalog": [
+    "POST",
+    "/api/v1/catalog/change"
+  ],
+  "ListCatalogHistory": [
+    "GET",
+    "/api/v1/catalog/history"
+  ],
+  "GetCatalogImpact": [
+    "GET",
+    "/api/v1/catalog/impact"
+  ],
   "ListCollectableFields": [
     "GET",
     "/api/v1/collectable-fields"

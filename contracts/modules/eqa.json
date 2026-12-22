@@ -159,6 +159,9 @@
           "sortOrder": {
             "type": "integer"
           },
+          "status": {
+            "type": "string"
+          },
           "usageCount": {
             "type": "integer"
           },
@@ -212,6 +215,17 @@
         },
         "required": [
           "field"
+        ],
+        "type": "object"
+      },
+      "CatalogDeleteRequest": {
+        "properties": {
+          "confirmation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation"
         ],
         "type": "object"
       },
@@ -589,6 +603,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

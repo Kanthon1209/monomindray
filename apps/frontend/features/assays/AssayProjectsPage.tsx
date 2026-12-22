@@ -10,14 +10,12 @@ import {
   Loader2,
   Plus,
   RefreshCw,
-  Trash2,
 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
 import {
   createAssayProject,
-  deleteAssayProject,
   fetchAssayTree,
   listAssayProjects,
   updateAssayProject,
@@ -26,7 +24,7 @@ import {
 } from "@/features/assays/api";
 
 import { Button } from "@/components/ui/button";
-import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CatalogHistoryButton, CatalogImpactDialog, CatalogManageButton, CatalogVisibility } from "@/features/catalog/CatalogManagement";
 import { AssayDialog, kindLabel, type FormState } from "./AssayDialog";
 import { Input } from "@/components/ui/input";
 
@@ -44,11 +42,11 @@ const emptyForm = (kind: FormState["kind"] = "item", parentCode = ""): FormState
   kind,
   parentCode,
   sortOrder: "0",
-  status: "active",
 });
 
 export default function AssayProjectsPage() {
-  const confirmDlg = useConfirmDialog();
+  const [managedCode, setManagedCode] = useState<string | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
   const { user } = useAuth();
   const router = useRouter();
   const [tree, setTree] = useState<AssayTreeNode[]>([]);
@@ -77,7 +75,12 @@ export default function AssayProjectsPage() {
     if (treeRes.error) setError(treeRes.error);
     if (listRes.error) setError(listRes.error);
     const items = treeRes.items || [];
-    setTree(items);
+    setTree(items.filter((line) => line.status !== "inactive").map((line) => ({
+      ...line,
+      children: (line.children ?? []).filter((cat) => cat.status !== "inactive").map((cat) => ({
+        ...cat, children: (cat.children ?? []).filter((item) => item.status !== "inactive"),
+      })),
+    })));
     setFlatItems(listRes.items);
     const lines: Record<string, boolean> = {};
     const cats: Record<string, boolean> = {};
@@ -123,7 +126,6 @@ export default function AssayProjectsPage() {
       kind: (p.kind as FormState["kind"]) || "item",
       parentCode: p.parentCode || "",
       sortOrder: String(p.sortOrder ?? 0),
-      status: p.status || "active",
     });
     setError(null);
     setDialogOpen(true);
@@ -144,7 +146,6 @@ export default function AssayProjectsPage() {
       kind: form.kind,
       parentCode: form.kind === "line" ? undefined : form.parentCode.trim(),
       sortOrder: Number(form.sortOrder) || 0,
-      status: form.status,
     };
     const res = editingId
       ? await updateAssayProject(editingId, payload)
@@ -155,46 +156,6 @@ export default function AssayProjectsPage() {
       return;
     }
     closeDialog(false);
-    await load();
-  };
-
-  const childCount = (code: string) => {
-    for (const line of tree) {
-      if (line.code === code) return (line.children || []).length;
-      for (const cat of line.children || []) {
-        if (cat.code === code) return (cat.children || []).length;
-      }
-    }
-    return 0;
-  };
-
-  const onDelete = async (code: string) => {
-    const p = flatItems.find((x) => x.code === code);
-    if (!p) {
-      setError(`找不到项目「${code}」，请点刷新后重试`);
-      return;
-    }
-    const kids = childCount(code);
-    if (kids > 0) {
-      setError(`「${p.name}」下还有 ${kids} 个下级项目，请先删除下级项目`);
-      return;
-    }
-    const tip =
-      p.usageCount > 0
-        ? `「${p.name}」已被 ${p.usageCount} 家医院引用，将标记为停用。继续？`
-        : `确定删除「${p.name}」？`;
-    const ok = await confirmDlg.ask({
-      title: "删除检测项目",
-      description: tip,
-      confirmLabel: "删除",
-    });
-    if (!ok) return;
-    const res = await deleteAssayProject(p.id);
-    if (res.error) {
-      setError(res.error);
-      return;
-    }
-    if (editingId === p.id) closeDialog(false);
     await load();
   };
 
@@ -221,6 +182,8 @@ export default function AssayProjectsPage() {
   const term = keyword.trim().toLowerCase();
   const matches = (node: AssayTreeNode) =>
     [node.name, node.code].some((value) => value.toLowerCase().includes(term));
+  const inactive = flatItems.filter((p) => p.status === "inactive");
+  const inactiveVisible = inactive.filter((p) => !term || [p.name, p.code || ""].some((v) => v.toLowerCase().includes(term)));
   const selected = tree.some((l) => l.code === lineFilter) ? lineFilter : "all";
   const visible = tree
     .filter((l) => selected === "all" || l.code === selected)
@@ -267,16 +230,7 @@ export default function AssayProjectsPage() {
       >
         <Pencil />
       </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-8 text-muted-foreground hover:text-destructive"
-        aria-label={`删除${node.name}`}
-        title="删除"
-        onClick={() => onDelete(node.code)}
-      >
-        <Trash2 />
-      </Button>
+      <CatalogManageButton name={node.name} onClick={() => setManagedCode(node.code)} />
     </div>
   );
   const heading = (node: AssayTreeNode, summary: string) => (
@@ -303,7 +257,7 @@ export default function AssayProjectsPage() {
           <h1 className="text-lg font-semibold">检测项目目录</h1>
           <p className="text-sm text-muted-foreground">
             {tree.length} 条检测线 · {tree.reduce((n, l) => n + (l.children?.length || 0), 0)}{" "}
-            个类别 · {flatItems.filter((p) => p.kind === "item").length} 个细项
+            个类别 · {flatItems.filter((p) => p.kind === "item" && p.status !== "inactive").length} 个细项
           </p>
         </div>
         <Button
@@ -315,12 +269,14 @@ export default function AssayProjectsPage() {
         >
           <RefreshCw className={loading ? "animate-spin" : ""} />
         </Button>
+        <CatalogHistoryButton domain="assay" />
         <Button onClick={() => openCreate()}>
           <Plus />
           新增
         </Button>
       </header>
       <div className="flex flex-wrap items-center gap-2">
+        <CatalogVisibility showInactive={showInactive} onChange={setShowInactive} inactiveCount={inactive.length} />
         <div className="relative min-w-44 flex-1">
           <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
           <Input
@@ -335,7 +291,7 @@ export default function AssayProjectsPage() {
             aria-label="搜索检测目录"
           />
         </div>
-        <Select value={selected} onValueChange={setLineFilter}>
+        {!showInactive && <Select value={selected} onValueChange={setLineFilter}>
           <SelectTrigger aria-label="筛选检测线">
             <SelectValue />
           </SelectTrigger>
@@ -347,8 +303,8 @@ export default function AssayProjectsPage() {
               </SelectItem>
             ))}
           </SelectContent>
-        </Select>
-        {(term || selected !== "all") && (
+        </Select>}
+        {(term || (!showInactive && selected !== "all")) && (
           <Button
             variant="ghost"
             onClick={() => {
@@ -366,7 +322,17 @@ export default function AssayProjectsPage() {
           {error}
         </p>
       )}
-      {loading ? (
+      {showInactive && !loading ? (
+        <ul className="divide-y rounded-xl border bg-card">
+          {inactiveVisible.map((p) => p.code && <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+            <span className="min-w-24 flex-1 break-all font-medium">{p.name}</span>
+            <span className="text-xs text-muted-foreground">{kindLabel(p.kind || "item")}</span>
+            <Button size="sm" variant="ghost" onClick={() => startEdit(p.code!)}>编辑</Button>
+            <CatalogManageButton name={p.name} onClick={() => setManagedCode(p.code!)} />
+          </li>)}
+          {!inactiveVisible.length && <li className="p-5 text-center text-sm text-muted-foreground">没有符合条件的停用项目</li>}
+        </ul>
+      ) : loading ? (
         <Loader2 className="mx-auto my-12 animate-spin" />
       ) : !visible.length ? (
         <p className="rounded-xl border border-dashed py-16 text-center text-sm text-muted-foreground">
@@ -439,7 +405,10 @@ export default function AssayProjectsPage() {
           onSubmit,
         }}
       />
-      {confirmDlg.dialog}
+      {managedCode && <CatalogImpactDialog key={managedCode} domain="assay" code={managedCode}
+        onClose={() => setManagedCode(null)}
+        onSaved={() => { setManagedCode(null); void load(); }} />}
+
     </div>
   );
 }

@@ -275,6 +275,9 @@
           },
           "sortOrder": {
             "type": "integer"
+          },
+          "status": {
+            "type": "string"
           }
         },
         "required": [
@@ -282,6 +285,163 @@
           "name",
           "kind",
           "sortOrder"
+        ],
+        "type": "object"
+      },
+      "CatalogChangeRequest": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "confirmation": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "code",
+          "action"
+        ],
+        "type": "object"
+      },
+      "CatalogDeleteRequest": {
+        "properties": {
+          "confirmation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation"
+        ],
+        "type": "object"
+      },
+      "CatalogEventInfo": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "newName": {
+            "type": "string"
+          },
+          "newSort": {
+            "type": "integer"
+          },
+          "oldName": {
+            "type": "string"
+          },
+          "oldSort": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "action",
+          "actor",
+          "oldName",
+          "newName",
+          "oldSort",
+          "newSort",
+          "at"
+        ],
+        "type": "object"
+      },
+      "CatalogHistoryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogEventInfo"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ],
+        "type": "object"
+      },
+      "CatalogImpactResponse": {
+        "properties": {
+          "archives": {
+            "type": "integer"
+          },
+          "campaigns": {
+            "type": "integer"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": "integer"
+          },
+          "children": {
+            "type": "integer"
+          },
+          "devices": {
+            "type": "integer"
+          },
+          "hospitals": {
+            "type": "integer"
+          },
+          "legacy": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "participations": {
+            "type": "integer"
+          },
+          "snapshots": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submissions": {
+            "type": "integer"
+          },
+          "templates": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "legacy",
+          "canDelete",
+          "children",
+          "hospitals",
+          "devices",
+          "participations",
+          "submissions",
+          "snapshots",
+          "templates",
+          "campaigns",
+          "archives",
+          "changes"
         ],
         "type": "object"
       },
@@ -921,6 +1081,9 @@
           },
           "sortOrder": {
             "type": "integer"
+          },
+          "status": {
+            "type": "string"
           },
           "usageCount": {
             "type": "integer"
@@ -3462,6 +3625,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "No Content"
@@ -3760,6 +3933,151 @@
             "description": "Application error. Middleware may return an empty body."
           }
         }
+      }
+    },
+    "/api/v1/catalog/change": {
+      "post": {
+        "operationId": "ChangeCatalog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/catalog/history": {
+      "get": {
+        "operationId": "ListCatalogHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogHistoryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
+      }
+    },
+    "/api/v1/catalog/impact": {
+      "get": {
+        "operationId": "GetCatalogImpact",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImpactResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Application error. Middleware may return an empty body."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-admin-only": true
       }
     },
     "/api/v1/collectable-fields": {
@@ -4577,6 +4895,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

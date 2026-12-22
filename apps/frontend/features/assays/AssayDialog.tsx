@@ -24,7 +24,6 @@ export type FormState = {
   kind: "line" | "category" | "item";
   parentCode: string;
   sortOrder: string;
-  status: string;
 };
 
 export function kindLabel(kind: string) {
@@ -152,21 +151,6 @@ export function AssayDialog({
                 value={form.sortOrder}
                 onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label>状态</Label>
-              <Select
-                value={form.status}
-                onValueChange={(v) => setForm((f) => ({ ...f, status: v }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">启用</SelectItem>
-                  <SelectItem value="inactive">停用</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
           </div>
 

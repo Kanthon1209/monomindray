@@ -30,6 +30,7 @@
 | 医院、联系人 | hospitals/api、customers/api | handler/hospitals、customers |
 | 设备管理 | devices/DevicesPage、CreateDeviceDialog、DeviceAssays、DeviceList、DeviceStatusBadge、api | logic/devicelogic |
 | 设备必填项与展示 | devices/deviceBlock、DeviceBlockField | logic/devicelogic、survey_device_validation |
+| 目录引用、停用、恢复、删除与日志 | catalog/CatalogManagement、assays/AssayProjectsPage、eqa/SubjectTreeAdmin | handler/catalog、logic/catalog、model/catalog、052_catalog_protection |
 | 检测项目 | assays/AssayProjectsPage、api、AssayTreeField | logic/assayprojectlogic |
 | EQA 字典、参评、看板 | eqa/api、EqaDashboardPage、ProjectOverview、SubjectTreeAdmin、ParticipationField | logic/eqa_fields、eqa_participations、eqa_dashboard |
 | EQA 问卷回写 | eqa/ParticipationField | logic/eqa_writeback、eqa_hospital |

@@ -256,6 +256,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ChangeCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCatalogHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCatalogImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collectable-fields": {
         parameters: {
             query?: never;
@@ -1055,6 +1103,47 @@ export interface components {
             kind: string;
             name: string;
             sortOrder: number;
+            status?: string;
+        };
+        CatalogChangeRequest: {
+            action: string;
+            code: string;
+            confirmation?: string;
+            domain: string;
+        };
+        CatalogDeleteRequest: {
+            confirmation: string;
+        };
+        CatalogEventInfo: {
+            action: string;
+            actor: string;
+            at: string;
+            code: string;
+            id: number;
+            newName: string;
+            newSort: number;
+            oldName: string;
+            oldSort: number;
+        };
+        CatalogHistoryResponse: {
+            items: components["schemas"]["CatalogEventInfo"][];
+            next: number;
+        };
+        CatalogImpactResponse: {
+            archives: number;
+            campaigns: number;
+            canDelete: boolean;
+            changes: number;
+            children: number;
+            devices: number;
+            hospitals: number;
+            legacy: boolean;
+            name: string;
+            participations: number;
+            snapshots: number;
+            status: string;
+            submissions: number;
+            templates: number;
         };
         CollectableFieldInfo: {
             code: string;
@@ -1227,6 +1316,7 @@ export interface components {
             name: string;
             parentCode?: string;
             sortOrder: number;
+            status?: string;
             usageCount?: number;
             valueType: string;
         };
@@ -2209,7 +2299,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogDeleteRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -2379,6 +2473,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignupResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ChangeCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ListCatalogHistory: {
+        parameters: {
+            query: {
+                domain: string;
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogHistoryResponse"];
+                };
+            };
+            /** @description Application error. Middleware may return an empty body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    GetCatalogImpact: {
+        parameters: {
+            query: {
+                domain: string;
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogImpactResponse"];
                 };
             };
             /** @description Application error. Middleware may return an empty body. */
@@ -2933,7 +3124,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogDeleteRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

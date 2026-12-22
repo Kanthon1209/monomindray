@@ -51,6 +51,7 @@ type AssayProject struct {
 }
 
 type AssayTreeNode struct {
+	Status    string
 	Code      string          `json:"code"`
 	Name      string          `json:"name"`
 	Kind      string          `json:"kind"`
@@ -181,9 +182,8 @@ func (m *masterDataModel) ListAssayProjects(ctx context.Context, f AssayProjectF
 
 func (m *masterDataModel) ListAssayTree(ctx context.Context) ([]AssayTreeNode, error) {
 	rows, err := m.conn.Query(ctx, `
-		SELECT code, name, COALESCE(parent_code,''), kind, sort_order
+		SELECT code, name, COALESCE(parent_code,''), kind, sort_order, status
 		FROM assay_projects
-		WHERE status = 'active'
 		ORDER BY kind ASC, sort_order ASC, name ASC`)
 	if err != nil {
 		return nil, err
@@ -191,17 +191,15 @@ func (m *masterDataModel) ListAssayTree(ctx context.Context) ([]AssayTreeNode, e
 	defer rows.Close()
 
 	type flat struct {
-		Code, Name, Parent, Kind string
-		Sort                     int
+		Code, Name, Parent, Kind, Status string
+		Sort                             int
 	}
-	all := make([]flat, 0)
 	byParent := map[string][]flat{}
 	for rows.Next() {
 		var f flat
-		if err := rows.Scan(&f.Code, &f.Name, &f.Parent, &f.Kind, &f.Sort); err != nil {
+		if err := rows.Scan(&f.Code, &f.Name, &f.Parent, &f.Kind, &f.Sort, &f.Status); err != nil {
 			return nil, err
 		}
-		all = append(all, f)
 		byParent[f.Parent] = append(byParent[f.Parent], f)
 	}
 	if err := rows.Err(); err != nil {
@@ -217,6 +215,7 @@ func (m *masterDataModel) ListAssayTree(ctx context.Context) ([]AssayTreeNode, e
 				Code:      k.Code,
 				Name:      k.Name,
 				Kind:      k.Kind,
+				Status:    k.Status,
 				SortOrder: k.Sort,
 			}
 			if k.Kind != "item" {
@@ -313,7 +312,7 @@ func (m *masterDataModel) validateAssayTreeInput(ctx context.Context, in AssayPr
 	return kind, parent, nil
 }
 
-func (m *masterDataModel) CreateAssayProject(ctx context.Context, in AssayProjectInput) (*AssayProject, error) {
+func (m *masterDataModel) CreateAssayProject(ctx context.Context, actor int64, in AssayProjectInput) (*AssayProject, error) {
 	name := strings.TrimSpace(in.Name)
 	code := strings.TrimSpace(in.Code)
 	if name == "" || code == "" {
@@ -324,9 +323,8 @@ func (m *masterDataModel) CreateAssayProject(ctx context.Context, in AssayProjec
 		return nil, err
 	}
 	company := strings.TrimSpace(in.Company)
-	status := strings.TrimSpace(in.Status)
-	if status == "" {
-		status = "active"
+	if in.Status != "" && in.Status != "active" {
+		return nil, ErrCatalogImmutable
 	}
 	aliases := normalizeAliases(in.Aliases)
 	own := IsOwnCompany(company)
@@ -335,91 +333,40 @@ func (m *masterDataModel) CreateAssayProject(ctx context.Context, in AssayProjec
 		parentAny = parent
 	}
 	var id int64
-	err = m.conn.QueryRow(ctx, `
+	err = catalogWrite(ctx, m.conn, actor, "", func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `
 		INSERT INTO assay_projects (code, name, parent_code, kind, sort_order, line_category, company, aliases, is_own_menu, status, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
 		RETURNING id`,
-		code, name, parentAny, kind, in.SortOrder, strings.TrimSpace(in.LineCategory),
-		company, aliases, own, status).Scan(&id)
+			code, name, parentAny, kind, in.SortOrder, strings.TrimSpace(in.LineCategory),
+			company, aliases, own, "active").Scan(&id)
+	})
 	if err != nil {
 		return nil, err
 	}
 	return m.GetAssayProject(ctx, id)
 }
 
-func (m *masterDataModel) UpdateAssayProject(ctx context.Context, id int64, in AssayProjectInput) (*AssayProject, error) {
-	name := strings.TrimSpace(in.Name)
-	code := strings.TrimSpace(in.Code)
-	if id <= 0 || name == "" || code == "" {
-		return nil, fmt.Errorf("invalid input")
-	}
-	existing, err := m.GetAssayProject(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if existing == nil {
-		return nil, nil
-	}
-	// Parent + kind are immutable after create (tree topology stays stable).
-	in.Kind = existing.Kind
-	in.ParentCode = existing.ParentCode
-	kind, parent, err := m.validateAssayTreeInput(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	company := strings.TrimSpace(in.Company)
-	status := strings.TrimSpace(in.Status)
-	if status == "" {
-		status = "active"
-	}
-	aliases := normalizeAliases(in.Aliases)
-	own := IsOwnCompany(company)
-	var parentAny any
-	if parent != "" {
-		parentAny = parent
-	}
-	tag, err := m.conn.Exec(ctx, `
-		UPDATE assay_projects SET
-			code=$2, name=$3, parent_code=$4, kind=$5, sort_order=$6, line_category=$7,
-			company=$8, aliases=$9, is_own_menu=$10, status=$11, updated_at=NOW()
-		WHERE id=$1`,
-		id, code, name, parentAny, kind, in.SortOrder, strings.TrimSpace(in.LineCategory),
-		company, aliases, own, status)
-	if err != nil {
-		return nil, err
-	}
-	if tag.RowsAffected() == 0 {
-		return nil, nil
-	}
-	return m.GetAssayProject(ctx, id)
-}
-
-func (m *masterDataModel) DeleteAssayProject(ctx context.Context, id int64) error {
+func (m *masterDataModel) UpdateAssayProject(ctx context.Context, actor, id int64, in AssayProjectInput) (*AssayProject, error) {
 	p, err := m.GetAssayProject(ctx, id)
+	if err != nil || p == nil {
+		return p, err
+	}
+	if (in.Code != "" && in.Code != p.Code) || (in.Kind != "" && in.Kind != p.Kind) ||
+		(in.ParentCode != "" && in.ParentCode != p.ParentCode) || (in.Status != "" && in.Status != p.Status) {
+		return nil, ErrCatalogImmutable
+	}
+	err = catalogWrite(ctx, m.conn, actor, "", func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE assay_projects SET name=$2,sort_order=$3,updated_at=NOW() WHERE id=$1`, id, strings.TrimSpace(in.Name), in.SortOrder)
+		if err == nil && tag.RowsAffected() == 0 {
+			return pgx.ErrNoRows
+		}
+		return err
+	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if p == nil {
-		return fmt.Errorf("project not found")
-	}
-	var childCount int64
-	if err := m.conn.QueryRow(ctx, `
-		SELECT COUNT(*) FROM assay_projects WHERE parent_code=$1`, p.Code).Scan(&childCount); err != nil {
-		return err
-	}
-	if childCount > 0 {
-		return fmt.Errorf("仍有 %d 个子节点，请先删除子节点", childCount)
-	}
-	var usage int64
-	_ = m.conn.QueryRow(ctx, `
-		SELECT COUNT(*) FROM hospital_assays WHERE assay_project_id=$1`, id).Scan(&usage)
-	if usage > 0 {
-		_, err := m.conn.Exec(ctx, `
-			UPDATE assay_projects SET status='inactive', updated_at=NOW() WHERE id=$1`, id)
-		return err
-	}
-	_, err = m.conn.Exec(ctx, `DELETE FROM assay_projects WHERE id=$1`, id)
-	return err
+	return m.GetAssayProject(ctx, id)
 }
 
 func (m *masterDataModel) ListAssayCompanies(ctx context.Context) ([]string, error) {
@@ -469,7 +416,6 @@ func (m *masterDataModel) ListHospitalAssayCodes(ctx context.Context, hospitalID
 	}
 	return out, rows.Err()
 }
-
 
 func (m *masterDataModel) ListHospitalOwnAssayCodes(ctx context.Context, hospitalID int64) ([]string, error) {
 	if hospitalID <= 0 {
@@ -542,7 +488,7 @@ func (m *masterDataModel) ReplaceHospitalAssaysByCodes(ctx context.Context, hosp
 		var id int64
 		var name, kind string
 		err := tx.QueryRow(ctx, `
-			SELECT id, name, kind FROM assay_projects WHERE code=$1 AND status='active'`, code).
+			SELECT id, name, kind FROM assay_projects WHERE code=$1`, code).
 			Scan(&id, &name, &kind)
 		if err == pgx.ErrNoRows {
 			return fmt.Errorf("unknown assay code: %s", code)
@@ -576,8 +522,8 @@ func (m *masterDataModel) ListAssayNamesByHospitalIDs(ctx context.Context, hospi
 		       COALESCE(cat.sort_order, item.sort_order) AS sort_order
 		FROM hospital_assays ha
 		JOIN assay_projects item ON item.id = ha.assay_project_id
-		LEFT JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category' AND cat.status = 'active'
-		WHERE ha.hospital_id = ANY($1) AND item.kind = 'item' AND item.status = 'active'
+		LEFT JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category'
+		WHERE ha.hospital_id = ANY($1) AND item.kind = 'item'
 		ORDER BY ha.hospital_id, sort_order, category_name`, hospitalIDs)
 	if err != nil {
 		return nil, err
@@ -607,7 +553,6 @@ func (m *masterDataModel) ListAssayNamesByHospitalIDs(ctx context.Context, hospi
 	return out, rows.Err()
 }
 
-
 // ListAssayCategoryCodesByHospitalIDs returns distinct assay category codes per hospital
 // (a hospital covers a category when any leaf under it is in hospital_assays).
 func (m *masterDataModel) ListAssayCategoryCodesByHospitalIDs(ctx context.Context, hospitalIDs []int64) (map[int64][]string, error) {
@@ -620,8 +565,8 @@ func (m *masterDataModel) ListAssayCategoryCodesByHospitalIDs(ctx context.Contex
 		       COALESCE(cat.sort_order, 0) AS sort_order
 		FROM hospital_assays ha
 		JOIN assay_projects item ON item.id = ha.assay_project_id
-		JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category' AND cat.status = 'active'
-		WHERE ha.hospital_id = ANY($1) AND item.kind = 'item' AND item.status = 'active'
+		JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category'
+		WHERE ha.hospital_id = ANY($1) AND item.kind = 'item'
 		  AND TRIM(COALESCE(cat.code, '')) <> ''
 		ORDER BY ha.hospital_id, sort_order, cat.code`, hospitalIDs)
 	if err != nil {
@@ -665,7 +610,7 @@ func (m *masterDataModel) ListHospitalAssayGroups(ctx context.Context, hospitalI
 		JOIN assay_projects item ON item.id = ha.assay_project_id
 		LEFT JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category'
 		LEFT JOIN assay_projects line ON line.code = cat.parent_code AND line.kind = 'line'
-		WHERE ha.hospital_id = $1 AND item.kind = 'item' AND item.status = 'active'
+		WHERE ha.hospital_id = $1 AND item.kind = 'item'
 		  AND TRIM(COALESCE(item.code, '')) <> ''
 		ORDER BY COALESCE(line.sort_order, 0), COALESCE(cat.sort_order, 0), COALESCE(cat.name, ''),
 		         COALESCE(item.sort_order, 0), item.name`, hospitalID)
@@ -732,8 +677,8 @@ func (m *masterDataModel) ResolveAssayItemCodesByNames(ctx context.Context, name
 		var code string
 		err := m.conn.QueryRow(ctx, `
 			SELECT code FROM assay_projects
-			WHERE kind = 'item' AND status = 'active' AND name = $1
-			ORDER BY id ASC LIMIT 1`, n).Scan(&code)
+			WHERE kind = 'item' AND name = $1
+			ORDER BY (status='active') DESC, id ASC LIMIT 1`, n).Scan(&code)
 		if err == pgx.ErrNoRows {
 			continue
 		}

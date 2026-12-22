@@ -195,7 +195,7 @@ export function specialBlockInfo(field: SurveyField): {
 export function flattenEqaBooleanSubjects(
   tree: EqaFieldNode[],
   parentCode: string,
-): { code: string; name: string }[] {
+): { code: string; name: string; status?: string }[] {
   const roots = tree || [];
   const parent = roots.find((n) => n.code === parentCode);
   const children =
@@ -205,7 +205,7 @@ export function flattenEqaBooleanSubjects(
     return children
       .slice()
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-      .map((c) => ({ code: c.code, name: c.name }));
+      .map((c) => ({ code: c.code, name: c.name, status: c.status }));
   }
   const prefix =
     parentCode === "scope.national"
@@ -228,5 +228,5 @@ export function flattenEqaBooleanSubjects(
         (n.parentCode === parentCode || (prefix && n.code.startsWith(prefix))),
     )
     .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-    .map((n) => ({ code: n.code, name: n.name }));
+    .map((n) => ({ code: n.code, name: n.name, status: n.status }));
 }

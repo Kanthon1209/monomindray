@@ -135,8 +135,8 @@ func (m *hospitalModel) List(ctx context.Context, f HospitalFilter) ([]Hospital,
 	if code := strings.TrimSpace(f.AssayCategoryCode); code != "" {
 		add(`EXISTS (
 			SELECT 1 FROM hospital_assays ha
-			JOIN assay_projects item ON item.id = ha.assay_project_id AND item.kind = 'item' AND item.status = 'active'
-			JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category' AND cat.status = 'active'
+			JOIN assay_projects item ON item.id = ha.assay_project_id AND item.kind = 'item'
+			JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category'
 			WHERE ha.hospital_id = h.id AND cat.code = $%d
 		)`, code)
 	}
@@ -450,8 +450,8 @@ func (m *hospitalModel) CityStats(ctx context.Context, province string, cities [
 		args = append(args, assayCategoryCode)
 		where = append(where, fmt.Sprintf(`EXISTS (
 			SELECT 1 FROM hospital_assays ha
-			JOIN assay_projects item ON item.id = ha.assay_project_id AND item.kind = 'item' AND item.status = 'active'
-			JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category' AND cat.status = 'active'
+			JOIN assay_projects item ON item.id = ha.assay_project_id AND item.kind = 'item'
+			JOIN assay_projects cat ON cat.code = item.parent_code AND cat.kind = 'category'
 			WHERE ha.hospital_id = h.id AND cat.code = $%d
 		)`, len(args)))
 	}

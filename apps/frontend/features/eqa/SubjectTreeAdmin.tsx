@@ -9,19 +9,17 @@ import {
   Loader2,
   Plus,
   RefreshCw,
-  Trash2,
 } from "lucide-react";
 
 import {
   createEqaField,
-  deleteEqaField,
   fetchEqaFields,
   updateEqaField,
   type EqaFieldNode,
 } from "@/features/eqa/api";
 
 import { Button } from "@/components/ui/button";
-import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CatalogHistoryButton, CatalogImpactDialog, CatalogManageButton, CatalogVisibility } from "@/features/catalog/CatalogManagement";
 import { SubjectDialog, type FormState } from "./SubjectDialog";
 import { Input } from "@/components/ui/input";
 
@@ -34,7 +32,8 @@ const emptyForm = (valueType: FormState["valueType"] = "boolean", parentCode = "
 });
 
 export function EqaSubjectTreeAdmin() {
-  const confirmDlg = useConfirmDialog();
+  const [managedCode, setManagedCode] = useState<string | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<EqaFieldNode[]>([]);
@@ -80,11 +79,11 @@ export function EqaSubjectTreeAdmin() {
   }, [fields]);
 
   const groups = useMemo(
-    () => fields.filter((n) => n.valueType === "group" || !n.parentCode),
+    () => fields.filter((n) => n.status !== "inactive" && (n.valueType === "group" || !n.parentCode)),
     [fields],
   );
 
-  const subjectCount = flatFields.filter((n) => n.valueType !== "group").length;
+  const subjectCount = flatFields.filter((n) => n.status !== "inactive" && n.valueType !== "group").length;
 
   const closeDialog = (open: boolean) => {
     setDialogOpen(open);
@@ -137,7 +136,7 @@ export function EqaSubjectTreeAdmin() {
       sortOrder: Number(form.sortOrder) || 0,
     };
     const res = editingCode
-      ? await updateEqaField(editingCode, payload)
+      ? await updateEqaField(editingCode, { name: payload.name, sortOrder: payload.sortOrder })
       : await createEqaField(payload);
     setSaving(false);
     if (res.error) {
@@ -148,52 +147,19 @@ export function EqaSubjectTreeAdmin() {
     await load();
   };
 
-  const onDelete = async (code: string) => {
-    const n = flatFields.find((x) => x.code === code);
-    if (!n) {
-      setFieldError(`找不到科目「${code}」，请点刷新后重试`);
-      return;
-    }
-    const kids = n.children?.length || 0;
-    if (kids > 0) {
-      setFieldError(`「${n.name}」下还有 ${kids} 个子科目，请先删除子科目`);
-      return;
-    }
-    const usage = n.usageCount || 0;
-    const tip =
-      usage > 0
-        ? `「${n.name}」已被 ${usage} 条参评记录引用，无法删除。请先在参评记录中取消勾选。`
-        : `确定删除「${n.name}」？`;
-    if (usage > 0) {
-      setFieldError(tip);
-      return;
-    }
-    const ok = await confirmDlg.ask({
-      title: "删除 EQA 科目",
-      description: tip,
-      confirmLabel: "删除",
-    });
-    if (!ok) return;
-    const res = await deleteEqaField(code);
-    if (res.error) {
-      setFieldError(res.error);
-      return;
-    }
-    if (editingCode === code) closeDialog(false);
-    await load();
-  };
-
   const matchKw = (name: string, code: string) => {
     const kw = keyword.trim().toLowerCase();
     if (!kw) return true;
     return name.toLowerCase().includes(kw) || code.toLowerCase().includes(kw);
   };
 
+  const inactive = flatFields.filter((n) => n.status === "inactive");
+  const inactiveVisible = inactive.filter((n) => matchKw(n.name, n.code));
   const visible = groups
     .map((g) => ({
       ...g,
       children: (g.children || []).filter(
-        (c) => matchKw(c.name, c.code) || matchKw(g.name, g.code),
+        (c) => c.status !== "inactive" && (matchKw(c.name, c.code) || matchKw(g.name, g.code)),
       ),
     }))
     .filter((g) => g.children.length || matchKw(g.name, g.code));
@@ -209,7 +175,8 @@ export function EqaSubjectTreeAdmin() {
             {groups.length} 个分组 · {subjectCount} 个科目
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <CatalogHistoryButton domain="eqa" />
           <Button
             variant="outline"
             size="icon"
@@ -232,6 +199,7 @@ export function EqaSubjectTreeAdmin() {
         </div>
       </header>
       <div className="flex flex-wrap items-center gap-2">
+        <CatalogVisibility showInactive={showInactive} onChange={setShowInactive} inactiveCount={inactive.length} />
         <div className="relative min-w-44 flex-1">
           <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
           <Input
@@ -262,7 +230,16 @@ export function EqaSubjectTreeAdmin() {
         {fieldError && !dialogOpen ? (
           <p className="text-sm text-destructive">{fieldError}</p>
         ) : null}
-        {loading ? (
+        {showInactive && !loading ? (
+          <ul className="divide-y rounded-xl border bg-card">
+            {inactiveVisible.map((n) => <li key={n.code} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+              <span className="min-w-24 flex-1 break-all font-medium">{n.name}</span>
+              <Button size="sm" variant="ghost" onClick={() => startEdit(n.code)}>编辑</Button>
+              <CatalogManageButton name={n.name} onClick={() => setManagedCode(n.code)} />
+            </li>)}
+            {!inactiveVisible.length && <li className="p-5 text-center text-sm text-muted-foreground">没有符合条件的停用科目</li>}
+          </ul>
+        ) : loading ? (
           <div className="flex justify-center py-8 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
@@ -304,16 +281,7 @@ export function EqaSubjectTreeAdmin() {
                   <Button size="sm" variant="ghost" onClick={() => openCreate("boolean", g.code)}>
                     加科目
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`删除${g.name}`}
-                    disabled={!!groups.find((row) => row.code === g.code)?.children?.length}
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => onDelete(g.code)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <CatalogManageButton name={g.name} onClick={() => setManagedCode(g.code)} />
                 </div>
                 {open ? (
                   <ul className="divide-y border-t">
@@ -338,17 +306,7 @@ export function EqaSubjectTreeAdmin() {
                           <Button size="sm" variant="ghost" onClick={() => startEdit(c.code)}>
                             编辑
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`删除${c.name}`}
-                            disabled={!!c.usageCount}
-                            title={c.usageCount ? "已被参评记录引用" : "删除"}
-                            className="text-muted-foreground hover:text-destructive"
-                            onClick={() => onDelete(c.code)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <CatalogManageButton name={c.name} onClick={() => setManagedCode(c.code)} />
                         </div>
                       </li>
                     ))}
@@ -378,7 +336,10 @@ export function EqaSubjectTreeAdmin() {
           onSubmit,
         }}
       />
-      {confirmDlg.dialog}
+      {managedCode && <CatalogImpactDialog key={managedCode} domain="eqa" code={managedCode}
+        onClose={() => setManagedCode(null)}
+        onSaved={() => { setManagedCode(null); void load(); }} />}
+
     </>
   );
 }

@@ -87,6 +87,9 @@ func (l *EqaLogic) CreateParticipation(req *types.CreateEqaParticipationRequest)
 	if existing != nil {
 		return nil, NewCodeError(409, "该医院该年该范围参评记录已存在")
 	}
+	if err := l.validateSubjectSelection(0, req.Items); err != nil {
+		return nil, err
+	}
 	var owner *int64
 	if req.OwnerUserId > 0 {
 		owner = &req.OwnerUserId
@@ -125,6 +128,9 @@ func (l *EqaLogic) UpdateParticipation(id int64, req *types.UpdateEqaParticipati
 	p, err := l.svcCtx.EqaModel.FindParticipation(l.ctx, id)
 	if err != nil || p == nil {
 		return nil, NewCodeError(404, "参评记录不存在")
+	}
+	if err := l.validateSubjectSelection(id, req.Items); err != nil {
+		return nil, err
 	}
 	year := p.Year
 	if req.Year > 0 {

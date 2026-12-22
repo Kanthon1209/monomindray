@@ -227,6 +227,9 @@
           },
           "sortOrder": {
             "type": "integer"
+          },
+          "status": {
+            "type": "string"
           }
         },
         "required": [
@@ -234,6 +237,17 @@
           "name",
           "kind",
           "sortOrder"
+        ],
+        "type": "object"
+      },
+      "CatalogDeleteRequest": {
+        "properties": {
+          "confirmation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation"
         ],
         "type": "object"
       },
@@ -623,6 +637,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "No Content"

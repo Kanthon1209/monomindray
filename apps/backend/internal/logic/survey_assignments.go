@@ -102,6 +102,9 @@ func (l *SurveyLogic) SaveDraft(id int64, req *types.SaveSurveyAnswersRequest) (
 	}
 	sub, err := l.svcCtx.SurveyModel.UpsertDraft(l.ctx, id, uid, answers, hid)
 	if err != nil {
+		if strings.Contains(err.Error(), "catalog_inactive_selection") || strings.Contains(err.Error(), "catalog_deleted_reference") {
+			return nil, NewCodeError(409, "所选科目或检测项目已停用，请刷新后重新选择")
+		}
 		if err == model.ErrAssignmentChanged {
 			return nil, NewCodeError(409, "任务分配或状态已变化，请刷新任务列表")
 		}
@@ -146,6 +149,9 @@ func (l *SurveyLogic) Submit(id int64, req *types.SaveSurveyAnswersRequest) (*ty
 	}
 	sub, err := l.svcCtx.SurveyModel.Submit(l.ctx, id, uid, answers, hid)
 	if err != nil {
+		if strings.Contains(err.Error(), "catalog_inactive_selection") || strings.Contains(err.Error(), "catalog_deleted_reference") {
+			return nil, NewCodeError(409, "所选科目或检测项目已停用，请刷新后重新选择")
+		}
 		if err == model.ErrAssignmentChanged {
 			return nil, NewCodeError(409, "任务分配或状态已变化，请刷新任务列表")
 		}

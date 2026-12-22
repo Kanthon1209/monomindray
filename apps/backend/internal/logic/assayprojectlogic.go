@@ -88,6 +88,7 @@ func mapAssayTree(nodes []model.AssayTreeNode) []types.AssayTreeNode {
 			Code:      n.Code,
 			Name:      n.Name,
 			Kind:      n.Kind,
+			Status:    n.Status,
 			SortOrder: n.SortOrder,
 			Children:  mapAssayTree(n.Children),
 		})
@@ -111,7 +112,8 @@ func (l *AssayProjectLogic) Get(id int64) (*types.AssayProjectResponse, error) {
 }
 
 func (l *AssayProjectLogic) Create(req *types.AssayProjectUpsertRequest) (*types.AssayProjectResponse, error) {
-	if err := requireAdminCtx(l.ctx); err != nil {
+	actor, err := approvedAdminID(l.ctx, l.svcCtx)
+	if err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Name)
@@ -119,7 +121,7 @@ func (l *AssayProjectLogic) Create(req *types.AssayProjectUpsertRequest) (*types
 	if name == "" || code == "" {
 		return nil, NewCodeError(http.StatusBadRequest, "编码和名称不能为空")
 	}
-	p, err := l.svcCtx.MasterDataModel.CreateAssayProject(l.ctx, model.AssayProjectInput{
+	p, err := l.svcCtx.MasterDataModel.CreateAssayProject(l.ctx, actor, model.AssayProjectInput{
 		Code: code, Name: name, ParentCode: req.ParentCode, Kind: req.Kind,
 		SortOrder: req.SortOrder, LineCategory: req.LineCategory,
 		Company: req.Company, Aliases: req.Aliases, Status: req.Status,
@@ -134,14 +136,14 @@ func (l *AssayProjectLogic) Create(req *types.AssayProjectUpsertRequest) (*types
 			strings.Contains(msg, "invalid kind") {
 			return nil, NewCodeError(http.StatusBadRequest, msg)
 		}
-		l.Errorf("create assay project: %v", err)
-		return nil, ErrInternal
+		return nil, catalogError(l.ctx, err)
 	}
 	return &types.AssayProjectResponse{Project: toAssayProjectInfo(p)}, nil
 }
 
 func (l *AssayProjectLogic) Update(id int64, req *types.AssayProjectUpsertRequest) (*types.AssayProjectResponse, error) {
-	if err := requireAdminCtx(l.ctx); err != nil {
+	actor, err := approvedAdminID(l.ctx, l.svcCtx)
+	if err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Name)
@@ -149,7 +151,7 @@ func (l *AssayProjectLogic) Update(id int64, req *types.AssayProjectUpsertReques
 	if name == "" || code == "" {
 		return nil, NewCodeError(http.StatusBadRequest, "编码和名称不能为空")
 	}
-	p, err := l.svcCtx.MasterDataModel.UpdateAssayProject(l.ctx, id, model.AssayProjectInput{
+	p, err := l.svcCtx.MasterDataModel.UpdateAssayProject(l.ctx, actor, id, model.AssayProjectInput{
 		Code: code, Name: name, ParentCode: req.ParentCode, Kind: req.Kind,
 		SortOrder: req.SortOrder, LineCategory: req.LineCategory,
 		Company: req.Company, Aliases: req.Aliases, Status: req.Status,
@@ -164,8 +166,7 @@ func (l *AssayProjectLogic) Update(id int64, req *types.AssayProjectUpsertReques
 			strings.Contains(msg, "invalid kind") {
 			return nil, NewCodeError(http.StatusBadRequest, msg)
 		}
-		l.Errorf("update assay project: %v", err)
-		return nil, ErrInternal
+		return nil, catalogError(l.ctx, err)
 	}
 	if p == nil {
 		return nil, NewCodeError(http.StatusNotFound, "项目不存在")
@@ -173,19 +174,18 @@ func (l *AssayProjectLogic) Update(id int64, req *types.AssayProjectUpsertReques
 	return &types.AssayProjectResponse{Project: toAssayProjectInfo(p)}, nil
 }
 
-func (l *AssayProjectLogic) Delete(id int64) error {
-	if err := requireAdminCtx(l.ctx); err != nil {
+func (l *AssayProjectLogic) Delete(id int64, confirmation string) error {
+	if _, err := approvedAdminID(l.ctx, l.svcCtx); err != nil {
 		return err
 	}
-	if err := l.svcCtx.MasterDataModel.DeleteAssayProject(l.ctx, id); err != nil {
-		msg := err.Error()
-		if strings.Contains(msg, "child nodes") || strings.Contains(msg, "not found") {
-			return NewCodeError(http.StatusBadRequest, msg)
-		}
-		l.Errorf("delete assay project: %v", err)
-		return ErrInternal
+	p, err := l.svcCtx.MasterDataModel.GetAssayProject(l.ctx, id)
+	if err != nil {
+		return catalogError(l.ctx, err)
 	}
-	return nil
+	if p == nil {
+		return NewCodeError(404, "项目不存在")
+	}
+	return NewCatalogLogic(l.ctx, l.svcCtx).Change(&types.CatalogChangeRequest{Domain: "assay", Code: p.Code, Action: "delete", Confirmation: confirmation})
 }
 
 func (l *AssayProjectLogic) Options() (*types.ListAssayProjectOptionsResponse, error) {
@@ -398,6 +398,15 @@ func (l *AssayProjectLogic) ReplaceHospitalAssays(hospitalID int64, req *types.R
 	codes := req.Codes
 	if codes == nil {
 		codes = []string{}
+	}
+	if len(codes) > 0 {
+		previous, err := l.svcCtx.MasterDataModel.ListHospitalAssayCodes(l.ctx, hospitalID)
+		if err != nil {
+			return nil, ErrInternal
+		}
+		if err := validateAssaySelection(l.ctx, l.svcCtx.MasterDataModel, codes, previous); err != nil {
+			return nil, err
+		}
 	}
 	if err := l.svcCtx.MasterDataModel.ReplaceHospitalAssaysByCodes(l.ctx, hospitalID, codes, req.Source); err != nil {
 		msg := err.Error()

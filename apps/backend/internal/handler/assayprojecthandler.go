@@ -97,7 +97,12 @@ func DeleteAssayProjectHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			httpx.ErrorCtx(r.Context(), w, err)
 			return
 		}
-		if err := logic.NewAssayProjectLogic(r.Context(), svcCtx).Delete(id); err != nil {
+		var req types.CatalogDeleteRequest
+		if err := httpx.Parse(r, &req); err != nil {
+			httpx.ErrorCtx(r.Context(), w, err)
+			return
+		}
+		if err := logic.NewAssayProjectLogic(r.Context(), svcCtx).Delete(id, req.Confirmation); err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
 			w.WriteHeader(http.StatusNoContent)

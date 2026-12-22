@@ -12,7 +12,7 @@ import (
 func (m *eqaModel) ListFields(ctx context.Context) ([]FieldRegistry, error) {
 	rows, err := m.conn.Query(ctx, `
 		SELECT f.code, f.name, f.value_type, f.parent_code, COALESCE(f.enum_values, '[]'::jsonb),
-		       f.sort_order, f.created_at, f.updated_at,
+		       f.sort_order, f.created_at, f.updated_at, f.status,
 		       COALESCE((SELECT COUNT(*) FROM eqa_participation_items i WHERE i.field_code = f.code), 0)
 		FROM field_registry f
 		ORDER BY f.sort_order, f.code`)
@@ -24,7 +24,7 @@ func (m *eqaModel) ListFields(ctx context.Context) ([]FieldRegistry, error) {
 	for rows.Next() {
 		var f FieldRegistry
 		var enum []byte
-		if err := rows.Scan(&f.Code, &f.Name, &f.ValueType, &f.ParentCode, &enum, &f.SortOrder, &f.CreatedAt, &f.UpdatedAt, &f.UsageCount); err != nil {
+		if err := rows.Scan(&f.Code, &f.Name, &f.ValueType, &f.ParentCode, &enum, &f.SortOrder, &f.CreatedAt, &f.UpdatedAt, &f.Status, &f.UsageCount); err != nil {
 			return nil, err
 		}
 		f.EnumValues = json.RawMessage(enum)
@@ -36,7 +36,7 @@ func (m *eqaModel) ListFields(ctx context.Context) ([]FieldRegistry, error) {
 func scanField(row pgx.Row) (*FieldRegistry, error) {
 	var f FieldRegistry
 	var enum []byte
-	err := row.Scan(&f.Code, &f.Name, &f.ValueType, &f.ParentCode, &enum, &f.SortOrder, &f.CreatedAt, &f.UpdatedAt, &f.UsageCount)
+	err := row.Scan(&f.Code, &f.Name, &f.ValueType, &f.ParentCode, &enum, &f.SortOrder, &f.CreatedAt, &f.UpdatedAt, &f.Status, &f.UsageCount)
 	if err == pgx.ErrNoRows {
 		return nil, nil
 	}
@@ -50,12 +50,12 @@ func scanField(row pgx.Row) (*FieldRegistry, error) {
 func (m *eqaModel) GetField(ctx context.Context, code string) (*FieldRegistry, error) {
 	return scanField(m.conn.QueryRow(ctx, `
 		SELECT f.code, f.name, f.value_type, f.parent_code, COALESCE(f.enum_values, '[]'::jsonb),
-		       f.sort_order, f.created_at, f.updated_at,
+		       f.sort_order, f.created_at, f.updated_at, f.status,
 		       COALESCE((SELECT COUNT(*) FROM eqa_participation_items i WHERE i.field_code = f.code), 0)
 		FROM field_registry f WHERE f.code = $1`, code))
 }
 
-func (m *eqaModel) validateFieldInput(ctx context.Context, in FieldRegistryInput, existingCode string) (code, name, vt string, parentPtr *string, enumBytes json.RawMessage, err error) {
+func (m *eqaModel) validateFieldInput(ctx context.Context, in FieldRegistryInput) (code, name, vt string, parentPtr *string, enumBytes json.RawMessage, err error) {
 	code = strings.TrimSpace(in.Code)
 	name = strings.TrimSpace(in.Name)
 	vt = strings.TrimSpace(in.ValueType)
@@ -64,12 +64,9 @@ func (m *eqaModel) validateFieldInput(ctx context.Context, in FieldRegistryInput
 		err = fmt.Errorf("名称不能为空")
 		return
 	}
-	if existingCode == "" && code == "" {
+	if code == "" {
 		err = fmt.Errorf("编码不能为空")
 		return
-	}
-	if existingCode != "" {
-		code = existingCode
 	}
 	switch vt {
 	case "":
@@ -121,22 +118,25 @@ func (m *eqaModel) validateFieldInput(ctx context.Context, in FieldRegistryInput
 	return
 }
 
-func (m *eqaModel) CreateField(ctx context.Context, in FieldRegistryInput) (*FieldRegistry, error) {
-	code, name, vt, parentPtr, enumBytes, err := m.validateFieldInput(ctx, in, "")
+func (m *eqaModel) CreateField(ctx context.Context, actor int64, in FieldRegistryInput) (*FieldRegistry, error) {
+	code, name, vt, parentPtr, enumBytes, err := m.validateFieldInput(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	_, err = m.conn.Exec(ctx, `
+	err = catalogWrite(ctx, m.conn, actor, "", func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
 		INSERT INTO field_registry (code, name, value_type, parent_code, enum_values, sort_order)
 		VALUES ($1,$2,$3,$4,$5,$6)`,
-		code, name, vt, parentPtr, []byte(enumBytes), in.SortOrder)
+			code, name, vt, parentPtr, []byte(enumBytes), in.SortOrder)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 	return m.GetField(ctx, code)
 }
 
-func (m *eqaModel) UpdateField(ctx context.Context, code string, in FieldRegistryInput) (*FieldRegistry, error) {
+func (m *eqaModel) UpdateField(ctx context.Context, actor int64, code string, in FieldRegistryInput) (*FieldRegistry, error) {
 	existing, err := m.GetField(ctx, code)
 	if err != nil {
 		return nil, err
@@ -144,51 +144,25 @@ func (m *eqaModel) UpdateField(ctx context.Context, code string, in FieldRegistr
 	if existing == nil {
 		return nil, nil
 	}
-	// Code / parent / value_type immutable after create; only rename display + sort + enum.
-	in.Code = existing.Code
-	if existing.ParentCode != nil {
-		in.ParentCode = *existing.ParentCode
-	} else {
-		in.ParentCode = ""
+	// Structural fields are immutable. Edits change the name and display order.
+	if (in.Code != "" && strings.TrimSpace(in.Code) != existing.Code) ||
+		(in.ValueType != "" && in.ValueType != existing.ValueType) ||
+		(in.ParentCode != "" && (existing.ParentCode == nil || in.ParentCode != *existing.ParentCode)) {
+		return nil, ErrCatalogImmutable
 	}
-	in.ValueType = existing.ValueType
-	_, name, _, parentPtr, enumBytes, err := m.validateFieldInput(ctx, in, existing.Code)
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return nil, fmt.Errorf("名称不能为空")
+	}
+	err = catalogWrite(ctx, m.conn, actor, "", func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE field_registry SET name=$2,sort_order=$3 WHERE code=$1`, code, name, in.SortOrder)
+		if err == nil && tag.RowsAffected() == 0 {
+			return pgx.ErrNoRows
+		}
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	tag, err := m.conn.Exec(ctx, `
-		UPDATE field_registry SET
-			name=$2, parent_code=$3, enum_values=$4, sort_order=$5, updated_at=NOW()
-		WHERE code=$1`,
-		existing.Code, name, parentPtr, []byte(enumBytes), in.SortOrder)
-	if err != nil {
-		return nil, err
-	}
-	if tag.RowsAffected() == 0 {
-		return nil, nil
-	}
-	return m.GetField(ctx, existing.Code)
-}
-
-func (m *eqaModel) DeleteField(ctx context.Context, code string) error {
-	existing, err := m.GetField(ctx, code)
-	if err != nil {
-		return err
-	}
-	if existing == nil {
-		return fmt.Errorf("科目不存在")
-	}
-	var childCount int64
-	if err := m.conn.QueryRow(ctx, `
-		SELECT COUNT(*) FROM field_registry WHERE parent_code=$1`, code).Scan(&childCount); err != nil {
-		return err
-	}
-	if childCount > 0 {
-		return fmt.Errorf("仍有 %d 个子科目，请先删除子科目", childCount)
-	}
-	if existing.UsageCount > 0 {
-		return fmt.Errorf("该科目已被 %d 条参评记录引用，无法删除（请先在参评记录中取消勾选）", existing.UsageCount)
-	}
-	_, err = m.conn.Exec(ctx, `DELETE FROM field_registry WHERE code=$1`, code)
-	return err
+	return m.GetField(ctx, code)
 }

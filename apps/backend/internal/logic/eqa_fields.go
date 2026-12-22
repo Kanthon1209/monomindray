@@ -18,41 +18,7 @@ func (l *EqaLogic) ListFields() (*types.EqaFieldTreeResponse, error) {
 		l.Errorf("list fields: %v", err)
 		return nil, ErrInternal
 	}
-	nodes := make([]types.EqaFieldNode, 0, len(rows))
-	byCode := map[string]*types.EqaFieldNode{}
-	for _, r := range rows {
-		var enums []string
-		_ = json.Unmarshal(r.EnumValues, &enums)
-		if enums == nil {
-			enums = []string{}
-		}
-		n := types.EqaFieldNode{
-			Code: r.Code, Name: r.Name, ValueType: r.ValueType,
-			EnumValues: enums, SortOrder: int64(r.SortOrder), UsageCount: r.UsageCount,
-			Children: []types.EqaFieldNode{},
-		}
-		if r.ParentCode != nil {
-			n.ParentCode = *r.ParentCode
-		}
-		nodes = append(nodes, n)
-	}
-	for i := range nodes {
-		byCode[nodes[i].Code] = &nodes[i]
-	}
-	roots := make([]types.EqaFieldNode, 0)
-	for i := range nodes {
-		n := &nodes[i]
-		if n.ParentCode != "" {
-			if p, ok := byCode[n.ParentCode]; ok {
-				p.Children = append(p.Children, *n)
-				continue
-			}
-		}
-		roots = append(roots, *n)
-	}
-	// rebuild children pointers after copy — flatten rebuild
-	roots = buildFieldTree(rows)
-	return &types.EqaFieldTreeResponse{Items: roots}, nil
+	return &types.EqaFieldTreeResponse{Items: buildFieldTree(rows)}, nil
 }
 
 func buildFieldTree(rows []model.FieldRegistry) []types.EqaFieldNode {
@@ -64,20 +30,8 @@ func buildFieldTree(rows []model.FieldRegistry) []types.EqaFieldNode {
 	all := make([]*wrap, 0, len(rows))
 	byCode := map[string]*wrap{}
 	for _, r := range rows {
-		var enums []string
-		_ = json.Unmarshal(r.EnumValues, &enums)
-		if enums == nil {
-			enums = []string{}
-		}
-		w := &wrap{node: types.EqaFieldNode{
-			Code: r.Code, Name: r.Name, ValueType: r.ValueType,
-			EnumValues: enums, SortOrder: int64(r.SortOrder), UsageCount: r.UsageCount,
-			Children: []types.EqaFieldNode{},
-		}}
-		if r.ParentCode != nil {
-			w.parent = *r.ParentCode
-			w.node.ParentCode = *r.ParentCode
-		}
+		w := &wrap{node: toEqaFieldNode(&r)}
+		w.parent = w.node.ParentCode
 		all = append(all, w)
 		byCode[r.Code] = w
 	}
@@ -114,7 +68,7 @@ func toEqaFieldNode(r *model.FieldRegistry) types.EqaFieldNode {
 		enums = []string{}
 	}
 	n := types.EqaFieldNode{
-		Code: r.Code, Name: r.Name, ValueType: r.ValueType,
+		Code: r.Code, Name: r.Name, ValueType: r.ValueType, Status: r.Status,
 		EnumValues: enums, SortOrder: int64(r.SortOrder), UsageCount: r.UsageCount,
 		Children: []types.EqaFieldNode{},
 	}
@@ -125,10 +79,11 @@ func toEqaFieldNode(r *model.FieldRegistry) types.EqaFieldNode {
 }
 
 func (l *EqaLogic) CreateField(req *types.EqaFieldUpsertRequest) (*types.EqaFieldResponse, error) {
-	if err := requireAdminCtx(l.ctx); err != nil {
+	actor, err := approvedAdminID(l.ctx, l.svcCtx)
+	if err != nil {
 		return nil, err
 	}
-	f, err := l.svcCtx.EqaModel.CreateField(l.ctx, model.FieldRegistryInput{
+	f, err := l.svcCtx.EqaModel.CreateField(l.ctx, actor, model.FieldRegistryInput{
 		Code: req.Code, Name: req.Name, ValueType: req.ValueType,
 		ParentCode: req.ParentCode, EnumValues: req.EnumValues, SortOrder: req.SortOrder,
 	})
@@ -141,22 +96,22 @@ func (l *EqaLogic) CreateField(req *types.EqaFieldUpsertRequest) (*types.EqaFiel
 			strings.Contains(msg, "不存在") || strings.Contains(msg, "无效") {
 			return nil, NewCodeError(400, msg)
 		}
-		l.Errorf("create eqa field: %v", err)
-		return nil, ErrInternal
+		return nil, catalogError(l.ctx, err)
 	}
 	return &types.EqaFieldResponse{Field: toEqaFieldNode(f)}, nil
 }
 
 func (l *EqaLogic) UpdateField(code string, req *types.EqaFieldUpsertRequest) (*types.EqaFieldResponse, error) {
-	if err := requireAdminCtx(l.ctx); err != nil {
+	actor, err := approvedAdminID(l.ctx, l.svcCtx)
+	if err != nil {
 		return nil, err
 	}
 	code = strings.TrimSpace(code)
 	if code == "" {
 		return nil, NewCodeError(400, "编码不能为空")
 	}
-	f, err := l.svcCtx.EqaModel.UpdateField(l.ctx, code, model.FieldRegistryInput{
-		Code: code, Name: req.Name, ValueType: req.ValueType,
+	f, err := l.svcCtx.EqaModel.UpdateField(l.ctx, actor, code, model.FieldRegistryInput{
+		Code: req.Code, Name: req.Name, ValueType: req.ValueType,
 		ParentCode: req.ParentCode, EnumValues: req.EnumValues, SortOrder: req.SortOrder,
 	})
 	if err != nil {
@@ -165,31 +120,10 @@ func (l *EqaLogic) UpdateField(code string, req *types.EqaFieldUpsertRequest) (*
 			strings.Contains(msg, "不存在") || strings.Contains(msg, "无效") {
 			return nil, NewCodeError(400, msg)
 		}
-		l.Errorf("update eqa field: %v", err)
-		return nil, ErrInternal
+		return nil, catalogError(l.ctx, err)
 	}
 	if f == nil {
 		return nil, NewCodeError(404, "科目不存在")
 	}
 	return &types.EqaFieldResponse{Field: toEqaFieldNode(f)}, nil
-}
-
-func (l *EqaLogic) DeleteField(code string) error {
-	if err := requireAdminCtx(l.ctx); err != nil {
-		return err
-	}
-	code = strings.TrimSpace(code)
-	if code == "" {
-		return NewCodeError(400, "编码不能为空")
-	}
-	if err := l.svcCtx.EqaModel.DeleteField(l.ctx, code); err != nil {
-		msg := err.Error()
-		if strings.Contains(msg, "子科目") || strings.Contains(msg, "引用") ||
-			strings.Contains(msg, "不存在") {
-			return NewCodeError(400, msg)
-		}
-		l.Errorf("delete eqa field: %v", err)
-		return ErrInternal
-	}
-	return nil
 }

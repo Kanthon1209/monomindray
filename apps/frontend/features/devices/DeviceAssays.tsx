@@ -39,7 +39,7 @@ export function DeviceAssays({
       active = false;
     };
   }, []);
-  const items = leafItemsUnderLine(tree, line);
+  const items = leafItemsUnderLine(tree, line).filter((item) => item.status !== "inactive" || codes.includes(item.code));
   const matches = items.filter((item) =>
     item.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -69,9 +69,9 @@ export function DeviceAssays({
             <SelectValue placeholder="选择检测线" />
           </SelectTrigger>
           <SelectContent>
-            {tree.map((n) => (
+            {tree.filter((n) => n.status !== "inactive" || n.code === line).map((n) => (
               <SelectItem key={n.code} value={n.code}>
-                {n.name}
+                {n.name}{n.status === "inactive" ? "（已停用）" : ""}
               </SelectItem>
             ))}
           </SelectContent>
@@ -107,7 +107,7 @@ export function DeviceAssays({
                     )
                   }
                 >
-                  {item.name}
+                  {item.name}{item.status === "inactive" ? "（已停用）" : ""}
                 </button>
               );
             })}

@@ -84,10 +84,6 @@ export async function updateAssayProject(id: string, payload: Schema["AssayProje
   return { project: mapAssayProject(data!.project) };
 }
 
-export async function deleteAssayProject(id: string) {
-  return apiFetch("DeleteAssayProject", { path: { id } });
-}
-
 export async function listAssayProjectOptions() {
   const { data, error } = await apiFetch("ListAssayProjectOptions", {});
   if (error) {

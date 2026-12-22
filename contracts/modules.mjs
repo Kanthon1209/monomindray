@@ -16,7 +16,7 @@ function domain(path) {
   const group = new Map([
     ["auth", "auth"], ["user", "users"], ["hospitals", "hospitals"],
     ["dashboard", "hospitals"], ["customers", "customers"], ["devices", "devices"],
-    ["assay-projects", "assays"], ["surveys", "surveys"],
+    ["catalog", "catalog"], ["assay-projects", "assays"], ["surveys", "surveys"],
     ["collectable-fields", "surveys"], ["eqa", "eqa"],
   ]).get(route.split("/")[0]);
   if (!group) throw new Error("Assign an API module for " + path);

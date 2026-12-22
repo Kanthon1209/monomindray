@@ -93,8 +93,8 @@ export function useTemplateState() {
       }
       const tree = res.data?.items || [];
       setEqaSubjectCatalog({
-        national: flattenEqaBooleanSubjects(tree, "scope.national"),
-        provincial: flattenEqaBooleanSubjects(tree, "scope.provincial"),
+        national: flattenEqaBooleanSubjects(tree, "scope.national").filter((subject) => subject.status !== "inactive"),
+        provincial: flattenEqaBooleanSubjects(tree, "scope.provincial").filter((subject) => subject.status !== "inactive"),
         loading: false,
         error: null,
       });

@@ -2,6 +2,7 @@ package types
 
 type (
 	EqaFieldNode struct {
+		Status     string         `json:"status,omitempty"`
 		Code       string         `json:"code"`
 		Name       string         `json:"name"`
 		ValueType  string         `json:"valueType"`
