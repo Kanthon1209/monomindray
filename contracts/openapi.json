@@ -545,6 +545,9 @@
       },
       "CollectorProgressDetail": {
         "properties": {
+          "addedDeviceCount": {
+            "type": "integer"
+          },
           "assignmentId": {
             "type": "integer"
           },

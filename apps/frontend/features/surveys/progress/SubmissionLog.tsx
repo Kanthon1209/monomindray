@@ -5,10 +5,26 @@ import { Button } from "@/components/ui/button";
 import { formatShanghaiDateTime } from "@/lib/datetime";
 import type { CollectorProgressDetail } from "./api";
 import { apiFetch } from "@/lib/authorized-api";
-import { activityLabels, activitySummary, type ActivityDay, type ActivityMode, type ReviewEvent, dayLabel, shanghaiDay, submissionActivity } from "./submission-activity";
+import {
+  activityLabels, activitySummary, dayLabel, deviceLabel, deviceTotals, shanghaiDay, submissionActivity,
+  type ActivityDay, type ActivityMode, type DeviceTotals, type ReviewEvent,
+} from "./submission-activity";
 import { ReviewDay } from "./ReviewDay";
 import { SubmissionHeatmap } from "./SubmissionHeatmap";
 import { SubmissionOverview } from "./SubmissionOverview";
+
+function DeviceAdditions({ devices, count }: { devices: DeviceTotals; count: number }) {
+  const title = devices.missing
+    ? `${devices.missing} 份答卷缺少设备记录，未计入新增数量`
+    : `提交时新增 ${devices.added} 条设备信息`;
+  return (
+    <span title={title} className={`shrink-0 whitespace-nowrap text-xs font-semibold tabular-nums ${
+      devices.added ? "text-[#1a7f37] dark:text-[#3fb950]" : "text-muted-foreground"
+    }`}>
+      {deviceLabel(devices, count)}
+    </span>
+  );
+}
 
 function CollectorEntry({ records, total }: { records: CollectorProgressDetail[]; total: number }) {
   const share = records.length / total;
@@ -20,7 +36,8 @@ function CollectorEntry({ records, total }: { records: CollectorProgressDetail[]
         className="group flex min-h-6 w-full items-center gap-2 py-1 text-left text-sm leading-[1.25]">
         <span className="truncate text-[#0969da] group-hover:underline group-aria-expanded:underline dark:text-blue-400">{records[0].name}</span>
         <span className="shrink-0 text-xs text-[#59636e] underline decoration-[#d1d9e0] underline-offset-2 dark:text-muted-foreground">{records.length} 份</span>
-        <span role="img" aria-label={`占当天提交量的 ${Math.round(share * 100)}%`} className="ml-auto w-1/4 shrink-0">
+        <DeviceAdditions devices={deviceTotals(records)} count={records.length} />
+        <span role="img" aria-label={`占当天提交量的 ${Math.round(share * 100)}%`} className="ml-auto w-1/6 shrink-0 @lg/log:w-1/4">
           <span className={`block h-2 min-w-px rounded-full ${color}`} style={{ width: `${100 * share}%` }} />
         </span>
       </button>
@@ -33,9 +50,12 @@ function CollectorEntry({ records, total }: { records: CollectorProgressDetail[]
                 <p className="font-medium">{row.hospitalName || "未填写客户名称"}</p>
                 <p className="text-muted-foreground">{row.campaignTitle || row.templateTitle}</p>
               </div>
-              <Badge variant={row.reviewStatus === "已通过" ? "success" : row.reviewStatus === "已驳回" ? "destructive" : "warning"}>
-                {row.reviewStatus}
-              </Badge>
+              <div className="flex shrink-0 flex-col items-end gap-1.5 @lg/log:flex-row @lg/log:items-center @lg/log:gap-3">
+                <DeviceAdditions devices={deviceTotals([row])} count={1} />
+                <Badge variant={row.reviewStatus === "已通过" ? "success" : row.reviewStatus === "已驳回" ? "destructive" : "warning"}>
+                  {row.reviewStatus}
+                </Badge>
+              </div>
             </li>
           ))}
         </ul>
@@ -59,6 +79,7 @@ function DailyEntry({ entry, expanded }: { entry: ActivityDay; expanded: boolean
         <span className="flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
           <time dateTime={day}>{dayLabel(day)}</time>
           <span>{people.size} 人提交 {count} 份答卷</span>
+          <DeviceAdditions devices={entry.devices} count={count} />
           <span className="flex basis-full flex-wrap gap-x-2 text-xs @lg/log:ml-auto @lg/log:basis-auto">
             <span>当前已通过 {approved}</span>
             {pending > 0 && <span className="text-amber-700 dark:text-amber-400">待审核 {pending}</span>}
@@ -165,6 +186,12 @@ export function SubmissionLog({ details, refreshNonce }: { details: CollectorPro
               </Button>
             )}
           </div>
+          {activity.mode !== "review" && activity.count > 0 && (
+            <p className="mb-3 text-xs leading-5 text-muted-foreground">
+              新增设备按每份答卷最后提交时的记录统计，含待审核和已驳回的答卷。
+              {activity.devices.missing > 0 && "「—」表示缺少历史记录，带 * 的合计仅含可统计的答卷。"}
+            </p>
+          )}
           {!visible.length && <p className="py-8 text-center text-sm text-muted-foreground">
             {selected ? "当天没有" : "所选范围内暂无"}{activity.mode === "all" ? "动态" : label + "记录"}
           </p>}
@@ -173,7 +200,7 @@ export function SubmissionLog({ details, refreshNonce }: { details: CollectorPro
             return (
               <Fragment key={`${activity.mode}-${year}-${selected}-${entry.day}`}>
                 {month !== visible[i - 1]?.day.slice(0, 7) && (
-                  <h3 className="flex items-center gap-4 py-2 pl-2 text-xs font-semibold">
+                  <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-2 text-xs font-semibold">
                     {month.slice(0, 4)} 年 {Number(month.slice(5))} 月
                     <span className="h-px flex-1 bg-[#d1d9e0] dark:bg-border" />
                     {!selected && <span className="font-normal text-muted-foreground">{activitySummary(months.get(month)!, activity.mode)}</span>}

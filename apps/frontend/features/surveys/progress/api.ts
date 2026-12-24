@@ -32,6 +32,7 @@ export interface CollectorProgressItem {
 
 export interface CollectorProgressDetail {
   assignmentId: string;
+  addedDeviceCount?: number;
   userId: string;
   name: string;
   email?: string;
@@ -71,6 +72,7 @@ export function mapCollectorProgressDetail(
 ): CollectorProgressDetail {
   return {
     assignmentId: String(raw.assignmentId),
+    addedDeviceCount: raw.addedDeviceCount ?? undefined,
     userId: String(raw.userId),
     name: raw.name || raw.email || "未知",
     email: raw.email || undefined,

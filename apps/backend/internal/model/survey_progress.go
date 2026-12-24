@@ -51,22 +51,24 @@ type collectorProgressRow struct {
 	SubmittedAt, ReviewedAt *time.Time
 	Schema, Answers         []byte
 	SubStatus               string
+	AddedDeviceCount        *int
 }
 
 type CollectorProgressDetail struct {
-	Schema, Answers []byte
-	AssignmentId    int64
-	UserId          int64
-	Name            string
-	Email           string
-	CampaignId      int64
-	CampaignTitle   string
-	TemplateTitle   string
-	HospitalName    string
-	Progress        string
-	SubmittedAt     *time.Time
-	ReviewStatus    string
-	ReviewedAt      *time.Time
+	Schema, Answers  []byte
+	AddedDeviceCount *int
+	AssignmentId     int64
+	UserId           int64
+	Name             string
+	Email            string
+	CampaignId       int64
+	CampaignTitle    string
+	TemplateTitle    string
+	HospitalName     string
+	Progress         string
+	SubmittedAt      *time.Time
+	ReviewStatus     string
+	ReviewedAt       *time.Time
 }
 
 func (m *surveyModel) ListCollectorProgress(ctx context.Context) ([]CollectorProgress, error) {
@@ -83,7 +85,7 @@ func (m *surveyModel) collectorProgress(ctx context.Context, details bool) ([]Co
         SELECT u.id, COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(u.email), ''), '未知'),
                COALESCE(u.email, ''), c.id, c.title, c.status, c.distribution_mode, c.created_at,
                a.id, a.status, COALESCE(s.status, ''), COALESCE(t.title, ''),
-               COALESCE(TRIM(h.name), ''), s.submitted_at, s.reviewed_at,
+               COALESCE(TRIM(h.name), ''), s.submitted_at, s.reviewed_at, da.added_count,
                CASE WHEN $1 AND h.id IS NULL AND a.status <> 'todo' THEN t.schema END,
                CASE WHEN $1 AND h.id IS NULL AND a.status <> 'todo' THEN s.answers END
         FROM survey_assignments a
@@ -91,6 +93,7 @@ func (m *surveyModel) collectorProgress(ctx context.Context, details bool) ([]Co
         JOIN survey_campaigns c ON c.id = a.campaign_id
         LEFT JOIN survey_templates t ON t.id = c.template_id
         LEFT JOIN survey_submissions s ON s.assignment_id = a.id
+        LEFT JOIN survey_device_additions da ON $1 AND da.submission_id = s.id
         LEFT JOIN hospitals h ON h.id = COALESCE(a.hospital_id, s.hospital_id)
         WHERE a.status <> 'cancelled' AND c.status <> 'draft'
         ORDER BY 2, u.id, c.id DESC, a.id DESC`, details)
@@ -103,7 +106,7 @@ func (m *surveyModel) collectorProgress(ctx context.Context, details bool) ([]Co
 		var r collectorProgressRow
 		if err := rows.Scan(&r.UserID, &r.Name, &r.Email, &r.CampaignID, &r.CampaignTitle, &r.CampaignStatus,
 			&r.DistributionMode, &r.CreatedAt, &r.AssignmentID, &r.AssignmentStatus, &r.SubStatus, &r.TemplateTitle,
-			&r.HospitalName, &r.SubmittedAt, &r.ReviewedAt, &r.Schema, &r.Answers); err != nil {
+			&r.HospitalName, &r.SubmittedAt, &r.ReviewedAt, &r.AddedDeviceCount, &r.Schema, &r.Answers); err != nil {
 			return nil, nil, err
 		}
 		raw = append(raw, r)
@@ -164,7 +167,8 @@ func summarizeProgress(rows []collectorProgressRow, details bool) ([]CollectorPr
 					AssignmentId: row.AssignmentID, UserId: r.UserID, Name: r.Name, Email: r.Email,
 					CampaignId: r.CampaignID, CampaignTitle: r.CampaignTitle, TemplateTitle: row.TemplateTitle,
 					HospitalName: row.HospitalName, Progress: progress, ReviewStatus: review,
-					SubmittedAt: row.SubmittedAt, ReviewedAt: row.ReviewedAt, Schema: row.Schema, Answers: row.Answers,
+					AddedDeviceCount: row.AddedDeviceCount,
+					SubmittedAt:      row.SubmittedAt, ReviewedAt: row.ReviewedAt, Schema: row.Schema, Answers: row.Answers,
 				})
 			}
 		}

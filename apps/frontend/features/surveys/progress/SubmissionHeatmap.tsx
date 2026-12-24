@@ -40,7 +40,7 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
   function preview(button: HTMLButtonElement, text: string) {
     const area = viewport.current!.getBoundingClientRect();
     const rect = button.getBoundingClientRect();
-    const half = Math.min(area.width / 2, 136);
+    const half = Math.min(area.width / 2, 165);
     const x = Math.max(half, Math.min(area.width - half, rect.left - area.left + rect.width / 2));
     setTip({ text, x, y: rect.top - area.top - 6 });
   }
@@ -63,7 +63,7 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
               }}>{month}月</span>
             ))}
             {days.map(({ day, week, weekday }, i) => {
-              const entry = byDay.get(day) ?? { count: 0, reviewCount: 0 };
+              const entry = byDay.get(day) ?? { count: 0, reviewCount: 0, devices: { added: 0, missing: 0 } };
               const count = entry.count + entry.reviewCount;
               const label = `${dayLabel(day)} · ${activitySummary(entry, mode)}`;
               const shade = levels.findLast(([min]) => min <= count)![1];
@@ -86,7 +86,7 @@ export function SubmissionHeatmap({ activity, today, selected, onSelect }: Props
             })}
           </div>
         </div>
-        {tip && <div aria-hidden className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md bg-foreground px-2.5 py-1.5 text-xs whitespace-nowrap text-background shadow-md"
+        {tip && <div aria-hidden className="pointer-events-none absolute z-20 w-max max-w-full -translate-x-1/2 -translate-y-full rounded-md bg-foreground px-2.5 py-1.5 text-center text-xs text-balance text-background shadow-md"
           style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
       </div>
       <div className="mx-auto flex max-w-[723px] flex-wrap items-center justify-between gap-1 px-1 pt-1 text-xs leading-[18px] text-[#59636e] dark:text-muted-foreground">

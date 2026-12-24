@@ -48,7 +48,8 @@ func (l *SurveyLogic) ListCollectorProgressExport() (*types.ListCollectorProgres
 	detOut := make([]types.CollectorProgressDetail, 0, len(details))
 	for _, d := range details {
 		row := types.CollectorProgressDetail{
-			AssignmentId: d.AssignmentId, UserId: d.UserId, Name: d.Name, Email: d.Email,
+			AddedDeviceCount: d.AddedDeviceCount,
+			AssignmentId:     d.AssignmentId, UserId: d.UserId, Name: d.Name, Email: d.Email,
 			CampaignId: d.CampaignId, CampaignTitle: d.CampaignTitle, TemplateTitle: d.TemplateTitle,
 			HospitalName: d.HospitalName, Progress: d.Progress, ReviewStatus: d.ReviewStatus,
 		}

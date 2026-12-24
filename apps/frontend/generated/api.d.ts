@@ -1171,6 +1171,7 @@ export interface components {
             submittedCount: number;
         };
         CollectorProgressDetail: {
+            addedDeviceCount?: number;
             assignmentId: number;
             campaignId: number;
             campaignTitle: string;

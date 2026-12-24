@@ -43,18 +43,19 @@ type (
 		Items []SurveyReviewEvent `json:"items"`
 	}
 	CollectorProgressDetail struct {
-		AssignmentId  int64  `json:"assignmentId"`
-		UserId        int64  `json:"userId"`
-		Name          string `json:"name"`
-		Email         string `json:"email,omitempty"`
-		CampaignId    int64  `json:"campaignId"`
-		CampaignTitle string `json:"campaignTitle"`
-		TemplateTitle string `json:"templateTitle,omitempty"`
-		HospitalName  string `json:"hospitalName,omitempty"`
-		Progress      string `json:"progress"`
-		SubmittedAt   string `json:"submittedAt,omitempty"`
-		ReviewStatus  string `json:"reviewStatus"`
-		ReviewedAt    string `json:"reviewedAt,omitempty"`
+		AddedDeviceCount *int   `json:"addedDeviceCount,omitempty"`
+		AssignmentId     int64  `json:"assignmentId"`
+		UserId           int64  `json:"userId"`
+		Name             string `json:"name"`
+		Email            string `json:"email,omitempty"`
+		CampaignId       int64  `json:"campaignId"`
+		CampaignTitle    string `json:"campaignTitle"`
+		TemplateTitle    string `json:"templateTitle,omitempty"`
+		HospitalName     string `json:"hospitalName,omitempty"`
+		Progress         string `json:"progress"`
+		SubmittedAt      string `json:"submittedAt,omitempty"`
+		ReviewStatus     string `json:"reviewStatus"`
+		ReviewedAt       string `json:"reviewedAt,omitempty"`
 	}
 	ListCollectorProgressExportResponse struct {
 		Items   []CollectorProgressItem   `json:"items"`

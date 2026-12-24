@@ -39,12 +39,29 @@ export const activityLabels = { all: "全部", submission: "提交", review: "�
 export type ActivityMode = keyof typeof activityLabels;
 export type ReviewEvent = Schema["SurveyReviewEvent"];
 export type ReviewRecord = ReviewEvent & { detail: CollectorProgressDetail };
-type Totals = { count: number; reviewCount: number };
+export type DeviceTotals = { added: number; missing: number };
+type Totals = { count: number; reviewCount: number; devices: DeviceTotals };
 
-export function activitySummary({ count, reviewCount }: Totals, mode: ActivityMode) {
-  if (mode === "submission") return `提交 ${count} 份答卷`;
+function addDevices(devices: DeviceTotals, row: CollectorProgressDetail) {
+  if (row.addedDeviceCount == null) devices.missing++;
+  else devices.added += row.addedDeviceCount;
+  return devices;
+}
+
+export function deviceTotals(records: CollectorProgressDetail[]): DeviceTotals {
+  return records.reduce(addDevices, { added: 0, missing: 0 });
+}
+
+export function deviceLabel({ added, missing }: DeviceTotals, count: number) {
+  if (missing === count) return "设备 —";
+  return `设备 +${added}${missing ? "*" : ""}`;
+}
+
+export function activitySummary({ count, reviewCount, devices }: Totals, mode: ActivityMode) {
   if (mode === "review") return `审核 ${reviewCount} 次`;
-  return `提交 ${count} 份 · 审核 ${reviewCount} 次`;
+  const additions = count ? ` · ${deviceLabel(devices, count)}` : "";
+  if (mode === "submission") return `提交 ${count} 份答卷${additions}`;
+  return `提交 ${count} 份${additions} · 审核 ${reviewCount} 次`;
 }
 
 export type ActivityDay = Totals & {
@@ -70,7 +87,7 @@ export function submissionActivity(details: CollectorProgressDetail[], today: st
     years.add(day.slice(0, 4));
     if (!include || day < range.days[0].day || day > range.days[range.days.length - 1].day) return;
     const entry: ActivityDay = byDay.get(day) ?? {
-      day, count: 0, reviewCount: 0, reviews: [], approved: 0, pending: 0, rejected: 0, people: new Map(),
+      day, count: 0, reviewCount: 0, devices: { added: 0, missing: 0 }, reviews: [], approved: 0, pending: 0, rejected: 0, people: new Map(),
     };
     byDay.set(day, entry);
     periods[Math.floor(Number(local.slice(11, 13)) / 6)]++;
@@ -84,6 +101,7 @@ export function submissionActivity(details: CollectorProgressDetail[], today: st
     const entry = entryFor(row.submittedAt, mode !== "review");
     if (!entry) continue;
     entry.count++;
+    addDevices(entry.devices, row);
     if (row.reviewStatus === "已通过") entry.approved++;
     if (row.reviewStatus === "待审核") entry.pending++;
     if (row.reviewStatus === "已驳回") entry.rejected++;
@@ -106,14 +124,20 @@ export function submissionActivity(details: CollectorProgressDetail[], today: st
   }
   const days = [...byDay.values()].sort((a, b) => b.day.localeCompare(a.day));
   const months = new Map<string, Totals>();
-  for (const { day, count, reviewCount } of days) {
+  const devices = { added: 0, missing: 0 };
+  for (const entry of days) {
+    const { day, count, reviewCount } = entry;
+    devices.added += entry.devices.added;
+    devices.missing += entry.devices.missing;
     const month = day.slice(0, 7);
-    const totals = months.get(month) ?? { count: 0, reviewCount: 0 };
+    const totals = months.get(month) ?? { count: 0, reviewCount: 0, devices: { added: 0, missing: 0 } };
+    totals.devices.added += entry.devices.added;
+    totals.devices.missing += entry.devices.missing;
     totals.count += count;
     totals.reviewCount += reviewCount;
     months.set(month, totals);
   }
   const label = mode === "all" ? "动态" : activityLabels[mode];
   const unit = mode === "all" ? "条" : mode === "review" ? "次" : "份";
-  return { mode, label, unit, range, byDay, days, months, count, reviewCount, periods, people: people.size, years: [...years].sort().reverse() };
+  return { mode, label, unit, range, byDay, days, months, count, reviewCount, devices, periods, people: people.size, years: [...years].sort().reverse() };
 }
